@@ -59,19 +59,31 @@ function addSpecified(week: Week, value: unknown): boolean {
   return true;
 }
 
+/** A week as it is said: a line for each set of hours, with its days. */
+function saidWeek(week: Week): string[] {
+  const rows = new Map<string, string[]>();
+  for (const [day, spans] of [...week].sort(([a], [b]) => a - b)) {
+    const said = [...spans].join(", ");
+    rows.set(said, [...(rows.get(said) ?? []), DAYS[day]!]);
+  }
+  return [...rows].map(([said, days]) => `${days.join(", ")} ${said}`);
+}
+
+/** The lines of hours given as spans, a day being its place in the week from Monday. */
+export function hoursOfSpans(spans: readonly { day: number; opens: string; closes: string }[]): string[] {
+  const week: Week = new Map();
+  for (const span of spans) open(week, span.day, span.opens, span.closes);
+  return saidWeek(week);
+}
+
 /** One business's hours as one line under its name and town, days of the same hours together; null where they are not read whole. */
 function lineOf(node: Node): { label: string; line: string } | null {
   const week: Week = new Map();
   const specified = listOf(node.openingHoursSpecification);
   const whole = specified.length > 0 ? specified.every((spec) => addSpecified(week, spec)) : listOf(node.openingHours).every((hours) => addShorthand(week, hours));
   if (!whole || week.size === 0) return null;
-  const rows = new Map<string, string[]>();
-  for (const [day, spans] of [...week].sort(([a], [b]) => a - b)) {
-    const said = [...spans].join(", ");
-    rows.set(said, [...(rows.get(said) ?? []), DAYS[day]!]);
-  }
   const label = [textOf(node.name), textOf(nodeOf(node.address)?.addressLocality)].filter((part) => part !== "").join(", ");
-  const line = `${label === "" ? "" : `${label}: `}${[...rows].map(([said, days]) => `${days.join(", ")} ${said}`).join("; ")}`;
+  const line = `${label === "" ? "" : `${label}: `}${saidWeek(week).join("; ")}`;
   // A longer line would be cut in the prompt, and lose its last days.
   return line.length > PROFILE_PROMPT_CAPS.knowledgeItemChars ? null : { label, line };
 }

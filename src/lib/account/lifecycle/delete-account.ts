@@ -79,7 +79,7 @@ export async function deleteAccount(a: {
   invalidateHosted({ siteId: a.siteId });
 
   // The access to their Google account goes now; where it cannot, the purge takes it.
-  await import("@/lib/google/connection").then(({ disconnect }) => disconnect(a.siteId)).catch(() => false);
+  await import("@/lib/google/connection").then(({ disconnect }) => disconnect(a.siteId, "all")).catch(() => false);
 
   // 4 — every session, not this one alone.
   const sessions = await store.endSessions(userId);

@@ -260,7 +260,7 @@ export function supabaseLifecycleStore(): LifecycleStore {
       }
       if (a.table === "google_connections") {
         const { disconnect } = await import("@/lib/google/connection");
-        for (const siteId of a.values) if (!(await disconnect(siteId))) return { ok: false, message: "a Google connection could not be deleted" };
+        for (const siteId of a.values) if (!(await disconnect(siteId, "all"))) return { ok: false, message: "a Google connection could not be deleted" };
         return { ok: true };
       }
       if (a.table === "site_profiles") {

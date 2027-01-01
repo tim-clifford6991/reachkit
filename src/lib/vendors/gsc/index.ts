@@ -31,7 +31,7 @@ export interface GscProperty {
 /** The HTTP door; injected by tests, so no suite calls Google. */
 export type GscSend = (url: string, opts: SafeFetchOpts) => Promise<FetchOutcome>;
 
-export type GscStep = "token" | "sites" | "verify" | "add" | "sitemap" | "analytics" | "inspect" | "remove";
+export type GscStep = "token" | "sites" | "verify" | "add" | "sitemap" | "analytics" | "inspect" | "remove" | "profiles" | "profile" | "services";
 export interface GscRefusal {
   step: GscStep;
   status: number | null;
@@ -92,7 +92,7 @@ export function json(outcome: FetchOutcome): unknown {
   }
 }
 
-const success = (outcome: FetchOutcome): boolean => outcome.ok && outcome.status >= 200 && outcome.status < 300;
+export const success = (outcome: FetchOutcome): boolean => outcome.ok && outcome.status >= 200 && outcome.status < 300;
 
 /** Google's code for a refusal (`SERVICE_DISABLED`, `PERMISSION_DENIED`, `invalid_grant`); only a bare word, so no text of the body is logged. */
 function googleReason(outcome: FetchOutcome | null): string | null {
@@ -108,8 +108,8 @@ const grantOf = (account: GscAccount | GscAccess, nowS: number): Record<string, 
     ? { grant_type: "refresh_token", refresh_token: account.refreshToken, client_id: account.clientId, client_secret: account.clientSecret }
     : { grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: assertionFor(account, nowS) };
 
-/** One authorised Google client, for one account. */
-export function gscClient(account: GscAccount | GscAccess, send: GscSend = safeFetch, onRefused?: (refusal: GscRefusal) => void) {
+/** One authorised caller of Google, for one account: the access token is asked for once and kept while it lasts. */
+export function googleCaller(account: GscAccount | GscAccess, send: GscSend = safeFetch, onRefused?: (refusal: GscRefusal) => void) {
   const refuse = (step: GscStep, outcome: FetchOutcome | null): void =>
     onRefused?.({ step, status: outcome?.status ?? null, googleReason: googleReason(outcome) });
   let token: { value: string; until: number } | null = null;
@@ -129,7 +129,7 @@ export function gscClient(account: GscAccount | GscAccess, send: GscSend = safeF
     return token.value;
   }
 
-  async function call(step: GscStep, url: string, method: "GET" | "POST" | "PUT" | "DELETE", body?: unknown): Promise<FetchOutcome | null> {
+  return async function call(step: GscStep, url: string, method: "GET" | "POST" | "PUT" | "DELETE", body?: unknown): Promise<FetchOutcome | null> {
     const auth = await bearer();
     if (auth === null) return null;
     const outcome = await send(url, {
@@ -140,8 +140,12 @@ export function gscClient(account: GscAccount | GscAccess, send: GscSend = safeF
     }).catch(() => null);
     if (outcome === null || !success(outcome)) refuse(step, outcome);
     return outcome;
-  }
+  };
+}
 
+/** One Search Console client, for one account. */
+export function gscClient(account: GscAccount | GscAccess, send: GscSend = safeFetch, onRefused?: (refusal: GscRefusal) => void) {
+  const call = googleCaller(account, send, onRefused);
   const site = (siteUrl: string) => ({ type: "SITE", identifier: siteUrl });
   const property = (siteUrl: string) => `${WEBMASTERS_API}/${encodeURIComponent(siteUrl)}`;
 
