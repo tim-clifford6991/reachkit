@@ -18,6 +18,7 @@ import { DAY_PAGE_C } from "./cost";
 import { waitingVersion } from "./edit-live";
 import { readPack } from "./pipeline/pack";
 import type { LiveArticle } from "./research-queue";
+import { ownTypeOf } from "./standard";
 import { generateStore } from "./store";
 import { TEMPLATES } from "./templates";
 import { waitingFrom } from "./unlink-gone";
@@ -72,8 +73,8 @@ export async function nextArticle(siteId: string, now: Date, open: readonly stri
     const { draft } = version;
     // Another version of it still on its way goes first.
     if (versioned.has(draft.id) || (await otherWaits(siteId, draft))) continue;
-    // A type written from no public source gains nothing from new research.
-    const type = typeOf(draft.meta), tries = (before.get(topic.id) ?? 0) + 1;
+    // A type written from no public source gains nothing from new research; documentation is written again as its topic's own type.
+    const stored = typeOf(draft.meta), type = stored === "documentation" ? ownTypeOf(topic, null) : stored, tries = (before.get(topic.id) ?? 0) + 1;
     if (type === null || !TEMPLATES[type].research) continue;
     await replaceOpsEvent("article_researched", siteId, topic.id, { url, day, tries, outcome: "started" });
     return { live: { opportunityId: topic.id, url, from: draft.id, title: draft.title, type }, day, tries };

@@ -19,6 +19,7 @@ import { stemKey } from "@/lib/market/questions/select";
 import { opportunityById } from "@/lib/opportunities";
 import { queryKey } from "@/lib/opportunities/cluster";
 import { judgeSameQuestion, liveAngle } from "@/lib/opportunities/derive/same-question";
+import { asksOfOwn } from "@/lib/opportunities/derive/topics";
 import { livePagesOf } from "@/lib/opportunities/readiness";
 import type { OpportunityRow } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
@@ -65,13 +66,13 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
   const news = as !== "insights" || writingFor === null || a.waitMs !== RESEARCH_COLLECT.askMs ? [] : newsReads({ siteId: a.siteId, locale, recent: { searches: recentTerms(o!, writingFor) } });
   if (o === null || site === null || writingFor === null || as === null || !TEMPLATES[as].research || target === undefined) return 0;
   return openDayCost({ scanId: report.scanId, siteId: a.siteId, publishDate: a.publishDate }, async (cost) => {
-    const [found] = await Promise.all([topicSources(cost, { siteId: a.siteId, site, o, as, locale, writingFor, day: a.publishDate, waitMs: a.waitMs, fixed: a.live !== undefined }), ...news.map((read) => serpNews(cost, read))]);
+    const [found] = await Promise.all([topicSources(cost, { siteId: a.siteId, site, report, o, as, locale, writingFor, day: a.publishDate, waitMs: a.waitMs, fixed: a.live !== undefined }), ...news.map((read) => serpNews(cost, read))]);
     return "waiting" in found && (found.lost !== true || a.last !== true || cost.capHit()) ? found.waiting : 0;
   });
 }
 
 /** One topic's sources, as far as they are found: every answer already bought is read from the ledger. */
-async function topicSources(cost: CostContext, a: { siteId: string; site: SiteFacts; o: Pick<Opportunity, "id" | "targetQuery" | "absorbedQueries" | "title">; as: WrittenType; locale: Locale; writingFor: WritingMarket; day: string | null; waitMs: number; fixed?: boolean }): Promise<Finding> {
+async function topicSources(cost: CostContext, a: { siteId: string; site: SiteFacts; report: StoredReport; o: Pick<Opportunity, "id" | "targetQuery" | "absorbedQueries" | "title">; as: WrittenType; locale: Locale; writingFor: WritingMarket; day: string | null; waitMs: number; fixed?: boolean }): Promise<Finding> {
   const target = targetSearches(a.o)[0]!, day = a.day ?? new Date().toISOString().slice(0, 10), store = opportunityStore();
   const paired = a.as === "listicle" ? pairedRival(target, { domain: a.site.domain }, namedRivals(a.site.rivals, a.writingFor.market)) : null;
   const capped = await cappedSites(a.siteId, a.site.domain, day);
@@ -88,7 +89,7 @@ async function topicSources(cost: CostContext, a: { siteId: string; site: SiteFa
   return findSources(cost, {
     siteId: a.siteId, topic: a.o.id, question: target, title: a.o.title, locale: a.locale, market: a.writingFor, industry: a.site.market?.brief?.industry ?? [],
     own: a.site.domain, rivals: a.site.rivals, capped, waitMs: a.waitMs, fixed: a.fixed === true,
-    need: ownersNeeded({ target, options: a.as === "listicle" && paired === null }),
+    need: ownersNeeded({ target, options: a.as === "listicle" && paired === null, ofOwn: asksOfOwn(target, a.report) }),
     taken: async () => { const { live, week } = await (read ??= known()); return [...(live ?? []).map((page) => page.title || (page.row.targetQuery ?? "")), ...week]; },
     // The one check for a page we already have, asked of the wider question; an unread list of live pages frees nothing.
     free: async (question, title) => {
@@ -117,7 +118,7 @@ export async function findWeekSources(a: { siteId: string; scanId: string; waitM
       if (o === null || targetSearches(o)[0] === undefined) return 0;
       const { type, own } = await dayTypes(a.siteId, o);
       if (type === null || !TEMPLATES[researchedAs(type, own)].research || cost.capHit()) return 0;
-      const found = await topicSources(cost, { siteId: a.siteId, site, o, as: researchedAs(type, own), locale, writingFor, day: null, waitMs: a.waitMs });
+      const found = await topicSources(cost, { siteId: a.siteId, site, report, o, as: researchedAs(type, own), locale, writingFor, day: null, waitMs: a.waitMs });
       if ("waiting" in found) return found.lost === true ? 0 : found.waiting;
       // The mail and This Week show the title the page will have.
       if (found.broadened === true && found.title !== undefined) await opportunityStore().setEvidence(o.id, o.evidence, found.title);
@@ -153,7 +154,7 @@ export async function researchFor(
   const paired = as === "listicle" ? pairedRival(targetSearches(o)[0] ?? "", own, namedRivals(site.rivals, writingFor.market)) : null;
   const line = { site: a.siteId, opportunity: o.id, type };
   const buy = async (): Promise<MarketResearch> => {
-    const found = await topicSources(cost, { siteId: a.siteId, site, o, as, locale, writingFor, day: a.publishDate, waitMs: 0, fixed: a.live !== undefined });
+    const found = await topicSources(cost, { siteId: a.siteId, site, report, o, as, locale, writingFor, day: a.publishDate, waitMs: 0, fixed: a.live !== undefined });
     if ("waiting" in found) return { ...NO_RESEARCH, ...(found.lost === true && !cost.capHit() ? { lost: true } : { pending: true }) };
     const searches = found.broadened === true ? [found.question, ...targetSearches(o)] : targetSearches(o);
     const wider = found.broadened === true && found.title !== undefined ? { wider: { question: found.question, title: found.title } } : {};
@@ -166,7 +167,7 @@ export async function researchFor(
           rivals: [...[competitorOf(o) ?? []].flat(), ...site.rivals],
           // A listicle counts its top results' options, and an alternatives search's product is its baseline.
           rivalNames: namedRivals(site.rivals, writingFor.market),
-          options: as === "listicle" && paired === null, howTo: as === "how_to",
+          options: as === "listicle" && paired === null, howTo: as === "how_to", ofOwn: asksOfOwn(targetSearches(o)[0] ?? "", report),
           paired,
           marketWords: [category, ...writingFor.synonyms],
           today: new Date(),
@@ -197,7 +198,7 @@ const showsSteps = ({ title, headings = [] }: Pick<ReadPage, "title" | "headings
  *  Given `cost`, a result not yet held is read off the network, together, and ledgered at 0¢; one that does not read is no result. */
 export async function researchHeld(siteId: string, rows: readonly WeekRow[], cost?: CostContext): Promise<Map<string, ResearchRead | null>> {
   const [site, locale, report] = await Promise.all([generateStore().siteFacts(siteId), writingLocale(siteId), generateStore().latestReport(siteId)]);
-  // The site's own facts, which documentation and an offering are written from; unreadable, they are not measured.
+  // The site's own facts, which an offering is written from; unreadable, they are not measured.
   const own = report === null ? null : await (await import("./voice/confirmed")).listicleHeldOf({ siteId, scanId: report.scanId }).catch(() => null);
   const facts = own === null ? null : [...own.passages, ...knowledgeTexts(own.profile?.knowledge)];
   const others = new Set((site?.rivals ?? []).flatMap((rival) => registrableDomain(rival) ?? []));

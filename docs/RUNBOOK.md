@@ -682,7 +682,7 @@ pass's own log lines.
 
 `npm run page -- --site <domain> --type <type> [--topic "<q>"]` writes one page through the
 product's own stages (SPEC §7, D41, D43) and prints its path, each check's result and the cost.
-`<type>` is one of `listicle`, `how_to`, `documentation`, `research`, `qa`, `insights`, `update`.
+`<type>` is one of `listicle`, `how_to`, `research`, `qa`, `insights`, `update`.
 
 | Flag | Does |
 |---|---|

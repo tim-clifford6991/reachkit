@@ -21,6 +21,7 @@ import { PACK } from "@/lib/config/constants";
 import { misstatedFacts, siteFactsOf } from "@/lib/market/prompts/misstated";
 import { GENERIC_TOKENS, brandOf } from "@/lib/market/questions/select";
 import { explainsTopic, type WrittenType } from "@/lib/opportunities/content-type";
+import { asksOfOwn } from "@/lib/opportunities/derive/topics";
 import type { SitePage } from "@/lib/opportunities/site-pages";
 import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import type { StoredReport } from "@/lib/scan/report";
@@ -78,7 +79,7 @@ export interface ContextPack {
    * the page is written in this language, for buyers in this country, and its questions and
    * searches are in it. Absent on an older pack and on every US English one. */
   locale?: Locale;
-  target: { question: string; searches: string[]; promise?: string; /** The title the row was planned with. */ title?: string }; /** Its search is about ideas or a method (`explainsTopic`). */ ideas?: true;
+  target: { question: string; searches: string[]; promise?: string; /** The title the row was planned with. */ title?: string }; /** Its search is about ideas or a method (`explainsTopic`). */ ideas?: true; /** A Q&A about the business itself (`asksOfOwn`). */ ofOwn?: true;
   /** The one competitor its search sets this business against, by domain. */ pair?: string;
   business: {
     name: string | null;
@@ -514,11 +515,12 @@ export function buildPack(given: PackInputs): ContextPack {
   const terms = a.type !== "offering" ? [] : packFacts(allowed.filter(({ fact, report }) => report !== true && SHAPES.buyingTerms.test(fact.passage) && !widget(fact.passage))).slice(0, PACK.terms);
   const onTopic = packFacts([...new Set([...(a.type === "listicle" ? buyingFacts(allowed, PACK.facts / 2) : []), ...allowed.filter(({ fact, report }) => report === true || fact.passage === fit?.text || (!widget(fact.passage) && (businessPage(fact.url) || shares(topic, fact.passage))))])].filter(({ fact }) => !terms.some((held) => held.passage === fact.passage)));
   const facts = [...onTopic.slice(0, PACK.facts - terms.length), ...terms];
-  const ideas = a.type === "qa" && explainsTopic({ targetQuery: searches[0] ?? null, source: a.opportunity.source ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {};
+  const aboutOwn = a.type === "qa" && asksOfOwn(searches[0] ?? question, a.report), ofOwn = aboutOwn ? { ofOwn: true as const } : {};
+  const ideas = a.type === "qa" && !aboutOwn && explainsTopic({ targetQuery: searches[0] ?? null, source: a.opportunity.source ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {};
   const rival = a.type === "listicle" ? pairedRival(searches[0] ?? question, { domain: a.site.domain, name: a.site.businessName }, [...namedRivals(a.site.rivals, a.market), ...a.research.products]) : null, pair = rival !== null && products.some((product) => product.domain === rival) ? { pair: rival } : {};
   const pack: Omit<ContextPack, "missing"> = {
     version: 1,
-    type: a.type, ...ideas, ...pair, ...(a.own === undefined ? {} : { own: a.own }),
+    type: a.type, ...ofOwn, ...ideas, ...pair, ...(a.own === undefined ? {} : { own: a.own }),
     builtAt: a.now.toISOString(),
     ...(a.locale === undefined || modelInstruction({ country: a.locale.country, language: a.locale.language }) === null ? {} : { locale: { country: a.locale.country, language: a.locale.language } }),
     target: { question, searches, ...(angle == null ? {} : { promise: angle.promise }), ...(a.opportunity.title?.trim() ? { title: a.opportunity.title } : {}) },
@@ -540,9 +542,7 @@ export function buildPack(given: PackInputs): ContextPack {
       setting: a.writingVoice ?? null,
       voiceText: a.voice,
       category: a.category,
-      question,
       type: a.type,
-      language: a.locale?.language ?? "en",
     }),
     measurements: a.type === "research" ? measurementsOf(a.report) : null,
   };
