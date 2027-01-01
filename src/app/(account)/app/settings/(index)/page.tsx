@@ -8,7 +8,6 @@ import { now } from "@/lib/config/now";
 import { shownPlace } from "@/lib/locale/place";
 import { copy } from "@/lib/presentation/copy";
 import { requireSetUpAccount } from "../../_session/account";
-import { readUnderstanding } from "../../_overview/understanding-provider";
 import { readRivals } from "../../_overview/rivals-provider";
 import { namedOf } from "../../_overview/rivals-model";
 import { readTiles } from "../../_overview/tiles-provider";
@@ -73,7 +72,7 @@ export default function SettingsMarketTab(): React.JSX.Element {
 
 /** The website's reading may fail alone: the address, the market and where the business sells are declared answers and still change. */
 async function Market(): Promise<React.JSX.Element> {
-  const [{ homepage }, all, business, understanding] = await Promise.all([requireSetUpAccount(), recorded(readSettings(), "settings"), soft(readBusiness(), "business"), soft(readUnderstanding(), "understanding")]);
+  const [{ homepage }, all, business] = await Promise.all([requireSetUpAccount(), recorded(readSettings(), "settings"), soft(readBusiness(), "business")]);
   const settings = readsLanded(all, "answers", "measured", "locale");
   const screen = await screenOf({ site: settings, business, market: null, voice: null });
   if (screen.business === null) throw new Error("settings: the market card has no read");
@@ -85,7 +84,6 @@ async function Market(): Promise<React.JSX.Element> {
         overridden={settings.concluded?.categoryOverridden === true}
         place={settings.market.place === undefined ? null : shownPlace(settings.market.place)}
         locale={settings.locale}
-        alsoServes={understanding?.where.alsoServes}
         serves={business === null ? null : business.profile.lists.audienceTerms.map((item) => item.text)}
         ours={homepage !== undefined}
         words={businessWords()}

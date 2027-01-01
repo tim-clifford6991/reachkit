@@ -6,6 +6,7 @@ import type React from "react";
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { KNOWLEDGE_BASE, OWN_FACTS } from "@/lib/config/constants";
+import { pathOrHost } from "@/lib/host";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { AskChange, OfferChange } from "@/lib/site-profile/business/change";
 import type { FounderQuestion } from "@/lib/site-profile/knowledge/types";
@@ -22,15 +23,6 @@ const BODY = "flex min-w-0 flex-col gap-4 overflow-y-auto";
 
 const said = (form: FormData, name: string): string => String(form.get(name) ?? "").trim();
 
-function shortAddress(url: string): string {
-  try {
-    const { pathname, host } = new URL(url);
-    return pathname === "/" ? host : pathname;
-  } catch {
-    return url;
-  }
-}
-
 /** Where a line comes from: the page it was read on, or the business itself. */
 function From(p: { url: string | null; yours: boolean; words: BlockWords }): React.JSX.Element {
   return (
@@ -38,7 +30,7 @@ function From(p: { url: string | null; yours: boolean; words: BlockWords }): Rea
       {p.yours ? <span className="badge badge-ghost badge-sm">{p.words["settings.knowledge.from-you"]}</span> : null}
       {p.url === null ? null : (
         <a className="link link-hover num min-w-0 break-all text-xs" href={p.url} target="_blank" rel="noreferrer">
-          {shortAddress(p.url)}
+          {pathOrHost(p.url)}
         </a>
       )}
     </span>

@@ -3,10 +3,11 @@
 import type React from "react";
 import { Suspense } from "react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { formatCount } from "@/lib/presentation/format";
 import type { BlogEngine } from "@/lib/publish/reads/classify";
 import type { BlogReadsModel } from "@/lib/publish/reads/model";
 import { readBlogReads } from "../../_overview/blog-reads-provider";
-import { CLOSED, formatCount } from "../../_overview/present";
+import { CLOSED } from "../../_overview/present";
 import { spare } from "../../_session/demo";
 
 const BLOG_ENGINE: Readonly<Record<BlogEngine, CopyKey>> = Object.freeze({

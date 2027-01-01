@@ -4,11 +4,11 @@
 // `could_not_confirm`, which would read "none failed". A condition of the site is its own block
 // with its own date, never a fifth check row.
 import type { CopyKey } from "@/lib/presentation/copy";
+import { formatDateTime } from "@/lib/presentation/format";
 import type { PublishedTelling } from "@/lib/publish/verify/telling";
 import { CHECK_IDS, type CheckId } from "@/lib/publish/verify/checks";
 import type { SiteConditionKind, VerifyChecks, VerifyOutcome } from "@/lib/publish/types";
 import { measured } from "@/lib/measure/measured";
-import { formatMailMoment } from "../../blocks/format";
 import type { ListRow, MailBlock } from "../../blocks/types";
 
 /** One subject per outcome, so a page nobody found is never announced as live. */
@@ -80,7 +80,7 @@ export function buildPublished(a: {
   page?: PublishedPage;
 }): PublishedMail {
   const { telling } = a;
-  const checkedAt = formatMailMoment(telling.result.checkedAt, a.timeZone);
+  const checkedAt = formatDateTime(telling.result.checkedAt, a.timeZone);
   const found = telling.result.outcome === "found";
   const opens = telling.opens ?? telling.liveUrl;
   // A "No" on an address we run is ours to fix, so no notice beside it asks the customer to.
@@ -111,7 +111,7 @@ export function buildPublished(a: {
     blocks.push({
       block: "notice",
       text: SITE_CONDITION_LINE[telling.siteCondition.kind],
-      vars: { foundAt: formatMailMoment(telling.siteCondition.foundAt, a.timeZone) },
+      vars: { foundAt: formatDateTime(telling.siteCondition.foundAt, a.timeZone) },
     });
   }
   // The one button, after the evidence.

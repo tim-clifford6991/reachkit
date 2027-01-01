@@ -6,7 +6,7 @@ import type { Language } from "../locales";
 /**
  * The words a search's shape is read by, each a regular-expression
  * alternation over lower-case text with its punctuation taken out. A shape
- * is recognised in every language at once (`./shapes.ts`), so a word listed
+ * is recognised in every language at once, so a word listed
  * here must not be an everyday word of another supported language.
  * A `…Start` entry matches at the start of the search only.
  */
@@ -51,8 +51,6 @@ export interface ShapeWords {
   /** A buyer or a search named as a business, and as a person at home. */
   tradeBuyers: string;
   homeBuyers: string;
-  /** A result that sells a service by the engagement: an agency, a consultancy, a list of either. */
-  agency: string;
   /** A question about a word itself — its meaning, a synonym, how it is said: another sense than a
    * product's name. */
   wordSense: string;

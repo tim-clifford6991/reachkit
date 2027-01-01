@@ -11,27 +11,12 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.week.title": "This Week",
   "overview.week.calendar-link": "See Why Each Page →",
 
-  // ── The alerts. A page in review is the next page of the daily autopilot, not something to read before it can go out.
-  "overview.alert.pending-veto": "{title} goes live on its own",
+  // ── Today's page, and the page that needs the customer.
   "overview.alert.pending-veto.action": "Read or Edit",
   "overview.alert.needs-you": "{title} needs you before it can go out",
   "overview.alert.needs-you.action": "Open Settings › Pages",
-  // The cause: one short line under the title, never a paragraph (§2.5's dim line).
-  "overview.alert.needs-you.cause": "We couldn’t put this page on your site.",
-  // The word for a page that is not waiting on a destination — one the writing rules stopped, or a
-  // step that could not run. It is read and resolved on the page itself; "Reconnect" above is for a
-  // delivery the founder must fix. The cause line for each cause is `publish.needs-you.*`, stated
-  // from the page's own record.
+  // For a page not waiting on a destination: it is read and resolved on the page itself.
   "overview.alert.needs-you.read": "Read the Page",
-  // The veto panel's own line. `left` is how long the window has to run, from the draft's own
-  // stored `veto_deadline` — never a number typed here.
-  "overview.alert.pending-veto.due": "goes live in {left} unless you stop it",
-  // A page in review with no veto window running: nothing publishes it on a clock, so the line
-  // states no countdown.
-  "overview.alert.pending-veto.no-window": "has no go-live time yet",
-  // A technical issue the customer fixes (SPEC §9): its title is the check's own, its line the
-  // severity word.
-  "overview.alert.site-issue.action": "See the Fix",
   /* ── Site Fixes, the account's view of the checks it fixes */
   "overview.issues.title": "Site Fixes",
   "overview.issues.lead": "Optional. Send these to whoever runs your website.",
@@ -75,7 +60,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.tab.rivals": "Competitors",
 
   // ── The page waiting for review. "Stop this page" is the product's word on every screen and in every mail (SPEC §4 · §7); "veto" stays internal.
-  "overview.waiting.stop": "Stop This Page",
   // Every action answers (SPEC §4): the two words the control says back, on the screen, in place of
   // silence.
   "overview.waiting.stopped": "Stopped. This page won’t go live.",
@@ -155,7 +139,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.connect.title.securing": "We’re Making Your Address Secure",
   "overview.connect.head.broken": "Visitors Can’t Open Your Pages",
   "overview.connect.title.broken": "Check the Line You Added",
-  "overview.connect.check": "Check Connection Now",
   "overview.connect.checked": "Last checked {time}.",
   "overview.connect.unchecked": "Not checked yet.",
   "overview.connect.page.eyebrow": "Ready to go live",
@@ -178,7 +161,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.costs.activity.free_scan": "Free scan",
   "overview.costs.activity.onboarding": "First full scan",
   "overview.costs.activity.weekly": "Weekly scan",
-  "overview.costs.activity.topup": "Weekly top-up",
   "overview.costs.activity.draft": "Pages",
   "overview.costs.activity.rescore": "Repeat full scan",
   "overview.costs.activity.test": "Test domain",

@@ -13,7 +13,7 @@ import { FIRST_PAGE_PLACES, TAKE_DOWN } from "@/lib/config/constants";
 import type { Label } from "@/lib/opportunities/verdicts/types";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import { PlaceLine } from "@/ui/charts/PlaceLine";
-import { formatCount, formatDate, formatShortDay } from "../../_shell/format";
+import { formatCount, formatDate, formatShortDay } from "@/lib/presentation/format";
 import { LabelBadge } from "../../_shell/verdict";
 import { ENGINE_LABEL } from "../../_shell/page-target-words";
 import { TakeDownControl } from "../../calendar/TakeDown";

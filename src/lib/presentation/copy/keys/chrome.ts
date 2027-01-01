@@ -258,7 +258,6 @@ export const CHROME_COPY = Object.freeze({
   "about.proof.newest": "The newest page on ReachKit’s own blog",
   "about.proof.report": "Our own free report",
   "about.proof.open": "Open the report",
-  "about.contact.address": "hello@reachkit.app",
 
   // The pages Google still ranks from earlier versions. The articles' own words are data in `src/app/(public)/_library/`; these are the screens' words around them.
   "chrome.footer.learn": "Learn",

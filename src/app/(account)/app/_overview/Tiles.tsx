@@ -4,7 +4,7 @@
 import type React from "react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { GrowthLine } from "@/ui/charts/GrowthLine";
-import { formatCount } from "../_shell/format";
+import { formatCount } from "@/lib/presentation/format";
 import { IntentLink, PressedWait } from "../_shell/IntentLink";
 import { CARD_LIFT } from "@/ui/lift";
 import { Box, Waiting } from "../_shell/skeletons";
@@ -75,48 +75,45 @@ export function Tiles(p: { model: TilesModel; dates: TileDates }): React.JSX.Ele
 }
 
 /** Above Competitors: *Back to Overview*, then the compact row at `lg` and a strip below it. */
-export function DetailTiles(p: { model: TilesModel | null; tab: TileKey }): React.JSX.Element {
-
+export function DetailTiles(p: { model: TilesModel; tab: TileKey }): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <BackToOverview />
-      {p.model === null ? null : (
-        <nav className="min-w-0" aria-label={copy("overview.tiles.label")} data-testid="overview-tiles">
-          <ul className={STRIP} data-frame={REGION.detailTiles}>
-            {p.model.tiles.map((tile) => {
-              const here = tile.key === p.tab;
-              const Icon = ICON[tile.key];
-              return (
-                <li key={tile.key} className="flex min-w-0">
-                  <IntentLink
-                    className={`${CARD} ${here ? "border-primary" : LIFT}`}
-                    href={TILE_HREF[tile.key]}
-                    aria-current={here ? "page" : undefined}
-                    data-testid={`overview-tile-${tile.key}`}
-                  >
-                    <span className="card-body min-h-11 min-w-0 justify-center gap-0.5 p-2 text-center text-sm lg:hidden">
-                      <span>{copy(SHORT[tile.key])}</span>
-                      <PressedWait>
-                        <Figure tile={tile} className="font-semibold tabular-nums" />
-                      </PressedWait>
+      <nav className="min-w-0" aria-label={copy("overview.tiles.label")} data-testid="overview-tiles">
+        <ul className={STRIP} data-frame={REGION.detailTiles}>
+          {p.model.tiles.map((tile) => {
+            const here = tile.key === p.tab;
+            const Icon = ICON[tile.key];
+            return (
+              <li key={tile.key} className="flex min-w-0">
+                <IntentLink
+                  className={`${CARD} ${here ? "border-primary" : LIFT}`}
+                  href={TILE_HREF[tile.key]}
+                  aria-current={here ? "page" : undefined}
+                  data-testid={`overview-tile-${tile.key}`}
+                >
+                  <span className="card-body min-h-11 min-w-0 justify-center gap-0.5 p-2 text-center text-sm lg:hidden">
+                    <span>{copy(SHORT[tile.key])}</span>
+                    <PressedWait>
+                      <Figure tile={tile} className="font-semibold tabular-nums" />
+                    </PressedWait>
+                  </span>
+                  <span className="card-body hidden min-w-0 gap-1 p-3 lg:flex">
+                    <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                      <Icon className="size-4 shrink-0 text-primary" aria-hidden />
+                      <span className="min-w-0">{copy(TILE_NAME[tile.key])}</span>
                     </span>
-                    <span className="card-body hidden min-w-0 gap-1 p-3 lg:flex">
-                      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-                        <Icon className="size-4 shrink-0 text-primary" aria-hidden />
-                        <span className="min-w-0">{copy(TILE_NAME[tile.key])}</span>
-                      </span>
-                      <PressedWait>
-                        <Figure tile={tile} className="text-xl leading-snug font-semibold tabular-nums" />
-                      </PressedWait>
-                      <span className={INK}>{ofLine(tile)}</span>
-                    </span>
-                  </IntentLink>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-      )}
+                    <PressedWait>
+                      <Figure tile={tile} className="text-xl leading-snug font-semibold tabular-nums" />
+                    </PressedWait>
+                    <span className={INK}>{ofLine(tile)}</span>
+                  </span>
+                </IntentLink>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
     </div>
   );
 }

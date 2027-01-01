@@ -1,9 +1,5 @@
-// BUILD §4.7 — the one way a control on this screen runs one of the seven.
-//
-// Every action panel needs the same three lines: call the declared interface,
-// keep what it answered, and render a written line for the arms that have
-// something to say. Writing them three times is how two of the three end up
-// swallowing an outcome, so they are written once.
+// BUILD §4.7 — the one way a control on this screen runs an action: call it, keep what it answered, and say a written
+// line for the arms that have something to say.
 //
 // `elsewhere` navigates, because the billing surface is somewhere the customer is handed to rather
 // than something ReachKit reports about; `here` has nothing to add, because a completed action
@@ -19,9 +15,8 @@
 import { useCallback, useState, useSyncExternalStore, useTransition } from "react";
 import { say } from "@/app/_toast/say";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
-import { SETTINGS_ACTIONS, type ActionOutcome } from "../actions";
+import { SETTINGS_ACTIONS, type ActionKey, type ActionOutcome } from "../actions";
 import { UNREACHABLE_BILLING_KEYS } from "../billing";
-import type { ActionKey } from "../settable";
 import type { ActionWords } from "../words";
 
 export interface ActionRunner {

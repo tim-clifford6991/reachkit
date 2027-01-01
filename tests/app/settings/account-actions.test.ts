@@ -80,7 +80,7 @@ const { accountCard } = await import("@/lib/account/identity/email-change");
 const { addAccount, memoryIdentityStore, newMemoryIdentity } = await import(
   "../../account/identity/memory-store"
 );
-const { NEW_EMAIL_FIELD, EMAIL_CHANGE_INITIAL } = await import(
+const { NEW_EMAIL_FIELD } = await import(
   "@/app/(account)/app/settings/account-state"
 );
 const { beginEmailChangeAction, signOutAction } = await import(
@@ -152,7 +152,8 @@ describe("REQ-077 c2 — the change is made to the session's own account", () =>
     const theirs = addAccount(state, { email: "theirs@example.com" });
     signIn(mine.id);
 
-    await beginEmailChangeAction(EMAIL_CHANGE_INITIAL, submit("new@example.com"));
+    expect(await beginEmailChangeAction(submit("not an address"))).toBe("settings.account.email-invalid");
+    expect(await beginEmailChangeAction(submit("new@example.com"))).toBeNull();
 
     expect((await accountCard(mine.id))?.pending?.email).toBe("new@example.com");
     expect((await accountCard(theirs.id))?.pending).toBeNull();

@@ -1,8 +1,7 @@
-// BUILD §4.7 — the Server Functions behind the Billing card's three controls.
+// BUILD §4.7 — the Server Functions behind the Billing card's controls.
 //
 // The card, the invoices, the billing address, the VAT number and cancelling have **one**
-// destination: Stripe's own billing surface. §4.7's three controls therefore all lead to the same
-// place, and what this file does is mint the session that leads there.
+// destination: Stripe's own billing surface. What this file does is mint the session that leads there.
 //
 // **Minted at the press, never on the render.** A portal session is
 // short-lived. One made while Settings was being drawn would be a vendor
@@ -21,7 +20,7 @@
 // screen rendered; *which* account it is, is identity's `currentSession()`, which has Supabase
 // verify the session and checks the account's tombstone.
 //
-// These three mint a portal session **against an account**, so a stand-in id
+// These mint a portal session **against an account**, so a stand-in id
 // here would open somebody else's billing surface. There is no fallback:
 // where the session cannot be resolved — it ended between the render and the
 // press, or the account was tombstoned in between — the customer is sent to
@@ -44,6 +43,7 @@
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import type { ActionOutcome } from "./actions";
 import { revalidatePath } from "next/cache";
+import { SETTINGS_ANCHOR, SETTINGS_TAB_HREF } from "./tabs";
 
 /** The signed-in account, or `null`. The import is at the call for the
  *  reason this file's header states of the other two: identity reaches
@@ -70,7 +70,7 @@ const SIGNED_OUT: ActionOutcome = { done: "elsewhere", href: SIGNIN_PATH };
  *  a prefix — a relative path is not a URL and is refused. */
 async function returnToBilling(): Promise<string> {
   const { env } = await import("@/lib/config/env");
-  return new URL("/app/settings/account#billing", env.NEXT_PUBLIC_APP_URL).toString();
+  return new URL(`${SETTINGS_TAB_HREF.account}#${SETTINGS_ANCHOR.billing}`, env.NEXT_PUBLIC_APP_URL).toString();
 }
 
 /**
@@ -81,7 +81,7 @@ async function returnToBilling(): Promise<string> {
  * nothing they can act on; what they are owed is that billing cannot be reached, that they may try
  * again, and one way to reach a person.
  */
-async function openPortal(): Promise<ActionOutcome> {
+export async function openPortal(): Promise<ActionOutcome> {
   try {
     const userId = await currentUserId();
     if (userId === null) return SIGNED_OUT;
@@ -93,11 +93,6 @@ async function openPortal(): Promise<ActionOutcome> {
     // state, and still nothing written anywhere.
     return { done: "unreachable" };
   }
-}
-
-/** §4.7's invoices link, Update card and Cancel plan all lead to the one destination. */
-export async function openBillingSurface(): Promise<ActionOutcome> {
-  return openPortal();
 }
 
 /**
@@ -116,7 +111,7 @@ export async function resumePlan(): Promise<ActionOutcome> {
     if (started.kind === "checkout") return { done: "elsewhere", href: started.url };
     if (started.kind === "failed") return { done: "unreachable" };
     // The card that pressed re-reads, so it shows the plan running.
-    revalidatePath("/app/settings");
+    revalidatePath(SETTINGS_TAB_HREF.account);
     return { done: "here" };
   } catch {
     return { done: "unreachable" };

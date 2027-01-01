@@ -4,7 +4,7 @@
 import { accessEndedAt, endedUnpaid, pagesOfflineOn, planOfUser } from "@/lib/account/billing";
 import { euros } from "@/lib/account/offer/launch";
 import { siteZone } from "@/lib/scan/weekly/week";
-import { formatMailDate } from "../blocks/format";
+import { formatDate } from "@/lib/presentation/format";
 import { sendOnce } from "../once";
 import { sendEmail, type SendResult } from "../send";
 import { mailWaits, noteUnsent } from "../unsent";
@@ -102,8 +102,8 @@ export async function sendCancellation(userId: string, now: Date = new Date()): 
   // A price that cannot be read costs the loss line, never the mail: some never can be.
   const plan = await planOfUser(userId);
   const mail = buildCancellation({
-    accessEndsOn: formatMailDate(account.paidThrough, zone),
-    pagesOfflineOn: offline === null ? null : formatMailDate(offline, zone),
+    accessEndsOn: formatDate(account.paidThrough, zone),
+    pagesOfflineOn: offline === null ? null : formatDate(offline, zone),
     launchPrice: plan?.launch ? euros(plan.cents) : null,
   });
   return sendTouch(touch, { kind, to: account.email, event, ...mail });

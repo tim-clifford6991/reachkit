@@ -8,14 +8,11 @@
 // name stands first, before a colon, and the question follows it: "Bäckerei in Düsseldorf: Wer hat
 // die besten Bewertungen?" reads right for any noun. "Sie" throughout.
 import type { BusinessKind } from "@/lib/market/kinds";
+import { clean } from "../text";
 import type { PromptWording } from "../types";
 
-function clean(text: string): string {
-  return text.replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "");
-}
-
 /** Nouns keep their capital in German, so the head is never lower-cased. */
-const buyerHead = (buyer: string): string => clean(buyer).split(/\s*,\s*|\s+(?:die|welche|deren|denen)\s+/)[0] ?? "";
+export const buyerHead = (buyer: string): string => clean(buyer).split(/\s*,\s*|\s+(?:die|welche|deren|denen)\s+/)[0] ?? "";
 
 /** A market's name opens the sentence, and it is a noun. */
 const named = (text: string): string => (text === "" ? text : text[0]!.toUpperCase() + text.slice(1));

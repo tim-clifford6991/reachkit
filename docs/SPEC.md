@@ -103,7 +103,7 @@ Pinned numbers live in `src/lib/config/constants/`. A row states the current out
 
 ## §4 Dashboard
 
-**User gets** `/app` after sign-in. Nav: Overview, This week, Your Business, Settings only. Overview opens with today's page, then four tiles that each open their detail, then this week and at most two “needs you” items.
+**User gets** `/app` after sign-in. Nav: Overview, This week, Your Business, Settings only. Overview opens with today's page, then four tiles that each open their detail, then this week. The head names the one page that needs the customer, where one does.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|

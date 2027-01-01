@@ -4,8 +4,7 @@
 // tick the same step at the same moment.
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { TICK_MS } from "@/app/_poll/paced";
-import type { OnboardingStage } from "@/lib/scan/deep/progress";
-import type { PassProgress } from "./progress";
+import type { DeepPassProgress, OnboardingStage } from "@/lib/scan/deep/progress";
 import { DRAWN_ROWS, rowBegan, rowsDoneAt } from "./stages";
 
 const POLL_MS = 3_000;
@@ -23,7 +22,7 @@ interface PassShown {
 }
 
 let shown: PassShown | null = null;
-let answer: PassProgress | null = null;
+let answer: DeepPassProgress | null = null;
 let beat: ReturnType<typeof setTimeout> | undefined;
 let stop: (() => void) | null = null;
 const listeners = new Set<() => void>();
@@ -59,7 +58,7 @@ function start(): () => void {
     try {
       const response = await fetch("/api/setup/progress", { signal: leaving.signal });
       if (!response.ok) return;
-      const said = (await response.json()) as PassProgress;
+      const said = (await response.json()) as DeepPassProgress;
       if (leaving.signal.aborted) return;
       answer = said;
       if (beat === undefined) advance();

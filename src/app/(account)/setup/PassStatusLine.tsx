@@ -5,12 +5,12 @@
 import type React from "react";
 import { useSyncExternalStore } from "react";
 import { fill } from "@/lib/presentation/copy/fill";
+import { formatTime } from "@/lib/presentation/format";
 import type { PassWords } from "../app/_shell/words";
 import { ROW_COPY_KEY, rowUnderWay } from "./_setup/stages";
 import { usePassStage } from "./_setup/usePassStage";
 import type { OnboardingStage } from "@/lib/scan/deep/progress";
 
-const TIME_LOCALE = "en-US";
 const subscribeNever = () => () => {};
 
 export function PassStatusLine(p: {
@@ -28,7 +28,7 @@ export function PassStatusLine(p: {
   if (p.stage === null || ended) return null;
   const row = rowUnderWay(done);
   const at = began ?? p.startedAt;
-  const started = inBrowser && at !== null ? new Intl.DateTimeFormat(TIME_LOCALE, { hour: "numeric", minute: "2-digit" }).format(Date.parse(at)) : null;
+  const started = inBrowser && at !== null ? formatTime(new Date(at)) : null;
 
   return (
     <p

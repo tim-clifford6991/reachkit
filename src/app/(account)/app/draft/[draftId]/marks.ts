@@ -1,65 +1,13 @@
 // SPEC §7 — "A sentence that breaks a hard rule or matches the never-claim list is marked where it
 // stands as it is typed."
 //
-// This module answers one question, for the buffer as it now stands: which rules does this text
-// break, and where in it. It is the editor's lint source and the preview's mark comes from the same
-// answer, so the underline in the text and the mark on the page cannot point at different
-// sentences.
+// **It implements no rule.** Every verdict is `@/lib/generate/rules`' own function, called as the battery calls it, and the
+// never-claim half is `literalClaimMatch`: the mark a founder sees while typing and the verdict that holds the page cannot be
+// two opinions about the same words. A rule that needs what this screen does not hold (the source page's text, a model, the
+// site's menu lines) is the save's alone, and the held notice names its sentence (`HeldAlert.tsx`).
 //
-// **It implements no rule.** Every verdict below is `@/lib/generate/rules`'
-// own function, called with the same arguments the battery calls it with —
-// `runHardRules` is the list, and a rule renamed or retyped there is a
-// compile error here. The never-claim half is `literalClaimMatch`, the very
-// comparison `claimCheck` makes before it spends anything on a model. A
-// second implementation of any of them is the thing this file exists to
-// avoid: the mark a founder sees while typing and the verdict that holds
-// the page would then be two opinions about the same words.
-//
-// **Twelve run here. The ones that do not are named.**
-//
-//   `grounding`          reads the *source page's* text as the measurement
-//                        fetched it — a document this screen does not hold
-//                        and would have to fetch to hold. The held
-//                        notice names its sentence (`HeldAlert.tsx`).
-//                        Its quoted-testimonial half runs here.
-//   `fit_claim`          is a model's judgement against the knowledge base
-//                        (`claims/fit.ts`), made when ReachKit writes the
-//                        page. A founder's own edit is the founder's word.
-//
-//   `required_blocks`    binds what ReachKit generates and asks nothing of
-//                        a founder's own edit: a page they rewrote into five sections has broken no
-//                        rule.
-//
-//   `title`              holds the `<title>` ReachKit writes to the search
-//                        form and, like `required_blocks`, asks nothing of a founder's own title.
-//
-//   The site's demo phrases and menu lines, which
-//                        `do_not_claim` reads beside the customer's list,
-//                        are the save's: this screen does not hold them.
-//
-// `grounding` still runs on every save and still holds the page. What this file changes is *when the founder hears
-// about the other twelve*, not which rules decide.
-//
-// **Where a break is placed.** A `RuleFailure` carries a handle and, for
-// four of the rules, a recorded value — never a sentence and never an
-// offset (`rules/types.ts` says why). So a break is placed one of three
-// ways, in this order:
-//
-//   1. **By the value it names.** `do_not_claim` names the customer's own
-//      entry; `rival_claim` and `traceable_numerals`
-//      name the numeral as it appears. The value is found in the source and
-//      the mark is widened to the sentence holding it. That is the one the
-//      done-when asks for: "typing a never-claim phrase underlines it".
-//   2. **By asking the rule again, block by block.** For a rule whose own
-//      implementation iterates `blocksOf`, the offending block is the first
-//      block the same function still reports when it is handed that block
-//      alone. The rule is the oracle; nothing here re-decides it. The
-//      blocks are `sourceBlocksOf`'s — the splitter the rules themselves
-//      use, now carrying the offsets it always computed.
-//   3. **Not at all.** A rule whose answer is about the page rather than a
-//      sentence gets a mark at the
-//      head of the document and a sentence that says so. Guessing a span for one of
-//      those would be the rule implemented a second time, badly.
+// **Where a break is placed.** By the value it names, widened to the sentence holding it; else by asking the rule again, block
+// by block; else nowhere, as a rule about the page rather than a sentence has no span to guess.
 "use client";
 
 import { literalClaimMatch } from "@/lib/generate/claims/literal";
@@ -67,41 +15,24 @@ import { checkFirstBlockAnswers, checkTraceableNumerals, type BriefRuleInputs } 
 import { checkHiddenText, checkMachineAddress } from "@/lib/generate/rules/hidden";
 import { checkUnsourcedTestimonial } from "@/lib/generate/rules/people";
 import { checkRivalSource } from "@/lib/generate/rules/rivals";
-import { renderOf, sourceBlocksOf, withoutLaid, withoutReferenceLists } from "@/lib/generate/rules/text";
+import { renderOf, sourceBlocksOf, withoutLaid, withoutReferenceLists, type SourceBlock } from "@/lib/generate/rules/text";
 import type { HardRule, RuleFailure } from "@/lib/generate/rules/types";
-import type { PageType } from "@/lib/opportunities/types";
 
-/**
- * Every site-scoped fact the twelve live rules read, and no more.
- *
- * All of them are small and all of them are already on this screen: the
- * customer's own lists, their own brand and domain, the searches the row
- * targets, the passages the brief chose and the headings of the page as
- * ReachKit wrote it. Nothing here is a corpus, a report or a register —
- * which is the whole reason those rules are the save's.
- */
+/** Every site-scoped fact the live rules read, and no more: all of them are already on this screen. */
 export interface MarkInputs {
-  /** The title as it now stands. */
-  title: string;
-  businessName: string | null;
-  domain: string;
   /** The customer's own never-claim list, word for word as they recorded it. */
   doNotClaim: readonly string[];
   rivals: readonly string[];
-  /** The page's type (SPEC §7); `null` where it has none. */
-  pageType: PageType | null;
   /** What the brief handed the writer — rules 8–12 read nothing else. */
   brief: BriefRuleInputs;
 }
 
 /**
- * The twelve rules this file can decide, and the sentence each speaks.
+ * The rules this file can decide, and the sentence each speaks.
  *
  * A total record over the subset, so a rule added to `marks.ts` with no
  * sentence is a compile error rather than a mark that underlines a
- * sentence and says nothing about why. Four the save keeps are
- * deliberately absent: this screen never speaks for a check it did not
- * run, which is `checks.ts`'s own rule applied to a lint mark.
+ * sentence and says nothing about why.
  */
 export const BREAK_COPY_KEY = Object.freeze({
   // Only its quoted-testimonial half runs here: the source page's text is not on this screen.
@@ -131,7 +62,7 @@ export interface Break {
   /** What the break says: the rule's sentence, or its kind's. */
   key: (typeof BREAK_COPY_KEY)[LiveRule] | (typeof KIND_BREAK_KEYS)[keyof typeof KIND_BREAK_KEYS];
   /** The span in the Markdown. `from === to === 0` is a rule that speaks
-   *  for the page rather than for a sentence (see the header, case 3). */
+   *  for the page rather than for a sentence. */
   from: number;
   to: number;
   /** The customer's own recorded words, where the rule named them — the
@@ -146,26 +77,21 @@ export function isPlaced(found: Break): boolean {
   return found.to > found.from;
 }
 
-/**
- * The sentence holding `at`, in the source's own coordinates.
- *
- * `SENTENCE_END_RE`'s rule, applied to the block rather than to the
- * document: a sentence ends at `.`, `!` or `?` followed by whitespace.
- * `rules/text.ts` owns that definition and states why it is deliberately
- * over-eager; this walks the same boundaries outward from an offset
- * instead of splitting into a list, which is the same rule read the other
- * way round.
- */
-function sentenceAround(source: string, at: number, length: number): { from: number; to: number } {
-  let from = 0;
-  for (let i = at - 1; i > 0; i--) {
+/** What a heading, a list item or a quotation opens with, which is not its words. */
+const BLOCK_MARK = /^[ \t]*(?:#{1,6}|[-*+]|\d+[.)]|>)[ \t]+/;
+
+/** The sentence holding `at`, inside its own block: `SENTENCE_END_RE`'s rule (`rules/text.ts`), walked outward from the
+ *  offset. A block with no full stop is its own end. */
+function sentenceAround(source: string, at: number, length: number, block: SourceBlock): { from: number; to: number } {
+  let from = Math.min(at, block.from + (BLOCK_MARK.exec(block.raw)?.[0].length ?? 0));
+  for (let i = at - 1; i > from; i--) {
     if (/[.!?]/.test(source[i - 1] ?? "") && /\s/.test(source[i] ?? "")) {
       from = i;
       break;
     }
   }
-  let to = source.length;
-  for (let i = at + length; i < source.length; i++) {
+  let to = block.to;
+  for (let i = at + length; i < block.to; i++) {
     if (/[.!?]/.test(source[i - 1] ?? "") && /\s/.test(source[i] ?? "")) {
       to = i;
       break;
@@ -193,10 +119,12 @@ function placeValue(markdown: string, value: string): { from: number; to: number
   if (needle.length === 0) return null;
 
   const direct = markdown.toLocaleLowerCase("en-US").indexOf(needle.toLocaleLowerCase("en-US"));
-  if (direct >= 0) return sentenceAround(markdown, direct, needle.length);
+  const blocks = sourceBlocksOf(markdown);
+  const holding = blocks.find((block) => direct >= block.from && direct < block.to);
+  if (holding !== undefined) return sentenceAround(markdown, direct, needle.length, holding);
 
   const wanted = needle.replace(/\s+/g, " ").toLocaleLowerCase("en-US");
-  for (const block of sourceBlocksOf(markdown)) {
+  for (const block of blocks) {
     const read = renderOf(block.raw).replace(/\s+/g, " ").toLocaleLowerCase("en-US");
     if (read.includes(wanted)) return { from: block.from, to: block.to };
   }
@@ -255,8 +183,7 @@ export function liveBreaks(source: string, inputs: MarkInputs): Break[] {
     if (failure !== null) failures.push(failure);
   };
 
-  // The battery's own order (`HARD_RULES`), minus the four named in the
-  // header, so a break list reads the way a recorded failure list reads.
+  // The battery's own order (`HARD_RULES`), so a break list reads the way a recorded failure list reads.
   push(checkUnsourcedTestimonial({ markdown: body }));
   push(checkRivalSource({ markdown: body, rivals: [...inputs.rivals] }));
   push(checkHiddenText({ markdown: body }) ?? checkMachineAddress({ rendered }));

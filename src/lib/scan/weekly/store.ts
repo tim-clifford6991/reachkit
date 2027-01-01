@@ -30,19 +30,19 @@ export async function sitesWithAZone(): Promise<readonly SiteRow[]> {
   return rows;
 }
 
-/** The `(site_id, week_start)` pairs that already carry a weekly scan row,
- *  as the keys `weekKey()` spells. One read for the whole tick, never one
- *  per site. */
-export async function weeksAlreadyStamped(
-  siteIds: readonly string[],
-  weekStarts: readonly string[]
-): Promise<ReadonlySet<string>> {
-  if (siteIds.length === 0) return new Set();
-  const { data, error } = await everyRow(() =>
-    dbAdmin().from("scans").select("site_id, week_start, status").eq("tier", "weekly").in("site_id", siteIds).in("week_start", weekStarts).order("id")
-  );
-  if (error) throw new Error(`weekly: could not read the measured weeks: ${error.message}`);
-  return new Set((data ?? []).filter(isAWeek).map((row) => `${row.site_id}:${row.week_start}`));
+/** The site's latest measured Monday, or `null` where none is. A released claim's row is `failed`: kept for the ledger, and no week. */
+export async function lastMeasuredWeek(siteId: string): Promise<string | null> {
+  const { data, error } = await dbAdmin()
+    .from("scans")
+    .select("week_start")
+    .eq("site_id", siteId)
+    .eq("tier", "weekly")
+    .neq("status", "failed")
+    .not("week_start", "is", null)
+    .order("week_start", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(`weekly: could not read the last measured week: ${error.message}`);
+  return data[0]?.week_start ?? null;
 }
 
 /** Every weekly row of these site-local Mondays, keyed as `weekKey()` spells

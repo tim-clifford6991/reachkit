@@ -2,6 +2,7 @@
 // closed names only (a registry job id, an attempt, an error class, a boot check, a site), and a day's stopped pages with their
 // rule's sentence, for the owner alone. No payload, error message or subject id reaches it, save the checkout id the owner looks a payment up by. Every other occasion is one line of `./digest`.
 import { CAPS, SEARCH_READING_WINDOW_D, WEEK_PLAN } from "@/lib/config/constants";
+import { formatCount } from "@/lib/presentation/format";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { formatMailLongDay } from "../../blocks/format";
 import type { FactRow, ListRow, MailBlock } from "../../blocks/types";
@@ -482,8 +483,8 @@ export function weekBlocks(incident: MarketWeek): MailBlock[] {
           { label: "ops.fell.fact.site", value: copy("ops.fell.of", { fell: count(site.pages.length), shown: count(site.shown) }) },
           ...site.pages.flatMap((page): FactRow[] => [
             { label: "ops.uncrawled.fact.page", value: closedUrl(page.url) },
-            { label: "ops.fell.fact.before", value: page.before.toLocaleString("en-US") },
-            { label: "ops.fell.fact.now", value: page.now.toLocaleString("en-US") },
+            { label: "ops.fell.fact.before", value: formatCount(page.before) },
+            { label: "ops.fell.fact.now", value: formatCount(page.now) },
             { label: "ops.fell.fact.changed", value: spokenDate(page.changed) },
           ]),
         ]),

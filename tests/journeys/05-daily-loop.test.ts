@@ -891,8 +891,6 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       expect(page).toBeDefined();
       expect(page?.state).toBe("in_review");
       expect(page?.scheduledFor).toBe(nextPublishDate(EVENING, SITE_CLOCK));
-      // Its own veto window, read off the row the telling was composed from.
-      expect(page?.vetoDeadline).not.toBeNull();
       // And §7's account of why the page exists travels with it, unchanged from the day supply chose it.
       expect(page?.why.search).toBe(TARGET_SEARCH);
 

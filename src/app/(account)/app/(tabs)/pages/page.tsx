@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { copy, wordsOf } from "@/lib/presentation/copy";
 import { BLOG_LINK } from "@/lib/site-profile/blog-link";
-import { formatShortDay, formatTime } from "../../_shell/format";
+import { formatShortDay, formatTime } from "@/lib/presentation/format";
 import { IntentLink } from "../../_shell/IntentLink";
 import { readNextDueOn, readPublishNext, readZone } from "../../_shell/provider";
 import { LABEL_KEYS } from "../../_shell/verdict";

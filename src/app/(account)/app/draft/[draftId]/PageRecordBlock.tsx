@@ -16,11 +16,6 @@
 // **No row without a fact.** There is no blank value and no dash anywhere: a row the record has
 // nothing for is not drawn. The address row is the exception that proves it — the never-made-live
 // arm carries no `url` field at all, so what stands there is a sentence *in place of* an address.
-//
-// **Every sentence goes through `writtenLine`, not `copy`.** This renders
-// on a route the customer reaches; the shell's own `written.ts` (issue #9)
-// states the argument in full — a screen that throws is worse in every way than a screen that
-// omits a line nobody has written.
 import type React from "react";
 import type { Tone } from "@/ui/types";
 import { TONE_BADGE } from "../../calendar/stages";
@@ -29,8 +24,8 @@ import {
   type VerificationKind,
 } from "@/lib/publish/record/lines";
 import type { PageRecord } from "@/lib/publish/record";
-import { formatDateTime } from "../../_shell/format";
-import { writtenLine } from "../../_shell/written";
+import { formatDateTime } from "@/lib/presentation/format";
+import { copy } from "@/lib/presentation/copy";
 import { NOTE } from "./ReviewCards";
 
 /**
@@ -56,12 +51,8 @@ const VERIFICATION_TONE: Readonly<Record<VerificationKind, Tone>> =
     never_no_live_address: "neutral",
   });
 
-/** A label and its value. **The row is drawn whether or not the label's
- *  sentence has been written**: the label is the decoration and the value is
- *  the fact, so an unwritten label leaves an empty column and never takes
- *  the address or the outcome off the screen with it. */
 function Row(p: {
-  label: string | null;
+  label: string;
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
@@ -83,14 +74,13 @@ export function PageRecordBlock(p: {
 }): React.JSX.Element {
   const { record } = p;
   const verification = verificationLine(record.verification);
-  const title = writtenLine("record.title");
 
   const rows = (
     <>
-      <Row label={writtenLine("record.label.address")}>
+      <Row label={copy("record.label.address")}>
         {record.address.offered ? (
           <>
-            <span>{writtenLine(record.address.label)}</span>
+            <span>{copy(record.address.label)}</span>
             {/* **The address wraps; it is never clipped.** A reviewer needs the whole live address
                 to check the page is where we say it is, so it is mono and breaks anywhere
                 (`docs/DESIGN.md`) rather than scrolling sideways. */}
@@ -101,26 +91,26 @@ export function PageRecordBlock(p: {
             </span>
           </>
         ) : (
-          <span>{writtenLine(record.address.copy)}</span>
+          <span>{copy(record.address.copy)}</span>
         )}
       </Row>
 
       {record.unpublishOutcome === null ? null : (
-        <Row label={writtenLine("record.label.taken-down")}>
+        <Row label={copy("record.label.taken-down")}>
           <span
             className={`badge h-auto whitespace-normal py-1 text-left ${TONE_BADGE.neutral}`}
           >
-            {writtenLine("record.unpublished.removed")}
+            {copy("record.unpublished.removed")}
           </span>
         </Row>
       )}
 
-      <Row label={writtenLine("record.label.checked")}>
+      <Row label={copy("record.label.checked")}>
         <span className="flex flex-wrap items-baseline gap-2">
           <span
             className={`badge h-auto whitespace-normal py-1 text-left ${TONE_BADGE[VERIFICATION_TONE[verification.kind]]}`}
           >
-            {writtenLine(verification.copy)}
+            {copy(verification.copy)}
           </span>
           {verification.at === null ? null : (
             <span className="num text-xs opacity-70">
@@ -134,7 +124,7 @@ export function PageRecordBlock(p: {
 
   return (
     <section className={NOTE.inner} data-testid="draft-record">
-      {title === null ? null : <h2 className="text-sm font-semibold">{title}</h2>}
+      <h2 className="text-sm font-semibold">{copy("record.title")}</h2>
       {rows}
     </section>
   );

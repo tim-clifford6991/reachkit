@@ -53,9 +53,9 @@ export async function writeFetchRow(row: {
   durationMs?: number;
   /** The vendor's own charge, where its response carried one. */
   billedCents?: number;
-  /** `draft` for a draft's calls, `topup` for a short week's top-up; absent, the database reads
+  /** `draft` for a draft's calls; absent, the database reads
    *  the activity off the scan. */
-  activity?: "draft" | "topup" | "weekly";
+  activity?: "draft" | "weekly";
   draftId?: string;
 }): Promise<void> {
   const id = row.id ?? crypto.randomUUID();

@@ -1,24 +1,11 @@
-// BUILD §4.7 — the five actions, as declared interfaces.
-//
-// The list is closed (`ACTIONS`), and every one of them belongs to a module this screen does not
-// own: billing and the Stripe surface, identity and sign-out, and export. The screen offers the
-// action and states its consequence; what the action *does* is the owning module's.
-//
-// An arm nothing can return is worse than no arm: it reads as a state the screen must handle, and
-// nothing would ever put the screen in it.
-//
-// `ActionOutcome`'s three arms are what the five actually answer. `elsewhere` is the billing
-// surface, the export download and sign-out — every case where the browser is handed an address
-// rather than told an outcome. `here` is a completed run that shows itself in the screen it
-// completed on.
+// BUILD §4.7 — what each Settings action does, and what it may answer.
 //
 // This module still reaches nothing itself: no database, no vendor, no
 // `fetch`. What it imports are `"use server"` modules — in a client bundle
 // such an import is a reference to a Server Function, not the function's
 // code, so a `"use client"` panel may still import this file directly and
 // nothing that reaches Stripe or Postgres crosses into the browser.
-import type { ActionKey } from "./settable";
-import { openBillingSurface, resumePlan } from "./billing-actions";
+import { openPortal, resumePlan } from "./billing-actions";
 import { signOutAction } from "./account-actions";
 
 /** The download, which is a route and not a function because a Server Function cannot stream a
@@ -47,15 +34,11 @@ export type ActionOutcome =
    * the only thing that ran was a session that was never created. */
   | { done: "unreachable" };
 
-/** The five, as one interface. Total over `ActionKey`, so a new action
- *  cannot be called without first being added to `ACTIONS` — and an action
- *  added to `ACTIONS` with no implementation is a compile error here. */
-export type SettingsActions = Readonly<Record<ActionKey, () => Promise<ActionOutcome>>>;
-
-export const SETTINGS_ACTIONS: SettingsActions = Object.freeze({
-  invoices: openBillingSurface,
-  cancel: openBillingSurface,
+export const SETTINGS_ACTIONS = Object.freeze({
+  invoices: openPortal,
   resume: resumePlan,
   sign_out: signOutAction,
   export: takeExport,
-});
+} satisfies Record<string, () => Promise<ActionOutcome>>);
+
+export type ActionKey = keyof typeof SETTINGS_ACTIONS;

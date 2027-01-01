@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { bodyCoverage } from "@/lib/publish/verify/coverage";
 import { MARKDOWN_LINK_SCHEMES } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
+import { markdownWithFaq } from "@/lib/publish/render/faq";
 import { renderMarkdownHtml } from "@/lib/publish/render/markdown";
 
 const BODY = [
@@ -172,4 +173,12 @@ describe("a link inside a word renders as the word", () => {
     expect(renderMarkdownHtml("Rival[Co](https://rival.example/a) sells it", copy)).toBe("<p>RivalCo sells it</p>");
     expect(renderMarkdownHtml("the [plan](https://rival.example/p)s compared", copy)).toBe("<p>the plans compared</p>");
   });
+});
+
+it("the page copied as Markdown carries the buyers' questions above its sources, once each", () => {
+  const body = "# Kilns\n\n## Does it fire to cone 6?\n\nYes.\n\n## Sources\n\n- A guild";
+  const say = { heading: "Questions Buyers Ask", isSources: (heading: string) => heading === "Sources" };
+  const faq = [{ question: "Does it fire to cone 6?", answer: "Yes." }, { question: "How long does it last?", answer: "Ten years." }];
+  expect(markdownWithFaq(body, faq, say)).toBe("# Kilns\n\n## Does it fire to cone 6?\n\nYes.\n\n## Questions Buyers Ask\n\n### How long does it last?\n\nTen years.\n\n## Sources\n\n- A guild");
+  expect(markdownWithFaq(body, [], say)).toBe(body);
 });

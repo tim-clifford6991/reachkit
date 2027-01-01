@@ -18,8 +18,7 @@
 // one minted on every render of Settings would be a vendor round trip per
 // page view and an address that had expired by the time anybody pressed it.
 // The card's controls take the customer to it through the action seam
-// (`actions.ts`), which mints one at the press. `surfaceHref` on the model
-// is the fallback destination for a render with no action available.
+// (`actions.ts`), which mints one at the press.
 //
 // No measurement, no vendor call and no model call happens here or downstream of here for the
 // site's own facts. `listDestinations` reads the stored check; the maintenance tick makes it.

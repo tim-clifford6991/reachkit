@@ -4,6 +4,7 @@
 // names the sections it missed. Composed from stored figures, never re-measured, so the mail
 // reports the week it announces.
 import { dbAdmin } from "@/lib/db";
+import { formatTime } from "@/lib/presentation/format";
 import { hostOf } from "@/lib/host";
 import type { Example } from "@/lib/fact-changes/stop";
 import { accessCause } from "@/lib/account/billing";
@@ -35,7 +36,7 @@ import { pauseTokenFor } from "@/lib/publish/switch/pause-link";
 import { readPublishingSettings } from "@/lib/publish/settings/settings";
 import { accountForWeek, weekStartFor, type UnmeasuredPart } from "@/lib/scan/weekly";
 import { addDays, DAY_MS, localDay, mailedInWeek } from "@/lib/scan/weekly/week";
-import { formatMailClock, formatMailDayMonth, formatMailTime } from "../blocks/format";
+import { formatMailClock, formatMailDayMonth } from "../blocks/format";
 import { unsubscribeTokenFor } from "../notifications/unsubscribe";
 import type { MeasurementState } from "../shell/compose";
 import { sendOnce } from "../once";
@@ -120,7 +121,7 @@ export async function sendWeeklyDigest(a: {
           today: localDay(now, zone),
           time: formatMailClock(settings.publishTime),
           planHref: appHref("/app/calendar"),
-          ...(first === null || first.day === null ? {} : { first: { day: first.day, date: localDay(first.at, zone), time: formatMailTime(first.at, zone) } }),
+          ...(first === null || first.day === null ? {} : { first: { day: first.day, date: localDay(first.at, zone), time: formatTime(first.at, zone) } }),
         };
   const head = { greeting, held, paused: recipient.paused, untimed, menuLink, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
   const mail = buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, held, zone, now })) });

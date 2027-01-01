@@ -1,16 +1,5 @@
-// BUILD §4.6 — the draft view's one shape: every word that would publish,
-// what it is grounded in, what the claim check said, and what happens if
-// the customer does nothing.
-//
-// "'Read the full page' opens the **draft view** (full page render,
-// grounded-fact highlight with its source line, claim-check badge,
-// Approve/Edit/Veto, and the 'what happens if you do nothing' info box)."
-//
-// `assembleDraft` is pure — facts in, model out. Reading the facts is `provider.ts`'s. Keeping the
-// assembly pure lets all of it be decided by a test with no database at all.
-//
-// **This module writes nothing and truncates nothing.** `bodyMd` is returned in full: every word
-// that would publish, and no code path here shortens a body.
+// SPEC §7 — the page screen's one shape. `assembleDraft` is pure — facts in, model out — and shortens nothing: `bodyMd` is
+// every word that would publish.
 import type { LinkRecord } from "./links-panel";
 import type { CriticalKind } from "@/lib/publish/record/needs-you";
 import type { NEEDS_YOU_COPY } from "@/lib/publish/record/lines";
@@ -23,7 +12,7 @@ import type { Visits } from "@/lib/publish/reads/visits";
 import type { Label } from "@/lib/opportunities/verdicts/types";
 import type { TakeDownStanding } from "@/lib/publish/take-down/standing";
 import type { PageTarget } from "../../_shell/page-target";
-import type { PageType, PlanReason } from "@/lib/opportunities/types";
+import type { PlanReason } from "@/lib/opportunities/types";
 import { WEEK_MS, weekStartFor } from "@/lib/scan/weekly/week";
 import type { RecordedChecks } from "@/lib/generate/rules/types";
 import { STAGE_OF, type State } from "../../calendar/stages";
@@ -124,24 +113,7 @@ export interface WrittenFrom {
   readonly answerCounts?: string;
 }
 
-/**
- * The site-scoped facts the editor's live rule pass reads.
- *
- * SPEC §7: "A sentence that breaks a hard rule or matches the never-claim list is marked where it
- * stands as it is typed." Marking it as it is typed means deciding it in the browser, and these
- * four are everything the thirteen rules that *can* be decided there read — `marks.ts` names the
- * three that cannot, and why.
- *
- * **Four small values, and no fifth.** Every one is the customer's own and
- * every one is a row this screen can reach for the price of a `sites`
- * select: their never-claim list, their rivals, the searches the row
- * targets and its type. Nothing here is a report, a corpus or a register —
- * a screen opened to read one page does not read the site's whole content
- * to underline a sentence in it.
- *
- * **The brief's passages are not here**: `WrittenFrom.facts` above already carries them, off the
- * same `drafts.meta` key. One record, read twice.
- */
+/** The customer's own facts the editor's live rules read (`marks.ts`). The brief's passages are `WrittenFrom.facts`. */
 export interface RuleFacts {
   /** Word for word as the customer recorded it — the entry a break names
    *  back to them is read out of this list, never out of a model. */
@@ -150,23 +122,13 @@ export interface RuleFacts {
   readonly rivals: readonly string[];
   /** The target search and every search the row absorbed. */
   readonly queries: readonly string[];
-  /** The page's type (SPEC §7), which decides whether the honest row applies at all. `null` where
-   * the row could not be read or has none — and then that rule decides nothing, exactly as it
-   * decides nothing in the battery. */
-  readonly pageType: PageType | null;
 }
 
-/** What `RuleFacts` reads as where nothing could be read. Every list empty
- *  and no type: the live pass then reports only the rules that need the
- *  text alone, which is fewer than the save runs and never more. A live
- *  pass that under-reports is a founder told about a break a moment later,
- *  on the save; one that over-reported would be this screen accusing them
- *  of a break the battery does not hold. */
+/** Nothing could be read: the live pass then reports only the rules that need the text alone, never more than the save. */
 export const NO_RULE_FACTS: RuleFacts = Object.freeze({
   doNotClaim: [],
   rivals: [],
   queries: [],
-  pageType: null,
 });
 
 export interface DraftView extends Required<Standing> {
@@ -238,9 +200,7 @@ export interface DraftView extends Required<Standing> {
   publisher: Publisher;
   /** What the editor's live rule pass reads. */
   ruleFacts: RuleFacts;
-  /** The customer's own domain. The live pass takes its brand tokens from
-   *  it — `marks.ts` says why it does not take the measured brand — and it
-   *  is the address the search-result pane shows. */
+  /** The customer's own domain. */
   domain: string;
 }
 

@@ -2,7 +2,7 @@
 import type React from "react";
 import { ArrowRight, CircleCheck, MousePointerClick, Search, Sparkles, type LucideIcon } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
-import { formatCount, formatShortDay } from "../_shell/format";
+import { formatCount, formatShortDay } from "@/lib/presentation/format";
 import { ARROW_NUDGE } from "@/ui/lift";
 import type { Tile, TileKey } from "@/lib/measure/results";
 import { besideWords, changeWords, lineWords, reasonWords, TILE_NAME, type Said, type TileDays, type TileFormat } from "@/lib/measure/results-words";

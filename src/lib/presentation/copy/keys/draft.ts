@@ -11,7 +11,6 @@ export const DRAFT_COPY = Object.freeze({
   // SPEC §7: screens and mail say *Stop this page*; the key, the command, the
   // column and the route are all `veto`. In full here: this control stands on
   // the page it acts on.
-  "draft.action.veto": "Stop This Page",
   "draft.action.put-live": "Put This Page Live",
 
   // SPEC §7, "every action answers": the two writes this screen offers say
@@ -22,29 +21,6 @@ export const DRAFT_COPY = Object.freeze({
   "draft.answer.put-live": "Done. This page now goes live on its own.",
   "draft.answer.refused": "That didn’t work, so the page is unchanged. Try again.",
 
-  // §9's copy-out, "always shown": its two controls and the chip that says
-  // whose the words are. The controls name only the format they produce; the
-  // card head above them says what the two buttons do.
-  /* ── The page as it publishes (SPEC §7) ─────────────
-     "The review screen shows the whole page exactly as readers and search
-     engines receive it, in the customer's own page frame, with beside it:
-     why this page; how it appears in search results; *written from your
-     business* … what gets published … the checks."
-
-     The rest are the row labels those four need to stand up; the frame draws the hosted page itself. */
-  // What the profile items are, as against the quoted passages above them.
-  // They carry no address because their source is the customer: they
-  // confirmed every one on Settings › Your business.
-  // A page written before the source was recorded beside the passage. The
-  // sentence is still what the page stands on, so it is listed and said to be
-  // unsourced rather than dropped.
-  // SPEC §7: the context pack, readable under *Written from your business* —
-  // one fold, and a label for each group inside it. The business facts already
-  // list above the fold, so it holds the rest of what the writer was handed.
-  // SPEC §7: each fact's age, beside the fact — how long ago the page it stands
-  // on was read.
-  // SPEC §7: what the page says that neither the top results for its search nor
-  // the customer's own pages say.
   "draft.adds.lead": "Each line gives a new price or number. We read top Google pages and pages of yours, and didn’t find it there.",
   // Links on this page (SPEC §7).
   "draft.links.lead": "Links to your service pages and to your other live pages.",

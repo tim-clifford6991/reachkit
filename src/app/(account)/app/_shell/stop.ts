@@ -1,20 +1,14 @@
 // BUILD §6.5, §11 — §11's stop, for one account, read once.
 //
-// **One home, because two surfaces state it.** A rule the product speaks has one implementation.
-// The shell's own notice (`StoppedNotice`) and the calendar's stopped day (`empty.ts` through
-// `stopped-account.ts`) are both statements about the same stop, and each reading it for itself is
-// how the two come to disagree about whether ReachKit stopped. So the read lives here and both
-// import it.
-//
 // **A real stop is one of two facts, and neither is a pass's outcome**. The kill switch is engaged,
 // or the product's spend for the day has reached its ceiling. The site's last `scans` row is not
 // read here: a pass that found too little market is stored `degraded`, and a thin market is not a
-// stop. That site is the market-too-small state, which the calendar's supply arms and the
+// stop. That site is the market-too-small state, which the calendar's supply notice and the
 // onboarding panel already state from their own reads.
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { now as clock } from "@/lib/config/now";
-import { stopCause, type SiteHold, type WorkStop } from "@/lib/presentation/stopped";
+import type { SiteHold } from "@/lib/presentation/stopped";
 import { inDemo, spare } from "../_session/demo";
 
 /** Whether the day's product-wide spend has reached the day's ceiling, over the same ledger the
@@ -41,33 +35,11 @@ async function ceilingReachedNow(): Promise<boolean> {
   }
 }
 
-/**
- * §11's stop, for this account.
- *
- * `resumes` and `needs` are always stated, never omitted. Neither stop promises a time here and
- * neither needs anything from the customer — both are ReachKit's own, and the `nothing` arm says
- * so.
- *
- * Both facts are product-wide, so it takes no site: every account states the
- * same stop.
- */
-export async function readStop(): Promise<WorkStop | null> {
+/** Whether ReachKit stopped its own work. Both facts are product-wide, so it takes no site. */
+export async function readStop(): Promise<boolean> {
   const { killSwitchEngaged } = await import("@/jobs/kill-switch");
-  const foundAt = clock();
   const [killSwitch, capHit] = await Promise.all([killSwitchEngaged(), ceilingReachedNow()]);
-  const cause = stopCause({ capHit, killSwitch });
-  if (cause === null) return null;
-  return {
-    // Neither stop writes a row with its moment: the kill switch is an
-    // environment binding, and the ceiling is a sum. The moment it was found
-    // under-attributes rather than over-attributes earlier days.
-    since: foundAt,
-    resumes: { promised: false },
-    needs: { kind: "nothing" },
-    // Neither stop is a statement about a page, and every surface reading this has no page produced
-    // by the stop.
-    partial: false,
-  };
+  return killSwitch || capHit;
 }
 
 /** What holds the site's pages, once per request: the shell, This Week and a page's screen all ask. */

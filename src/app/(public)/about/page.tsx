@@ -73,7 +73,7 @@ const ALWAYS: readonly { key: CopyKey; Icon: LucideIcon }[] = [
 
 export default async function AboutPage(): Promise<React.JSX.Element> {
   const { founder, page, report } = await readLiveExamples();
-  const address = copy("about.contact.address");
+  const address = copy("chrome.footer.contact.address");
 
   return (
     <Surface

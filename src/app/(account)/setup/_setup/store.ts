@@ -20,12 +20,11 @@ interface SiteSetupRow {
   id: string;
   /** `null` until setup names it, for a purchase with no report. */
   domain: string | null;
-  created_at: string;
   setup_completed_at: string | null;
   homepage?: unknown;
 }
 
-const SITE_COLUMNS = "id, domain, created_at, setup_completed_at, homepage:market->homepage";
+const SITE_COLUMNS = "id, domain, setup_completed_at, homepage:market->homepage";
 
 /** The founder's site row, or `null` where provisioning has not written it; a read that failed throws, so it never reads as no site. */
 async function findSite(userId: string): Promise<SiteSetupRow | null> {
@@ -188,11 +187,11 @@ export async function commitHomepage(siteId: string, a: HomepageAnswers): Promis
 }
 
 /** The one setup predicate, complete without an address only for a homepage, whose name we buy after setup: the gate maps the session's site row through it, as `readProgress` does. */
-export function progressOf(site: Pick<SiteSetupRow, "id" | "domain" | "created_at" | "setup_completed_at" | "homepage">): SetupProgressState {
+export function progressOf(site: Pick<SiteSetupRow, "id" | "domain" | "setup_completed_at" | "homepage">): SetupProgressState {
   const homepage = homepageOf(site) !== null;
   return site.setup_completed_at === null || (site.domain === null && !homepage)
-    ? { complete: false, siteId: site.id, paidAt: new Date(site.created_at) }
-    : { complete: true, siteId: site.id, completedAt: new Date(site.setup_completed_at), ...(homepage ? { homepage } : {}) };
+    ? { complete: false, siteId: site.id }
+    : { complete: true, siteId: site.id, ...(homepage ? { homepage } : {}) };
 }
 
 export function liveSetupStore(): SetupStore {

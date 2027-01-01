@@ -20,7 +20,6 @@
 // **When a page goes live, or what holds it, is `goesLive`'s**, over the site's
 // own stored settings: never a second clock.
 import { now as clock } from "@/lib/config/now";
-import { destinationStanding } from "@/lib/publish/destinations";
 import { scheduledPagesFor, type ScheduledPage } from "@/lib/publish/record";
 import { goesLive, type GoesLive } from "@/lib/publish/publishable/goes-live";
 import type { SiteHold } from "@/lib/presentation/stopped";
@@ -29,7 +28,6 @@ import { placedByDay } from "@/lib/opportunities/days";
 import { startedBetween } from "@/lib/publish/daily";
 import { dayEndingsBetween, type DayReason } from "@/lib/publish/daily/day-reason";
 import { heldPages } from "@/lib/publish/switch";
-import type { DestinationKind } from "@/lib/publish/types";
 import { daysOfMonth, type DayKey, type MonthKey } from "./dates";
 import { readHold, readNeverClaim, readOverdue } from "../_shell/stop";
 import { spare } from "../_session/demo";
@@ -55,9 +53,6 @@ export interface PublishingFacts {
   goes: ReadonlyMap<string, GoesLive>;
   /** The dates a held page did not go live on. */
   heldDays: readonly DayKey[];
-  /** What the site publishes to, and whether it is working. `null` where the site has no live
-   * destination. */
-  destination: { kind: DestinationKind; healthy: boolean } | null;
   /** What holds every page of the site, or `null`. */
   held: SiteHold | null;
   /** Whether an earlier page is overdue, so no later one has a time. */
@@ -82,7 +77,6 @@ const UNREADABLE: PublishingFacts = Object.freeze({
   pagesByDay: new Map<DayKey, ScheduledPage>(),
   goes: new Map<string, GoesLive>(),
   heldDays: Object.freeze([]),
-  destination: null,
   held: null,
   behind: false,
   startedAt: new Map<DayKey, Date>(),
@@ -103,16 +97,13 @@ export async function readPublishingFacts(a: {
   let hold: SiteHold | null;
   let overdue: string | null;
   let settings: Awaited<ReturnType<typeof readPublishingSettings>>;
-  let standing: Awaited<ReturnType<typeof destinationStanding>>;
   try {
-    [pages, held, hold, overdue, settings, standing] = await Promise.all([
+    [pages, held, hold, overdue, settings] = await Promise.all([
       readNeverClaim(a.siteId).then((neverClaim) => scheduledPagesFor({ siteId: a.siteId, from, to, neverClaim })),
       heldPages(a.siteId),
       readHold(a.siteId),
       readOverdue(a.siteId),
       readPublishingSettings(a.siteId),
-      // The stored row, not a re-check, so it spends no vendor call.
-      destinationStanding(a.siteId),
     ]);
   } catch (error) {
     spare(null)(error);
@@ -142,7 +133,6 @@ export async function readPublishingFacts(a: {
     pagesByDay,
     goes,
     heldDays,
-    destination: standing,
     held: hold,
     behind: overdue !== null,
   };

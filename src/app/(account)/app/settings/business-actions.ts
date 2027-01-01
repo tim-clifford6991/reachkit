@@ -28,6 +28,7 @@ import { saysAny } from "@/lib/generate/rules/text";
 import { BUSINESS_LISTS, type BusinessEdits, type BusinessList } from "@/lib/site-profile/business/types";
 import { asksSaved, offersSaved, putIn, takeOut, withinLimits, type AskChange, type OfferChange } from "@/lib/site-profile/business/change";
 import { DESTINATION_HREF } from "../_shell/destinations";
+import { entries, typed } from "./form-fields";
 import { SETTINGS_TAB_HREF } from "./tabs";
 import { FOUNDER_QUESTIONS, founderAnswers } from "@/lib/site-profile/knowledge/types";
 import {
@@ -39,11 +40,6 @@ import {
 } from "./panel-state";
 
 const REFUSED: SettingAnswer = { answer: "refused" };
-
-function typed(form: FormData, field: string): string {
-  const value = form.get(field);
-  return typeof value === "string" ? value : "";
-}
 
 /** The field a form names, or `undefined` where it named nothing in the
  *  tuple. A form that arrives with a seventh list name is refused rather
@@ -72,9 +68,9 @@ async function write(change: (stored: BusinessEdits) => BusinessEdits, answersOv
     const { readBusinessEdits, writeBusinessEdits } = await import(
       "@/lib/site-profile/business/edits"
     );
-    const { readBusinessFacts } = await import("./business-store");
+    const { readConfirmedBusiness } = await import("@/lib/site-profile/business/confirmed");
 
-    const facts = await readBusinessFacts(account);
+    const facts = await readConfirmedBusiness({ siteId: account.siteId, domain: account.domain });
     const stored = await readBusinessEdits(account.siteId);
     const edits = change(stored);
     if (!withinLimits(edits) && withinLimits(stored)) return REFUSED;
@@ -106,10 +102,8 @@ async function write(change: (stored: BusinessEdits) => BusinessEdits, answersOv
  */
 export async function saveBusinessListAction(form: FormData): Promise<SettingAnswer> {
   const list = listOf(form);
-  const entries = (field: string): string[] =>
-    form.getAll(field).map((value) => (typeof value === "string" ? value.trim() : "")).filter((value) => value !== "");
-  const removed = entries(BUSINESS_REMOVED_FIELD);
-  const added = entries(BUSINESS_ITEM_FIELD);
+  const removed = entries(form, BUSINESS_REMOVED_FIELD);
+  const added = entries(form, BUSINESS_ITEM_FIELD);
   if (list === undefined) return REFUSED;
   return write((stored) => {
     let next = stored;

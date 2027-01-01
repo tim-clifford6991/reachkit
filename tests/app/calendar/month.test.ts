@@ -29,18 +29,12 @@ function draft(day: string, state: DraftOnDay["state"]): DraftOnDay {
     scheduledFor: day,
     why: {
       search: "a search",
-      askedAs: "a question",
       bestRival: { domain: "rival.example", position: measured(4, AT) },
       youStand: measured(3, AT),
-      doneWhen: "an acceptance test",
-      winnability: "winnable",
       volume: measured(90, AT),
-      difficulty: measured(12, AT),
-      ceiling: 36,
       engines: [],
     },
     liveUrl: state === "published" ? "https://content.example.com/p" : null,
-    vetoDeadline: null,
     publishAt: null,
     needsYou: null,
     update: false,
@@ -51,14 +45,9 @@ function draft(day: string, state: DraftOnDay["state"]): DraftOnDay {
 const BARE: CalendarFacts = {
   timeZone: "America/New_York",
   now: new Date(Date.UTC(2026, 8, 15, 14, 0, 0)),
-  stop: null,
   drafts: [],
   spares: [],
-  instructions: {},
-  stoppedDays: [],
   heldDays: [],
-  // Issue 880: a hosted host that works.
-  destination: { kind: "hosted", healthy: true },
   customerChangeHoldsPages: null,
   unusedSupply: null,
   supplyMeasured: true,
@@ -180,14 +169,6 @@ describe("REQ-092 c5 — a date whose page was held carries its own account", ()
     // Issue 857: a past date states what happened on it, never today's supply.
     expect(cellFor(model, "2026-09-09")?.empty).toBeNull();
   });
-
-  it("a date on the stop's own list still reads as the stop (ADR-061 precedence)", () => {
-    const model = assembleMonth(
-      { ...BARE, heldDays: ["2026-09-08"], stoppedDays: ["2026-09-08"], unusedSupply: 0 },
-      "2026-09"
-    );
-    expect(cellFor(model, "2026-09-08")?.empty).toEqual({ cause: "reachkit_stopped" });
-  });
 });
 
 describe("REQ-043 c7 — today is the site-local day, not the server's", () => {
@@ -216,15 +197,13 @@ describe("REQ-043 c7 — today is the site-local day, not the server's", () => {
 });
 
 describe("the fixture states every arm the screen can draw", () => {
-  it("carries all five stages and four of the seven empty causes", () => {
+  it("carries all five stages, and the two empty causes this week holds", () => {
     const model = assembleMonth(ALL_ARMS, FIXTURE_MONTH);
     const stages = new Set(model.cells.map((c) => c.page?.stage).filter(Boolean));
     expect([...stages].sort()).toEqual(["live", "needs_you", "planned", "scheduled", "your_review"]);
     const causes = new Set(model.cells.map((c) => c.empty?.cause).filter(Boolean));
     expect([...causes].sort()).toEqual([
-      "instruction",
       "page_cannot_go_live",
-      "reachkit_stopped",
       "supply_exhausted",
     ]);
   });

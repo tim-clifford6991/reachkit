@@ -4,11 +4,11 @@
 
 import type React from "react";
 import { useId, useState, useTransition, type FormEvent } from "react";
+import { LocaleOptions } from "@/app/_business/LocaleOptions";
 import { PlaceField } from "@/app/_business/PlaceField";
 import { OWN_FACTS } from "@/lib/config/constants";
-import { COUNTRIES, LANGUAGES, SUPPORTED_LOCALES, localeFromKey, localeKey } from "@/lib/locale/locales";
+import { SUPPORTED_LOCALES, localeFromKey, localeKey } from "@/lib/locale/locales";
 import type { HOMEPAGE_KINDS } from "@/lib/market/homepage";
-import { fill } from "@/lib/presentation/copy/fill";
 import { Surface } from "@/ui/layout";
 import { saveBusinessSetupAction, type BusinessRefusal } from "./business-actions";
 import { BAR, BAR_INNER, BODY, FRAME, PRIMARY, QUESTION, QUESTION_HEAD, SETUP_ARMS } from "./frame";
@@ -97,11 +97,7 @@ export function BusinessForm({ words: w }: { words: BusinessSetupWords }): React
                   <label className={LABEL} htmlFor={`${id}-locale`}>{w["setup.locale.label"]}</label>
                   <select id={`${id}-locale`} name="locale" className={`select h-11 w-full ${refusal === "locale" ? "select-error" : ""}`} value={locale} onChange={(event) => setLocale(event.target.value)} {...refused("locale")}>
                     {locale === NONE ? <option value={NONE}>{w["setup.business.locale.empty"]}</option> : null}
-                    {SUPPORTED_LOCALES.map((each) => (
-                      <option key={localeKey(each)} value={localeKey(each)}>
-                        {fill(w["setup.locale.option"], { country: COUNTRIES[each.country].location, language: LANGUAGES[each.language].name })}
-                      </option>
-                    ))}
+                    <LocaleOptions keys={SUPPORTED_LOCALES.map(localeKey)} words={w} />
                   </select>
                   {locale === NONE ? null : <p className={NOTE}>{w["setup.locale.note"]}</p>}
                   {why("locale")}

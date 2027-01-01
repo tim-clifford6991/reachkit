@@ -6,11 +6,6 @@
 import type { CopyPartition } from "../registry.ts";
 
 export const CALENDAR_COPY = Object.freeze({
-  // The CELL's line. The panel states the whole account, under
-  // `calendar.empty.supply-exhausted` below.
-  "cause.supply-exhausted": "nothing worth publishing",
-  // Plan's lead, cut to the board's first two sentences (SPEC §0 ≤20 words).
-
   // §4.6's stage filter cards. `all` is a filter, not a stage.
   "calendar.stage.live": "Live",
   "calendar.stage.your-review": "Ready",
@@ -27,7 +22,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.day.moved": "Moved from {day}",
   "calendar.day.moved.line": "This page moved from {from} to {to} to make room for “{search}”. Nothing is needed from you.",
   "calendar.pane.moved-out": "“{search}” was planned for {day}. It now waits for the next Monday check, on {date}.",
-  "calendar.week.stop": "Stop This Page",
   // The short label of a page on a dated event in the news.
   "calendar.week.why.news": "In the news since {day}: {event}",
   "calendar.spares.title": "backup pages",
@@ -42,11 +36,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.action.read-page": "Read the Page as Written",
   // A page waiting on delivery opens where the customer fixes it.
   "calendar.action.check-destination": "Open Settings › Pages",
-  "calendar.action.skip": "Stop This Page",
-  // SPEC §7: screens and mail say *Stop this page*; the key, the command, the
-  // column and the route are all `veto`. The short form, because this control
-  // stands in the day panel's two-column secondary row beside *Skip*.
-  "calendar.action.veto": "Stop This Page",
   // SPEC §7, "every action answers": each write the day panel offers says what
   // became of the page, and only after the machine has answered.
   // One refusal sentence for every write: nothing moved. The machine's own
@@ -64,23 +53,10 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.horizon.marker": "Planned a week ahead, closer to the day",
 
   // The remaining causes, and the one provenance line.
-  "calendar.empty.instruction": "This date holds a fix on your own site. Only you can make it.",
   "calendar.empty.page-cannot-go-live": "The page for this date was stopped or taken down, so it won’t go live. No page replaces it.",
   // One held line per setting, since the app knows which it is; a host
   // waiting for its CNAME points at the record Settings shows.
   "calendar.empty.page-held": "We stopped our own work, so this page waited. It goes live, in turn, once we start again.",
-  // The day panel's whole account of an exhausted supply. Its cell states the
-  // first line alone, from `cause.supply-exhausted` above.
-  "calendar.empty.supply-exhausted": "Nothing worth publishing on this date. The Monday check looks for more.",
-  // A zero supply over a market that was never measured — the current scan
-  // derived no questions, or the site has never held an opportunity — is not
-  // "used up". Its own line, in the cell and the panel alike.
-  "calendar.empty.supply-unmeasured": "We haven’t found enough searches for your market yet. Name a broader one in Settings and we’ll check again.",
-  // A chip carrying this word leads the panel, so a date with no page is named
-  // rather than left as a bare numeral.
-  // Only the measured date: the month model carries no written, verified or
-  // delivered time, and a timestamp is never invented to print.
-
   // §7's one statement of supply: the three arms of `supplyNotice`, in the
   // engine's own precedence (exhausted > short > arrival shortfall). Three
   // keys, because they are three different claims — supply is gone / supply
@@ -102,33 +78,14 @@ export const CALENDAR_COPY = Object.freeze({
   // Why pages stall, as one line under the statement of supply; a rule's own name never reaches the customer.
   "calendar.supply.stalled": "We wrote {written} pages in the last 7 days. Our writing rules stopped {stopped}.",
 
-  // §4.6's `done-when` row, from the acceptance test recorded when the
-  // opportunity was created (§7: "top 20 for Q" / "named on question P" /
-  // "gate passes"). Three forms, three keys: the test a page is judged
-  // against is never rewritten, so the row must say which of the three it
-  // is rather than a single line that fits none of them.
-  "calendar.done-when.top20": "your page is on Google’s first two pages for “{query}”",
-  // SPEC §4: the page is credited only where the answer cites the page
-  // itself.
-  "calendar.done-when.named-on": "an AI answer to “{question}” links this page",
-
   // ── The day card and the day panel (SPEC §7) ─────────────────────────────
   //
   // Every cause has **two** forms: the ≤2-word hint the card carries, and the
   // whole account in the panel. The short form is never a truncation of the
   // long one, because two words cannot be a sentence cut in half.
-  "calendar.empty.short.instruction": "Your fix",
   "calendar.empty.short.page-cannot-go-live": "Stopped",
   "calendar.empty.short.customer-change-holds-pages": "Held back",
   "calendar.empty.short.page-held": "Held back",
-  // The two supply causes never reach a card — §7 states supply
-  // once, at the top of the screen — but the map the card reads is total
-  // over the causes, so a cause added to the union fails to compile rather
-  // than drawing a blank word.
-  "calendar.empty.short.supply-unmeasured": "No market yet",
-  "calendar.empty.short.supply-exhausted": "No page",
-  // ReachKit's own stop, where one is recorded for the day.
-  "calendar.empty.short.reachkit-stopped": "We stopped",
   // A day the product cannot explain (SPEC §7): its own two words and its own
   // panel line, and neither says ReachKit stopped.
   "calendar.empty.short.unexplained": "No page",
@@ -162,8 +119,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.reason.fit": "A close fit for what your business offers.",
   "calendar.reason.fit.helps": "What your business offers helps with this search.",
   "calendar.reason.fit-fact": "Your site says: “{passage}”. This page builds on it.",
-  "calendar.day.held-for-fix": "Waiting on your fix: {fix}.",
-  "calendar.day.held-for-fix.link": "Open This Fix in Site Fixes",
   "calendar.day.stopped.line": "Stopped by you on {day}. Other days are not affected.",
   // A past day's stored reason, one sentence per ending (`src/lib/publish/daily/day-reason.ts`).
   "calendar.day.reason.unsupported": "No page this day: it made a claim we could not prove from a source.",

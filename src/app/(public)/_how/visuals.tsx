@@ -20,6 +20,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
+import { formatCount } from "@/lib/presentation/format";
 import { FLOAT } from "@/ui/lift";
 import { Num } from "../scan/[domain]/_address/measured";
 import { HOW_FACTS } from "./facts";
@@ -143,7 +144,7 @@ export function SearchList(): React.JSX.Element {
             <Row
               key={q.search}
               name={q.reason === "how.reason.off" ? <s className="inline-block">{search}</s> : search}
-              line={copy("how.pick.volume", { n: q.volume.toLocaleString("en-US") })}
+              line={copy("how.pick.volume", { n: formatCount(q.volume) })}
               end={<Tag tone={REASON_TONE[q.reason]}>{copy(q.reason)}</Tag>}
             />
           );

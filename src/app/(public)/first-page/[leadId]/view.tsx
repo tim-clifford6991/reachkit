@@ -5,6 +5,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { CircleCheck, Clock, Link as LinkIcon } from "lucide-react";
 import { WEEK_PLAN } from "@/lib/config/constants";
+import { formatCount } from "@/lib/presentation/format";
 import { formatMailDay } from "@/lib/mail/blocks/format";
 import { copy } from "@/lib/presentation/copy";
 import { copyInto } from "@/lib/presentation/copy/reader";
@@ -101,7 +102,7 @@ function Header(p: { state: Written }): React.JSX.Element {
       {section === null ? null : (
         <ul role="list" className="flex min-w-0 flex-wrap gap-1.5">
           <li className={CHIP}>{copy("first-page.chip.search", { search: section.target.keyword })}</li>
-          <li className={CHIP}>{copy("report.missing.volume", { volume: section.target.volume.toLocaleString("en-US") })}</li>
+          <li className={CHIP}>{copy("report.missing.volume", { volume: formatCount(section.target.volume) })}</li>
           <li className={CHIP}>{beats === null ? copy("place.report.first-page.rival") : copy("first-page.chip.beats", { competitor: beats })}</li>
         </ul>
       )}

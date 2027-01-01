@@ -46,7 +46,6 @@ export function MarketPanel(p: {
   overridden: boolean;
   place: string | null;
   locale: SettingsModel["locale"];
-  alsoServes: number | undefined;
   /** Who you serve, which its dialog opens on; `null` where the website's reading failed to load. */
   serves: readonly string[] | null;
   /** Whether the website is the homepage we keep: its name is not changed here, and nothing was read from it. */
@@ -58,7 +57,7 @@ export function MarketPanel(p: {
   useLanding();
   function action(line: Line): React.ReactNode {
     if (line.id === "category") return <CategoryDialog label={line.label} category={p.category} overridden={p.overridden} ours={p.ours} words={w} />;
-    if (line.id === "place") return <WhereDialog label={line.label} place={p.place} locale={p.locale} unplaced={business.unplaced} alsoServes={p.alsoServes} words={w} />;
+    if (line.id === "place") return <WhereDialog label={line.label} place={p.place} locale={p.locale} unplaced={business.unplaced} words={w} />;
     return p.serves === null ? null : <ListDialog list={SERVES} label={line.label} items={p.serves} words={w} />;
   }
 

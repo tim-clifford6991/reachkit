@@ -7,10 +7,10 @@
 // `assembleShell` is pure: facts in, model out. The reading of those facts is `provider.ts`'s.
 // Keeping the assembly pure is what lets every rule here be decided by a test with no database at
 // all.
-import type { PageHold, SiteHold, WorkStop } from "@/lib/presentation/stopped";
+import type { PageHold, SiteHold } from "@/lib/presentation/stopped";
 import type { LastPass } from "@/lib/scan/deep/pass-end";
-import { localDate } from "./format";
-import { weeksMeasured, type MeasuredWeek, type WeekCount } from "./weeks";
+import { localDay as localDate } from "@/lib/config/zone";
+import { weeksMeasured, type WeekCount } from "./weeks";
 
 /** The next page to go live on its own: when, and what it is called. */
 export interface NextPage {
@@ -83,10 +83,8 @@ export interface ShellModel {
    * visit and the shortcut is therefore not drawn. */
   blog: string | null;
   publishing: PublishingState;
-  /** The fact that ReachKit stopped its own work, or `null`. Stated on every app screen by
-   * `StoppedNotice` and by nothing else. `null` is the whole of "it stops stating it once the work
-   * resumes" — there is no dismissal flag and no cached banner to clear. */
-  stopped: WorkStop | null;
+  /** Whether ReachKit stopped its own work, stated on every app screen by `StoppedNotice` alone. */
+  stopped: boolean;
 }
 
 /** Everything the shell reads, before it is a model. */
@@ -94,7 +92,8 @@ export interface ShellFacts {
   domain: string;
   hasLogo: boolean;
   timeZone: string;
-  weeks: readonly MeasuredWeek[];
+  /** The latest measured Monday, `YYYY-MM-DD`; `null` where none is, `undefined` where unread. */
+  lastWeek: string | null | undefined;
   /** The site's week of service (`serviceWeek`). */
   week: number;
   /** The clock: when this domain's first weekly measurement is due. Read, never computed here. */
@@ -117,25 +116,16 @@ export interface ShellFacts {
   coming: readonly ComingDay[] | null;
   /** What holds every page of the site, or `null`. */
   hold: SiteHold | null;
-  /** BUILD §6.5 / §11's stop, read per account and per day by one adapter (the cap-hit ledger over
-   * `fetches`, the kill switch, the last run's status) and assembled into one shape. It carries no
-   * cause a renderer could leak — see `src/lib/presentation/stopped/stop.ts`. */
-  stopped: WorkStop | null;
+  /** Whether ReachKit stopped its own work (BUILD §6.5, §11). */
+  stopped: boolean;
 }
 
 export function assembleShell(facts: ShellFacts): ShellModel {
-  const weeks = weeksMeasured({
-    domain: facts.domain,
-    weeks: facts.weeks,
-    week: facts.week,
-    firstDueOn: facts.firstDueOn,
-  });
-
   return {
     domain: facts.domain,
     hasLogo: facts.hasLogo,
     timeZone: facts.timeZone,
-    weeks,
+    weeks: weeksMeasured(facts),
     nextDueOn: facts.firstDueOn,
     pass: facts.pass,
     waiting: facts.waiting,

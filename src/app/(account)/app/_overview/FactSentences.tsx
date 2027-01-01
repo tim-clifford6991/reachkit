@@ -3,7 +3,7 @@ import type React from "react";
 import { formatMailDayMonth } from "@/lib/mail/blocks/format";
 import { copy } from "@/lib/presentation/copy";
 import { localDay } from "@/lib/scan/weekly/week";
-import { formatTime } from "../_shell/format";
+import { formatTime } from "@/lib/presentation/format";
 
 /** When a change goes live, as its head says it. */
 export const factWhen = (at: Date, zone: string): string => `${formatMailDayMonth(localDay(at, zone))}, ${formatTime(at, zone)}`;
