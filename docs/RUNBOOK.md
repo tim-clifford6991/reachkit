@@ -178,7 +178,7 @@ Sensitive rows are write-only. Agents never see a value.
 | The box, `/root/ops/reachkit/secrets/box-trigger.secret` (mode 600) | `BOX_TRIGGER_SECRET`'s value, the box's only token for the trigger; never `INNGEST_EVENT_KEY` |
 
 `VERCEL_API_TOKEN` must be scoped to the team `timclifford`; a token of another scope is answered 403
-even with `VERCEL_TEAM_ID` set. `IP_HASH_SALT` is a fresh random value per environment, at least 32 characters, or the app does not start.
+even with `VERCEL_TEAM_ID` set. Renewing a customer's name spends on the team's card, so the token's owner must be allowed to buy domains. `IP_HASH_SALT` is a fresh random value per environment, at least 32 characters, or the app does not start.
 
 ### Rotating a secret
 
@@ -226,7 +226,7 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; its `monday_mail` row in `ops_events` says where it stands | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck weekly scan, cancellation mail, owed mails, destination health, and a cached report at its price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
-| `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `page-html` (up to 96 batches, §8), `free-pages`, `waiting-pages`, then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
+| `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `page-html` (up to 96 batches, §8), `free-pages`, `name-years` (a customer's own name: auto-renew off, and the year charged, then renewed), `waiting-pages`, then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
 | `lead/first-page` | event `lead/first-page` | sent when a visitor asks for their free page: writes and mails that page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
 Two ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
@@ -391,7 +391,7 @@ It answers 200, or a 4xx with a reason and changes nothing. After a 5xx, send th
    and the first pass then runs for that name. After `live` another name answers `already_named`.
 3. Open their account and read `/setup/preview` and the first week's pages. Then `live`. Their name is served at once, or from the next hourly check while its records settle.
 
-Renew the name by hand each year while they pay. Release it to them on request: unlock it in Vercel and send them the transfer code. Where, after `live`,
+Release it to them on request: unlock it in Vercel and send them the transfer code. Where, after `live`,
 its name still does not open 24 hours after the first failed check, the owner gets one mail.
 
 ### Reading what a job did
@@ -459,7 +459,7 @@ publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing o
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
 not sent, once a day per cause, a payment with no account 30 minutes on, `payment-unprovisioned`, once per checkout), a customer's address whose record is right and whose secure
 connection has not finished in 24 hours (`address-securing`, once per case, never for an owner's or test site), money that needs a person (`payment-dispute` with Stripe's deadline, once
-per dispute; `refund-by-hand`, a second payment or a refund no subscription was found for, once per payment), `vendor-credit`, once per vendor, each once a UTC day at most, and a refused spend (`reached`, `site-reached`,
+per dispute; `refund-by-hand`, a second payment or a refund no subscription was found for, once per payment; `name-renewal`, a customer's name that was not renewed: its year is the Stripe invoice whose metadata holds `name_year`, the quote, and Vercel's `order`), `vendor-credit`, once per vendor, each once a UTC day at most, and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
 `mail-unsent` names a mail that stopped: its tries are its `mail_try` rows in `ops_events`. Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
 
