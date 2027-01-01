@@ -14,7 +14,7 @@ import { namesBrand } from "../rules/brand";
 import { quotable, quotationsIn } from "../rules/people";
 import { leansBack } from "../rules/standalone";
 import { checkRivalSource, factPageKeys, hostToken, labelOf, unsourcedRivalFigure } from "../rules/rivals";
-import { hasLink, laidWords, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
+import { MARKER_RE, TABLE_ROW_RE, applyEdits, hasLink, laidWords, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type Edit, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
 import { languagePack, speaksAsWe } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
@@ -89,11 +89,8 @@ export interface RepairInputs {
   tabled?: string;
 }
 
-/** A table's row, and the rule under its header. */
-const TABLE_ROW_RE = /^[ \t]*\|.*\|[ \t]*$/;
+/** The rule under a table's header. */
 const TABLE_RULE_RE = /^[ \t|:-]+$/;
-/** The block markers a sentence edit keeps: a quote, a heading, a list item. */
-const MARKER_RE = /^[ \t]*(?:>[ \t]?|#{1,6}[ \t]+|(?:[-*+]|\d+[.)])[ \t]+)/;
 const NOTE_SENTENCES_MAX = 5;
 
 const collapse = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -103,16 +100,6 @@ const wordsOf = (markdownFragment: string): string => collapse(renderOf(markdown
  * "B2B". */
 function numeralRe(raw: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(raw)}(?![\\p{L}\\d])`, "u");
-}
-
-interface Edit { from: number; to: number; text: string }
-
-function applyEdits(markdown: string, edits: readonly Edit[]): string {
-  let out = markdown;
-  for (const edit of [...edits].sort((x, y) => y.from - x.from)) {
-    out = out.slice(0, edit.from) + edit.text + out.slice(edit.to);
-  }
-  return out.replace(/\n{3,}/g, "\n\n").replace(/^\n+/, "");
 }
 
 /** Each sentence of each block outside a table through `fn`: a string replaces it, `null` drops it. A table's rows are

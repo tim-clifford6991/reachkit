@@ -13,7 +13,6 @@ import { readRecordedFact } from "./fact";
 import { urlKey } from "./links/select";
 import { sourceDate, type ClaimDates, type SourceDate } from "./pipeline/dated";
 import { readPack, type ContextPack } from "./pipeline/pack";
-import { citedIndependent } from "./pipeline/source-tier";
 
 export interface CitationEntry {
   /** The number its sentences carry; `null` on a market fact a page written before the pack lists unnumbered. */
@@ -196,9 +195,7 @@ export function withCitations<T extends { body_md?: string | null; meta?: unknow
   const meta = Object.fromEntries(Object.entries(row.meta).filter(([key]) => key !== "citations"));
   const pack = readPack(meta);
   if (pack === null || row.body_md.trim() === "") return { ...row, meta };
-  // A page's independent sources are those it cites, not every claim its research read.
-  const citations = citationsOf(row.body_md, pack), used = new Set(citations.entries.filter((entry) => entry.used > 0).map((entry) => urlKey(entry.url)));
-  return { ...row, meta: { ...meta, ...(pack.mix === undefined ? {} : { pack: { ...pack, mix: { ...pack.mix, independent: citedIndependent(pack.claims, (url) => used.has(urlKey(url))) } } }), citations } };
+  return { ...row, meta: { ...meta, citations: citationsOf(row.body_md, pack) } };
 }
 
 /** The day the pack was first stored with a page: a row from before it never had one. */

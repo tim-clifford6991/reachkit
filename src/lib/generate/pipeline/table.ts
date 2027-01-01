@@ -16,15 +16,16 @@
 //     the business against one competitor (`pack.pair`) reads down its criteria.
 // Pure: one pack gives one table, so the pack's check, the prompt and the laid-out page read the same table.
 import { pagePathAlternation } from "@/lib/locale/language";
-import type { Language } from "@/lib/locale/locales";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { hostOf } from "@/lib/host";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { AMOUNT_RE, BY, EVERY, FROM_BEFORE_RE, MONTH_RE, NOT_NOW_AFTER_RE, NOT_NOW_BEFORE_RE, PER_RE, PRICE_RE, RANGE_BEFORE_RE, RETIRED_RE, YEAR_RE } from "../price";
+import { safeHref } from "../links/apply";
 import { literalClaimMatch } from "../claims/literal";
 import { isPlaceholderCell } from "../rules/cells";
 import { topicWords } from "../rules/gaps";
-import { splitSentences } from "../rules/text";
+import { dayIn } from "../rules/when-said";
+import { TABLE_ROW_RE, splitSentences } from "../rules/text";
 import type { ContextPack } from "./pack";
 import { TERMS_RES } from "./claims";
 import { completeTables, currenciesOf } from "./sources";
@@ -99,16 +100,8 @@ function say(pack: TablePack, key: CopyKey, vars?: Record<string, string | numbe
   return copyIn(pack.locale?.language ?? "en", key, vars);
 }
 
-/** A day, as the page's language writes it. */
-export function dayIn(language: Language, at: Date): string {
-  return language === "de"
-    ? new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(at)
-    : DAY.format(at);
-}
-
 /** A pricing claim that says the price is agreed, not published. */
 const CUSTOM_RE = /\b(?:custom|tailored|bespoke|on request|quote|contact (?:us|sales)|talk to (?:us|sales))\b/i;
-const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const FROM_RE = /\b(?:starts?|starting|from)\b/i;
 const ONE_PLAN_RE = /\benterprise\b/i;
 const PRICE_PAGE_RE = new RegExp(`/(?:pricing|prices?|plans?|${pagePathAlternation("pricing")})(?![a-z])[^/]*/?$`, "i");
@@ -278,7 +271,7 @@ function rivalOption(pack: TablePack, domain: string): Option {
  *  parser would read as structure, linked to the page they were read from. */
 function written(held: Cell): string {
   const text = held.text.replace(/[[\]]/g, "").replace(/\|/g, "/");
-  const linked = held.url === null ? text : `[${text}](${held.url.replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/\s/g, "%20")})`;
+  const linked = held.url === null ? text : `[${text}](${safeHref(held.url)})`;
   // The tier the cell shows, in its page's own words, where the claim does not already say it.
   const plan = held.plan?.replace(/[[\]|]/g, "");
   return plan === undefined || text.toLowerCase().includes(plan.toLowerCase()) ? linked : `${plan}: ${linked}`;
@@ -437,7 +430,6 @@ export function withTableSums(pack: ContextPack, table: ComparisonTable | null):
   return { ...pack, claims, ...(own.length === 0 ? {} : { worked: [...new Set([...(pack.worked ?? []), ...own])] }) };
 }
 
-const ROW_RE = /^[ \t]*\|.*\|[ \t]*$/;
 
 /**
  * The body with the built table in the section under `heading`, after that section's opening
@@ -452,7 +444,7 @@ export function withTable(markdown: string, heading: string | undefined, table: 
   if (at === -1) return markdown;
   const next = lines.findIndex((line, index) => index > at && /^##[ \t]+/.test(line));
   const end = next === -1 ? lines.length : next;
-  const section = lines.slice(at + 1, end).filter((line) => !ROW_RE.test(line)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const section = lines.slice(at + 1, end).filter((line) => !TABLE_ROW_RE.test(line)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
   const [opening, ...rest] = section.split(/\n{2,}/);
   const body = [opening ?? "", table, ...rest, last ?? ""].filter((block) => block.trim() !== "").join("\n\n");
   return [...lines.slice(0, at + 1), "", body, "", ...lines.slice(end)].join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();

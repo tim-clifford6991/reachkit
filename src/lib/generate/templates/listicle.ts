@@ -4,10 +4,9 @@ import type { PromptProfile } from "../voice/profile-block";
 import { PRICE_OR_FREE_RE } from "../price";
 import type { Template } from "./types";
 
-/** What a listicle's needs are judged from: the rivals in force, the
- *  confirmed profile, and the passages of the site's own pages. */
+/** What a listicle's needs are judged from: the
+ *  confirmed profile and the passages of the site's own pages. */
 export interface ListicleHeld {
-  rivals: readonly string[];
   profile: Pick<PromptProfile, "promises" | "knowledge"> | null;
   passages: readonly string[];
 }

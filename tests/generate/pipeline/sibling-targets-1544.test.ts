@@ -18,7 +18,7 @@ interface Business {
   /** Passages of its own pages, each answering one question below. */
   facts: string[];
   peopleAlsoAsk: string[];
-  related?: { search: string; volume: number }[];
+  related?: string[];
 }
 
 const PLUMBER: Business = {
@@ -36,7 +36,7 @@ const PLUMBER: Business = {
     "How long does a burst pipe repair take?",
     "Can a leaking water heater tank be fixed?",
   ],
-  related: [{ search: "plumber call out fee night", volume: 320 }],
+  related: ["plumber call out fee night"],
 };
 
 const BOARDS: Business = {
@@ -73,7 +73,7 @@ const STEUERBERATER: Business = {
 function inputs(business: Business, sitePages: SitePage[]): PackInputs {
   return {
     type: "qa",
-    opportunity: opportunity({ targetQuery: business.target, targetRef: business.target.replace(/\s+/g, "-"), title: null, absorbedQueries: [...business.peopleAlsoAsk, ...(business.related ?? []).map((row) => row.search)] }),
+    opportunity: opportunity({ targetQuery: business.target, targetRef: business.target.replace(/\s+/g, "-"), title: null, absorbedQueries: [...business.peopleAlsoAsk, ...(business.related ?? [])] }),
     site: { businessName: business.name, domain: business.domain, doNotClaim: [], rivals: [] },
     category: business.category,
     writingFor: null,
@@ -119,7 +119,7 @@ describe("issue 1544: a question a sibling page targets is not this page's buyer
   });
 
   it("a sibling that targets a search reserves the question it asks, and a related search by that search", () => {
-    const search = PLUMBER.related![0]!.search;
+    const search = PLUMBER.related![0]!;
     const asked = buildPack(inputs(PLUMBER, [])).questions.find((question) => !PLUMBER.peopleAlsoAsk.includes(question));
     expect(asked).toBeDefined();
     expect(buildPack(inputs(PLUMBER, [queued(search)])).questions).not.toContain(asked);

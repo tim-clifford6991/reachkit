@@ -269,6 +269,6 @@ function safeLabel(label: string): string {
 
 /** An address every Markdown parser reads back whole: CommonMark allows only balanced parentheses in a destination and
  *  ends one at a space, so both parentheses and whitespace are encoded. */
-function safeHref(url: string): string {
+export function safeHref(url: string): string {
   return url.replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/\s/g, "%20");
 }

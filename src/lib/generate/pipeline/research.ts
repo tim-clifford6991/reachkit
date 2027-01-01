@@ -12,7 +12,7 @@
 // **A claim is a quotation, checked in code.** The small tier is asked to
 // copy claims out of the pages; a claim is kept only where its words occur
 // on the page it names, so a model that paraphrased or invented yields
-// nothing. A statistic whose data is older than three years is dropped.
+// nothing.
 //
 // **A rival's page is read from the rival** (round 1): a comparison's cells are sourced to the
 // product's own pricing and feature pages, never to a listicle about it. **The rival says where
@@ -30,8 +30,7 @@
 //
 // **Every read is ledgered and free** (`./read-page.ts`): a page is served
 // from `fetches` where it was read inside `RESEARCH.freshnessDays`, else read
-// at zero cents, all in parallel. The claim calls and the one
-// search are paid, inside `CAPS.DRAFT_C`; a ceiling reached mid-step ends the
+// at zero cents, all in parallel. The claim calls are paid, inside `CAPS.DRAFT_C`; a ceiling reached mid-step ends the
 // step with what it has. *Current insights* pays for one more small call, the
 // judgement of its news results.
 //
@@ -45,8 +44,8 @@
 // any other page) are handed to the claim calls, each product's first page before any product's
 // second.
 //
-// **Research never stops a page.** A site whose market yields no readable
-// page is written from its business facts alone, as before this step.
+// **A page no source supports is not written**: fewer owners than its question needs is
+// `unsupported`, and a read or a call that gave no answer is `lost` or `pending`, never a judgement.
 import { CACHE_WINDOWS_D, RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { hostOf } from "@/lib/host";
@@ -63,20 +62,20 @@ import type { Locale } from "@/lib/locale/locales";
 import type { NewsRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
 import { PRICE_RE } from "../price";
-import { byOwner, byTier, cappedSites, compares, mixOf, namedIn, rivalsInScope, sameSite, sharesName, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
+import { byOwner, byTier, cappedSites, compares, namedIn, rivalsInScope, sameSite, sharesName, tiered, withRoom, type SourceTier } from "./source-tier";
 import { readClaims, type SourceLabel } from "./claims-read";
 import type { FoundSource, FoundSources } from "./find";
 import { toOriginals } from "./original";
 import { readPage, type ReadPage } from "./read-page";
 import { mainPages, priceArticle, rivalSite } from "./rival-pages";
 import type { ClaimDates } from "./dated";
-import { keywordOverview, serpOrganic } from "@/lib/vendors/dataforseo";
+import { serpOrganic } from "@/lib/vendors/dataforseo";
 import { cachedNews } from "@/lib/vendors/dataforseo/news";
 import { newsFit } from "./news-fit";
 import { addDays } from "@/lib/scan/weekly/week";
 import { DRAFT_POLICY_VERSION } from "../cost";
 
-export type MarketPageKind = "top_result" | "rival_pricing" | "rival_features" | "study" | "primary" | "recent";
+export type MarketPageKind = "top_result" | "rival_pricing" | "rival_features" | "study" | "recent";
 
 /** One claim read off a public page, word for word, with its page's dates; a `recent` page's is the news search's where its markup states none. */
 export interface MarketFact extends ClaimDates {
@@ -113,20 +112,10 @@ export interface ResearchedProduct {
   name?: string;
 }
 
-/** One dated news result that was read, and whether it was judged to be about the site's market. */
-export interface JudgedResult {
-  url: string;
-  title: string;
-  publishedAt: string;
-  source: string;
-  onMarket: boolean;
-}
-
-/** What buyers ask about the target: Google's "People also ask" for it, and its related searches
- * that have a measured monthly volume. */
+/** What buyers ask about the target: Google's "People also ask" for it, and its related searches. */
 export interface BuyersAsk {
   peopleAlsoAsk: string[];
-  related: { search: string; volume: number }[];
+  related: string[];
 }
 
 export interface MarketResearch {
@@ -134,14 +123,12 @@ export interface MarketResearch {
   products: ResearchedProduct[];
   /** A Q&A's question sources, where the step was asked for them. */
   asked?: BuyersAsk;
-  /** *Current insights*: every news result the judgement was asked about. */
-  news?: JudgedResult[];
-  /** The target's top results that were read; absent is none. Each with its H2 and H3 headings, where they were read off its markup. */
-  topResults?: { url: string; headings?: string[] }[];
+  /** The target's top results that were read, by address; absent is none. */
+  topResults?: string[];
   /** On a search for alternatives to one product, that product's domain. It is the page's baseline
    * and no option. */
   baseline?: string;
-  /** A SERP of its searches is still on the queue, or every claims call was lost: not measured, so the topic is tried again, never rested. */
+  /** Its sources are still on the queue, or every claims call was lost: not measured, so the topic is tried again, never rested. */
   pending?: true;
   /** Fewer owners than its question needs answer it in the words kept: no stored source supports the page. */
   unsupported?: true;
@@ -149,7 +136,6 @@ export interface MarketResearch {
   lost?: true;
   /** The wider question its sources answer, where its own had too few. */
   wider?: { question: string; title: string };
-  mix?: SourceMix;
 }
 
 export const NO_RESEARCH: MarketResearch = Object.freeze({ facts: [], products: [] });
@@ -213,16 +199,6 @@ export function alternativesSubject(search: string, products: readonly { domain:
   return SHAPES.alternatives.test(search.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()) ? (namedIn(search, products)[0] ?? null) : null;
 }
 
-/** The stored top ten of the search the page targets, where the pass that
- *  wrote this report bought one. */
-export function storedTopTen(report: StoredReport, searches: readonly string[]): string[] {
-  if (report.questions.kind === "unmeasured") return [];
-  const wanted = new Set(searches.map((search) => search.trim().toLowerCase()));
-  const at = report.questions.value.findIndex((question) => wanted.has(question.search.keyword.trim().toLowerCase()));
-  const serp = at === -1 ? undefined : report.serps[at];
-  return serp === undefined || serp.kind === "unmeasured" ? [] : serp.value.organic.map((row) => row.url).filter((url) => googleWrapper(url) === null);
-}
-
 /** What a *current insights* page asks of the news, and the reports of its own event where it stands on one (`src/lib/hot`). */
 interface RecentAsk {
   searches: readonly string[];
@@ -259,7 +235,7 @@ async function recentPages(
   a: { siteId: string; locale: Locale; today: Date; recent: RecentAsk },
   notOurs: (url: string) => boolean,
   taken: ReadonlySet<string>
-): Promise<{ pages: RecentRead[]; news: JudgedResult[]; held: number }> {
+): Promise<{ pages: RecentRead[]; offMarket: number; held: number }> {
   const today = a.today.toISOString().slice(0, 10), since = addDays(today, -a.recent.days);
   const inWindow = (day: string): boolean => day >= since && day <= today;
   // Only what the asking step bought: a resolved read can outlast the time the write step has left, and an unresolved one links no page.
@@ -283,17 +259,17 @@ async function recentPages(
     });
   }
   const read = pages.slice(0, RESEARCH.recentJudged);
-  if (read.length === 0 || c.capHit()) return { pages: [], news: [], held: results.length };
+  if (read.length === 0 || c.capHit()) return { pages: [], offMarket: 0, held: results.length };
 
   const verdicts = await newsFit(c, { locale: a.locale, market: a.recent.market, fallback: newsReads(a)[0]?.query ?? "", results: read });
-  if (verdicts === null) return { pages: [], news: [], held: results.length };
+  if (verdicts === null) return { pages: [], offMarket: 0, held: results.length };
   const about = (index: number): boolean => { const verdict = verdicts.get(index); return verdict !== undefined && !("not" in verdict); };
   // A dated event before an explainer: the page is about one change.
   const weak = (page: RecentRead): boolean => "weak" in (verdicts.get(read.indexOf(page)) ?? {});
   const kept = read.filter((_, index) => about(index));
   return {
     pages: [...kept.filter((page) => !weak(page)), ...kept.filter(weak)].slice(0, RESEARCH.recentPages),
-    news: read.map((page, index) => ({ url: page.url, title: page.title, publishedAt: page.publishedAt, source: page.source, onMarket: about(index) })),
+    offMarket: read.length - kept.length,
     held: results.length,
   };
 }
@@ -312,26 +288,14 @@ export function researchSerps(a: { siteId: string; locale: Locale; target: strin
 
 /** One SERP, read for its organic results, its "People also ask" and its related searches.
  * Ledgered; `null` where the call fails. */
-async function askedBeside(c: CostContext, read: SerpRead): Promise<{ organic: string[]; peopleAlsoAsk: string[]; searches: string[] } | null> {
+async function askedBeside(c: CostContext, read: SerpRead): Promise<{ organic: string[]; peopleAlsoAsk: string[]; related: string[] } | null> {
   const serp = await serpOrganic(c, read);
   if (serp.kind === "unmeasured") return null;
   return {
     organic: serp.value.organic.map((row) => row.url).filter((url) => googleWrapper(url) === null),
     peopleAlsoAsk: [...(serp.value.peopleAlsoAsk ?? [])],
-    searches: [...new Set((serp.value.relatedSearches ?? []).map((search) => search.trim().toLowerCase()))],
+    related: [...new Set((serp.value.relatedSearches ?? []).map((search) => search.trim().toLowerCase()))].slice(0, RESEARCH.relatedSearches),
   };
-}
-
-/** The related searches that have a measured volume: one keyword-overview
- *  call for at most `RESEARCH.relatedSearches` of them. Ledgered; none where
- *  the call fails or the ceiling is met. */
-async function withVolume(c: CostContext, locale: Locale, searches: readonly string[]): Promise<BuyersAsk["related"]> {
-  const asked = searches.slice(0, RESEARCH.relatedSearches);
-  if (asked.length === 0 || c.capHit()) return [];
-  const volumes = await keywordOverview(c, { keywords: asked, locale });
-  if (volumes.kind === "unmeasured") return [];
-  const volumeOf = new Map(volumes.value.map((row) => [row.keyword, row.searchVolume]));
-  return asked.map((search) => ({ search, volume: volumeOf.get(search) ?? 0 })).filter((row) => row.volume > 0);
 }
 
 /** How many owners must answer a page's question: two, or one beside the business where the page sets it against others. */
@@ -348,7 +312,6 @@ export async function researchMarket(
     name?: string | null;
     /** The target search and every search the row absorbed. */
     searches: readonly string[];
-    report: StoredReport;
     /** The rival domains and names recorded for the site. */
     rivals: readonly string[];
     /** The rivals in force with the names the market calls them by, where it names them: what an alternatives search is read against. */
@@ -396,8 +359,9 @@ export async function researchMarket(
   // 1. The network, in parallel: the top results, each rival's two pages, then on a page that compares options the products
   //    its top results name. The target's SERP gives today's results and what buyers ask.
   let pending = false, unread = false;
-  const beside = await askedBeside(c, { ...researchSerps({ ...a, target }, RESEARCH.queueWaitS * 1000)[0]!, onFailure: (failed: { taskId?: string }) => void (pending ||= failed.taskId !== undefined) });
-  const topTen = (beside === null ? storedTopTen(a.report, a.searches) : beside.organic).filter(notOurs);
+  const beside = await askedBeside(c, researchSerps({ ...a, target }, 0)[0]!);
+  if (beside === null) return { ...NO_RESEARCH, lost: true };
+  const topTen = beside.organic.filter(notOurs);
   // The own pages read, only of the rivals the page is about: eight products on a listicle, four on any other page.
   const bound = a.options === true ? RESEARCH.options : RESEARCH.rivals;
   // On a page that compares, a product the search names is read from its own site, listed or not: the result spelling its name.
@@ -407,7 +371,7 @@ export async function researchMarket(
   const capped = a.page === undefined ? new Set<string>() : await cappedSites(a.siteId, own, /\d{4}-\d{2}-\d{2}$/.exec(a.page)?.[0] ?? a.today.toISOString().slice(0, 10));
   const [topReads, firstReads] = await Promise.all([Promise.all(topTen.map((url) => readPage(c, url))), Promise.all(first.map(readRival))]);
   const readable = topReads.filter((read) => read !== null);
-  // The products named on the top results already read, up to `namedFrom` of them; the claim calls still read `topResults`.
+  // The products named on the top results already read, up to `namedFrom` of them.
   const named = a.options === true ? namedProducts(readable.slice(0, RESEARCH.namedFrom), own).filter((product) => !namesake(product)) : [];
   const names = new Map<string, string>(named.map((product) => [product.domain, product.name]));
   // The product an alternatives search is about: a rival in force, a product the results name, or a site of the top ten.
@@ -460,9 +424,8 @@ export async function researchMarket(
     return [{ ...read, kind: ranked.has(source.url) || ranked.has(read.url) ? ("top_result" as const) : ("study" as const) }];
   }))).flat();
 
-  // 2b. The related searches measured before the claim calls, so a ceiling met there does not cost the page its
-  //     questions. Only the page's own SERP is asked: another search's questions are another page's.
-  const asked: BuyersAsk = { peopleAlsoAsk: [...new Set(beside?.peopleAlsoAsk ?? [])], related: beside === null ? [] : await withVolume(c, a.locale, beside.searches) };
+  // Only the page's own SERP is read: another search's questions are another page's.
+  const asked: BuyersAsk = { peopleAlsoAsk: [...new Set(beside.peopleAlsoAsk)], related: beside.related };
 
   // The recent pages lead: they are what a *current insights* page is written from, and the claim calls read the first pages only.
   const pages: (ReadPage & Wanted)[] = [
@@ -492,13 +455,11 @@ export async function researchMarket(
   const research: MarketResearch = {
     facts: ordered,
     products,
-    topResults: readable.slice(0, RESEARCH.topResults).map((page) => ({ url: page.url, ...(page.headings === undefined ? {} : { headings: page.headings }) })),
+    topResults: readable.slice(0, RESEARCH.topResults).map((page) => page.url),
     // A page whose claims were never read might have been the source that is missing.
     ...(supported ? {} : unread ? { lost: true as const } : { unsupported: true as const }),
-    ...(recent === null ? {} : { news: recent.news }),
     ...(baseline === null ? {} : { baseline }),
     ...(pending ? { pending: true as const } : {}),
-    mix: mixOf(ordered, { siteId: a.siteId, cappedSkipped: ordered.filter((fact) => fact.capped === true).length, minimum }),
   };
   console.log(JSON.stringify({ event: "draft_researched",
     siteId: a.siteId,
@@ -507,7 +468,7 @@ export async function researchMarket(
     rivalPages: pages.filter((page) => page.kind === "rival_pricing" || page.kind === "rival_features").length,
     sources: studied.length,
     recent: pages.filter((page) => page.kind === "recent").length,
-    newsOffMarket: recent === null ? null : recent.news.filter((result) => !result.onMarket).length, newsHeld: recent === null ? null : recent.held,
+    newsOffMarket: recent === null ? null : recent.offMarket, newsHeld: recent === null ? null : recent.held,
     facts: ordered.length,
     originals: ordered.filter((fact) => fact.via !== undefined).length,
     secondHand: ordered.filter((fact) => fact.secondHand === true).length,

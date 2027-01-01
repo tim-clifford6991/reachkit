@@ -89,13 +89,11 @@ export function batteryBasis(a: {
   const roomless = fitted.ceiling < held.floor || held.ceiling <= held.floor;
   const noRoomFor = roomless || supported < held.floor ? held.floor : null;
   const short = noRoomFor !== null;
-  // The words the pack has room for against the floor the page is held to; a page written short is held to none.
-  const room = short ? null : { have: fitted.ceiling, need: held.floor };
   // One short of claims alone keeps its type's ceiling, so no page already written is newly over it.
   const length = short ? { ...(roomless ? fitted : held), floor: 0 } : held;
   const target = targetOf(pack), searches = target.searches;
   const names = [site.businessName ?? "", site.domain.split(".")[0] ?? "", ...site.rivals];
-  const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.profile?.knowledge?.hours ?? []).map((item) => item.text), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
+  const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
   const cited = pack.claims.map((claim) => ({ ...claim, readAt: new Date(claim.readAt) }));
   const listAs = { language: pack.locale?.language ?? "en", tag: pack.locale === undefined ? PAGE_LOCALE : localeTag(pack.locale), timeZone: siteZone(site.timeZone) };
   const withList = (markdown: string): string => withSources(markdown, cited, listAs);
@@ -120,7 +118,7 @@ export function batteryBasis(a: {
         }),
   };
   const factPages = [...pack.facts, ...ownFacts].map((fact) => fact.url);
-  return { ...a, pack, factPages, template: whole, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
+  return { ...a, pack, factPages, template: whole, length, noRoomFor, short, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
 }
 
 export type BatteryBasis = ReturnType<typeof batteryBasis>;
@@ -143,8 +141,8 @@ export const tabledHeading = (template: BatteryBasis["template"], sections: read
   (sections.find((section) => template.sections.find((slot) => slot.key === section.key)?.block === "table") ?? (template.type === "listicle" ? sections[0] : undefined))?.heading;
 
 /** Everything `runHardRules` is handed for one text of the page: the writer's words, and `laid`, the page code lays
- *  out of them. `settled`: its title no longer warns for want of a specific. */
-export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: string, settled = false, fit?: FitVerdict, laid?: string) {
+ *  out of them. */
+export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: string, fit?: FitVerdict, laid?: string) {
   const { pack, site } = b;
   return {
     ...(fit === undefined ? {} : { fit }),
@@ -164,7 +162,7 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     brief: b.brief,
     factPages: b.factPages,
     blocks: blockInputs(b, page),
-    titleRule: { ...titleRuleFor(pack, { description: page.description, sections: page.sections }), settled },
+    titleRule: titleRuleFor(pack, { description: page.description, sections: page.sections }),
     // A how-to or a Q&A links the outside pages it is built from. A list or comparison's number
     // counts only pages that are not a compared product's own.
     ...(b.citesMin > 0 ? { cites: { claimUrls: sourcingUrls(pack.type === "listicle" ? pack.claims.filter((claim) => claim.product === undefined && claim.tier !== "vendor" && claim.tier !== "wire") : pack.claims), min: b.citesMin } } : {}),
@@ -188,18 +186,17 @@ export async function checkPage(
   b: BatteryBasis,
   given: CheckedPage,
   written: string,
-  at: { siteId: string; draftId: string; broken?: Set<HardRule>; fit?: FitVerdict; lay?: (writer: string) => string },
-  settled = false
+  at: { siteId: string; draftId: string; broken?: Set<HardRule>; fit?: FitVerdict; lay?: (writer: string) => string }
 ) {
   const lay = at.lay ?? b.withStoredList;
   let page = given;
-  const read = (text: string, laid: string, fit?: FitVerdict) => runHardRules(c, batteryInputs(b, page, text, settled, fit, laid));
+  const read = (text: string, laid: string, fit?: FitVerdict) => runHardRules(c, batteryInputs(b, page, text, fit, laid));
   let writer = written;
   let markdown = at.lay?.(written) ?? written;
   let outcome: BatteryOutcome = await read(writer, markdown, at.fit);
   for (const failure of outcome.failed) at.broken?.add(failure.rule);
   const repairs: RepairRecord[] = [];
-  const inputs = batteryInputs(b, page, writer, settled);
+  const inputs = batteryInputs(b, page, writer);
   const reading = (text: string) => ({ title: page.title, markdown: text, businessName: b.site.businessName, domain: b.site.domain, titleOwed: (inputs.titleRule.business?.length ?? 0) > 0, faq: page.faq, ...(b.pack.first === undefined ? {} : { description: page.description }) });
   const stopping = (o: BatteryOutcome): Set<HardRule> => new Set(o.failed.filter((failure) => stops(failure)).map((failure) => failure.rule));
   const first = b.pack.first !== undefined;

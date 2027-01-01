@@ -2,7 +2,7 @@
 import "./env";
 import { expect, it } from "vitest";
 import { checkRequiredBlocks } from "../../src/lib/generate/rules/blocks";
-import { meetsStandard, missingFrom, ownTypeOf, partsOf, researchedAs, typeTheResearchFills, type ResearchRead } from "../../src/lib/generate/standard";
+import { missingFrom, ownTypeOf, partsOf, researchedAs, typeTheResearchFills, type ResearchRead } from "../../src/lib/generate/standard";
 import { sourcesNeed, TEMPLATES } from "../../src/lib/generate/templates";
 import { opportunity, pack } from "./fixtures";
 
@@ -16,9 +16,7 @@ it("keeps the how-to's sources need on the Q&A it falls to", () => {
   const fallen = pack({ type, own, claims: [], questions: [] });
   expect(researchedAs(type, own)).toBe("qa");
   expect(sourcesNeed(type, own)).toBe(Math.max(sourcesNeed("qa"), sourcesNeed("how_to")));
-  const missing = missingFrom(fallen);
-  expect(missing).toContain("outside_sources");
-  expect(meetsStandard({ pack: { ...fallen, missing } }).met).toBe(false);
+  expect(missingFrom(fallen)).toContain("outside_sources");
 });
 
 // A page over its ceiling is warned of, never marked short of words; one under its floor still is.

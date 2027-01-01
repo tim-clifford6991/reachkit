@@ -211,7 +211,7 @@ export function memoryStore(snapshot: PageSnapshot, report: ReturnType<typeof re
 function describe(outcome: GenerateOutcome): string {
   if (outcome.ok) return "passed";
   if (outcome.reason === "rules") return `stopped by: ${outcome.failed.map((failure) => failure.rule).join(", ")}`;
-  return `step failed: ${outcome.step}`;
+  return "step failed: write";
 }
 
 export async function main(opts: Options): Promise<number> {
@@ -363,7 +363,6 @@ export async function main(opts: Options): Promise<number> {
             locale,
             domain: opts.site,
             searches: targetSearches(opportunity),
-            report,
             rivals,
             today: new Date(),
             found: "waiting" in found ? { sources: [] } : found, howTo: type === "how_to",
@@ -399,7 +398,7 @@ export async function main(opts: Options): Promise<number> {
       links,
       demoPhrases: snapshot.pages.flatMap((page) => page.examples ?? []),
     });
-    const row = outcome.draftId === null ? null : await store.draftById(outcome.draftId);
+    const row = "draftId" in outcome ? await store.draftById(outcome.draftId) : null;
 
     mkdirSync(opts.outDir, { recursive: true });
     const pageFile = path.join(opts.outDir, `${type}.md`);

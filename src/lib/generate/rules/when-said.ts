@@ -1,5 +1,8 @@
-// SPEC §7 *Strong, recent sources* — how a page says when an older source is from.
+// How a page writes a day, and when an older source is from (SPEC §7 *Strong, recent sources*).
 import type { Language } from "@/lib/locale/locales";
+
+/** A day, as the page's language writes it. */
+export const dayIn = (language: Language, at: Date): string => new Intl.DateTimeFormat(language === "de" ? "de-DE" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(at);
 
 /** How the page's language writes an age date: "July 2025", or the year alone. */
 export function whenSaid(ageAt: string, language: Language, month: "long" | "short" = "long"): string {

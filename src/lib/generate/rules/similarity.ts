@@ -1,4 +1,4 @@
-// BUILD §8 hard rule 5 — the one recorded similarity measure.
+// The one similarity measure of two texts.
 //
 // Jaccard over the set of 5-word shingles of the rendered text, lowercased
 // with punctuation stripped and stop-words kept. Set-based, so it is
@@ -7,15 +7,7 @@
 // longer one misses a rewritten near-copy.
 //
 // **Two strings in, one number out.** There is no options parameter, no
-// threshold argument and no configuration — so there is no argument through
-// which a per-customer threshold could arrive, and §8's 85% cannot become a
-// setting by accident. `SHINGLE_SIZE` is a pin, read here and nowhere else
-// in this directory.
-//
-// Nothing is stored: no shingle table, no cached score. At one page a day
-// this is a few hundred comparisons of in-memory sets once per draft, and
-// recomputing costs less than the rows a cache would need. Changing
-// `SHINGLE_SIZE` therefore changes future verdicts and rewrites no history.
+// threshold argument and no configuration, so each caller holds its own line.
 import { SHINGLE_SIZE } from "@/lib/config/constants";
 
 /** Lowercase, punctuation to spaces, runs of whitespace collapsed. Stop

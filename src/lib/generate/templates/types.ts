@@ -25,7 +25,7 @@ export interface TemplateSection {
 export type SectionFacts = "inclusions" | "places" | "difference" | "proof" | "terms" | "passages" | "fit";
 
 /** One thing the context pack must hold. Each is checked in code
- *  (`../pipeline/pack.ts`), and its `need` names what is missing. */
+ *  (`../standard.ts`), and its `need` names what is missing. */
 export type PackRequirement =
   /** Options to compare, the customer among them: `min - 1` rivals whose own pricing or feature
    * page yielded a claim the table can hold (`../pipeline/table.ts`). */
@@ -43,9 +43,7 @@ export type PackRequirement =
   /** A figure that changed since the site's last research page. */
   | { need: "changed_figures" }
   /** Web results published inside `days`, each with its date and a claim. */
-  | { need: "recent_results"; min: number; days: number }
-  /** No template's: on a "vs" between rivals that leaves out the business,
-   *  a claim about each rival off its own site, a study or a primary source. */;
+  | { need: "recent_results"; min: number; days: number };
 
 /** What a pack lacked, by handle: a requirement's need, or `facts_few` where `facts_on_topic` failed on its count of facts
  *  rather than on the topic's words, so only a site short of facts is told to add them. */

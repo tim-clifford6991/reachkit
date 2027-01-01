@@ -139,7 +139,7 @@ export async function runFirstPass(a: {
 
   const { checkWeekResearch } = await import("@/lib/generate/research-queue");
   const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
-  for (let n = 0; n * WEEK_RESEARCH.batch < rows.length; n++) checks.push(...(await step(`first-week-check-${n}`, () => held(() => checkWeekResearch({ ...week, rows: rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch), now: new Date() })))));
+  for (let n = 0; n * WEEK_RESEARCH.batch < rows.length; n++) checks.push(...(await step(`first-week-check-${n}`, () => held(() => checkWeekResearch({ ...week, rows: rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch) })))));
 
   if (await step("address-moved-before-draft", () => addressMoved(a))) return again().then(() => stopped);
   let first: unknown = null;

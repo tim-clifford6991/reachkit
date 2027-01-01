@@ -136,7 +136,7 @@ describe("where a break is placed", () => {
   });
 
   it("the answer-first rule underlines the opening block, which is its own subject", () => {
-    const md = "Short.\n\nAnd then a second paragraph that is long enough not to matter here at all.";
+    const md = ":::answer\nShort.\n:::\n\nAnd then a second paragraph that is long enough not to matter here at all.";
     const found = liveBreaks(md, INPUTS).find((b) => b.rule === "first_block_answers");
     expect(md.slice(found?.from ?? 0, found?.to ?? 0)).toBe("Short.");
   });
@@ -166,7 +166,7 @@ describe("what it declines to run", () => {
       rivals: [],
       brief: { facts: [], queries: [] },
     };
-    expect(rules("Short.", bare)).toContain("first_block_answers");
+    expect(rules(":::answer\nShort.\n:::", bare)).toContain("first_block_answers");
     expect(rules("Short.", bare)).not.toContain("do_not_claim");
   });
 });
