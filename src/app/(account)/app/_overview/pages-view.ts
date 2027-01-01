@@ -95,7 +95,7 @@ function answersOf(row: PageResult, asked: AiQuestionRow | null, title: string, 
 }
 
 function stateOf(google: GooglePageRow | undefined, due: string): string {
-  if (google?.state.checked !== true) return google?.undated === true ? copy("overview.place.none") : copy("pages.state.due", { date: due });
+  if (google?.state.checked !== true) return google?.undated === true ? copy("overview.google.line.unread") : copy("pages.state.due", { date: due });
   return copy(google.state.on ? "overview.tile.google.name" : "pages.state.not-yet");
 }
 

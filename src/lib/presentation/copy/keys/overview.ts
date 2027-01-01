@@ -92,6 +92,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.google.line.visited": "Visited by Google {date}. Not shown yet.",
   "overview.google.line.unvisited": "Not visited by Google yet.",
   "overview.google.line.unchecked": "Not checked yet. Next check {date}.",
+  "overview.google.line.unread": "Not checked on Google.",
   "overview.google.blog-link": "We found no link Google can follow from your website to {host}. Copy one in Site Fixes.",
   "overview.google.unread": "We couldn’t check Google this week. These are the places from {date}.",
 
