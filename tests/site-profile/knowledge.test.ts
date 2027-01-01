@@ -16,7 +16,7 @@ vi.mock("@/lib/llm", () => ({ llm: llmMock }));
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-const { KNOWLEDGE_BASE, PROFILE_PROMPT_CAPS } = await import("../../src/lib/config/constants");
+const { INFERENCE_MAX_OUTPUT_TOKENS, KNOWLEDGE_BASE, PROFILE_PROMPT_CAPS } = await import("../../src/lib/config/constants");
 const { PAGE_READING_SCHEMA, readKnowledge, readablePages } = await import("../../src/lib/site-profile/knowledge/extract");
 const { knowledgeBase } = await import("../../src/lib/site-profile/knowledge/merge");
 const { isBuyerQuestion, isSpecificAudience } = await import("../../src/lib/site-profile/knowledge/clean");
@@ -78,13 +78,16 @@ describe("the read is bounded, whatever the site's size (issue 1314)", () => {
     expect(read.knowledge.pages.length).toBe(asked.length);
   });
 
-  it("starts no call the budget does not hold in full, with six calls in flight", async () => {
+  it("starts no call the budget does not hold in full, a failed call counted at its bill, and reads every page where there is room", async () => {
     // Each page's most: 2,000 tokens in and the call site's whole allowance back.
-    const worst = (8000 / 4) * 1e-4 + 1400 * 5e-4;
-    answers({});
-    const read = await readKnowledge(cost(), { domain: "example.com", pages: many(100), previous: NO_KNOWLEDGE, now: AT });
-    expect(read.asked * worst).toBeLessThanOrEqual(KNOWLEDGE_BASE.BUDGET_C + 6 * worst);
-    expect(read.asked).toBeGreaterThan(10);
+    const worst = (8000 / 4) * 1e-4 + INFERENCE_MAX_OUTPUT_TOKENS["site-knowledge"] * 5e-4;
+    const billed = async (costCents: number) => {
+      llmMock.mockImplementation(async (c: { recordFetch: (call: object) => Promise<unknown> }) => (await c.recordFetch({}), { kind: "unmeasured", reason: "undeterminable", at: AT }));
+      const purse = { capHit: () => false, recordFetch: async () => ({ payload: null, fresh: true, costCents, storedAt: null }) } as never;
+      return readKnowledge(purse, { domain: "example.com", pages: many(100), previous: NO_KNOWLEDGE, now: AT });
+    };
+    expect(await billed(worst)).toMatchObject({ asked: Math.floor(KNOWLEDGE_BASE.BUDGET_C / worst), stoppedBy: "budget" });
+    expect(await billed(0.6)).toMatchObject({ asked: KNOWLEDGE_BASE.MAX_PAGES, stoppedBy: "complete" });
   });
 });
 

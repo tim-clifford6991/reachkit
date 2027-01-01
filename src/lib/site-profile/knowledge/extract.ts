@@ -200,13 +200,6 @@ export function withPageQuestions(reading: PageReading, page: KnowledgePage, dem
   return { ...reading, questions: questions.slice(0, KNOWLEDGE_BASE.PAGE_QUESTIONS) };
 }
 
-/** What the settled call roughly cost, from what went in and came out —
- *  the small tier's price, at ~4 characters a token. An estimate for the
- *  read's own budget; the ledger holds the real figure. */
-function roughCents(input: string, output: unknown): number {
-  return (input.length / 4) * 1e-4 + (JSON.stringify(output).length / 4) * 5e-4;
-}
-
 /** The most one page's call can cost: its text in, and the call site's
  *  whole output allowance back. */
 function worstCents(input: string): number {
@@ -250,6 +243,12 @@ export async function readKnowledge(
   });
 
   let spent = 0;
+  // What the ledger settled for each call, a failed one too.
+  const purse: CostContext = { ...c, recordFetch: async (call) => {
+    const got = await c.recordFetch(call);
+    if (!("skipped" in got)) spent += got.costCents;
+    return got;
+  } };
   // What the calls in flight may still cost: the budget is checked against it, so six calls at once
   // cannot run past the bound.
   let reserved = 0;
@@ -260,16 +259,18 @@ export async function readKnowledge(
       const next = queue[0];
       if (next === undefined) return;
       const worst = worstCents(pages[next]!.text);
-      if (spent + reserved + worst > KNOWLEDGE_BASE.BUDGET_C) stoppedBy = "budget";
+      if (spent + worst > KNOWLEDGE_BASE.BUDGET_C) stoppedBy = "budget";
       else if (Date.now() >= deadline) stoppedBy = "time";
       else if (c.capHit()) stoppedBy = "cap";
       if (stoppedBy !== "complete") return;
+      // Only the calls in flight hold the room it needs: the worker of one of them takes this page once it has settled.
+      if (spent + reserved + worst > KNOWLEDGE_BASE.BUDGET_C) return;
 
       const i = queue.shift()!;
       const page = pages[i]!;
       asked++;
       reserved += worst;
-      const answer = await llm(c, {
+      const answer = await llm(purse, {
         site: KNOWLEDGE_CALL_SITE,
         input: {
           task: PAGE_READING_TASK,
@@ -282,11 +283,7 @@ export async function readKnowledge(
         ...(a.locale === undefined ? {} : { locale: a.locale }),
       });
       reserved -= worst;
-      if (answer.kind === "unmeasured") {
-        spent += roughCents(page.text, {});
-        continue;
-      }
-      spent += roughCents(page.text, answer.value);
+      if (answer.kind === "unmeasured") continue;
       read[i] = {
         url: page.url,
         hash: hashOf(page.text),

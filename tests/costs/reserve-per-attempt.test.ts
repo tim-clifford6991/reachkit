@@ -21,7 +21,7 @@ const { registerVendorCreditSink } = await import("../../src/lib/costs/sinks");
 const { llm } = await import("../../src/lib/llm/index");
 const { CAPS, FACT_CORRECTION_CALL_C, INFERENCE_MAX_OUTPUT_TOKENS } = await import("../../src/lib/config/constants");
 const { corrected, rewritten } = await import("../../src/lib/fact-changes/correct");
-const { asEndedOffer, changedPages, factChanges, lastTwoReads } = await import("../../src/lib/fact-changes/detect");
+const { askedChanges, asEndedOffer, changedPages, factChanges, lastTwoReads } = await import("../../src/lib/fact-changes/detect");
 const { mentionsOn } = await import("../../src/lib/fact-changes/match");
 
 const DRAFT_C = CAPS.DRAFT_C;
@@ -179,6 +179,31 @@ describe("a fact's correction call", () => {
     siteDay.spent = 0;
     const made = await correct(0);
     expect([made.texts.size, createMock.mock.calls.length, made.cents <= FACT_CORRECTION_CALL_C]).toEqual([1, 1, true]);
+  });
+
+  it("rewrites thirty places in groups of twelve inside the page's 2¢, and buys no more once a group has no answer", async () => {
+    const spans = Array.from({ length: 30 }, (_, n) => `Plan ${n} stays €49 a month.`), asked: number[] = [];
+    const ask = async (cutAt: number) => {
+      asked.length = 0;
+      createMock.mockImplementation(async (request: { messages: { content: string }[] }) => {
+        const sent = (JSON.parse(request.messages[0]!.content) as { spans: { id: number; text: string }[] }).spans;
+        return { ...toolUseMessage({ spans: sent.map(({ id, text }) => ({ id, text: text.replace("€49", "€79") })) }, 900, 700, "generate_fact_correct"), ...(asked.push(sent.length) === cutAt ? { stop_reason: "max_tokens" } : {}) };
+      });
+      return rewritten({ scanId: "scan-1", draftId: "d1", priorCents: 0, spans, changes: [change], language: "en", locale: { country: "IE", language: "en" } });
+    };
+    const made = await ask(0);
+    expect([asked, [...made.texts.values()], made.cents <= FACT_CORRECTION_CALL_C]).toEqual([[12, 12, 6], spans.map((text) => text.replace("€49", "€79")), true]);
+    expect([(await ask(2)).texts.size, asked]).toEqual([12, [12, 12]]);
+  });
+
+  it("a changed-fact call that runs out of time is asked again as halves", async () => {
+    const pages = ["a", "b"].map((name) => ({ after: { url: `https://shop.example.com/${name}`, text: "Open daily.", at: new Date() }, gone: [{ text: "Rolls cost €2.", figures: [] }], now: ["Open daily."], said: [] })), asked: number[] = [];
+    createMock.mockImplementation(async (request: { messages: { content: string }[] }) => {
+      if (asked.push((JSON.parse(request.messages[0]!.content) as { pages: object[] }).pages.length) === 1) throw new Error("Request timed out.");
+      return toolUseMessage({ changes: [] }, 300, 20, "generate_fact_change");
+    });
+    const got = await draftDay(0, (cost) => askedChanges(cost, { siteId: "s1", pages, last: null, settled: new Set(), locale: { country: "IE", language: "en" }, mayBuy: () => true }));
+    expect([asked, got.judged.length, got.failed]).toEqual([[2, 1, 1], 2, []]);
   });
 
   it("takes a place back unchanged where it speaks of another plan, and never an undated one of a price about to end", async () => {

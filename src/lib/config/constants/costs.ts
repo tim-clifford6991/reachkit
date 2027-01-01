@@ -56,8 +56,8 @@ export const CAPS = Object.freeze({
    *  The owner set 250¢: two failed attempts plus one more page. It paces a day's
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
   DRAFT_C: 250,
-  /** One website's free first page (SPEC §2), summed over every retry on its scan row. Reserved: the read ~10¢, its judgement
-   *  ~2.5¢, ChatGPT 0.12¢, a write ~15¢ and each check ~5¢; billed, about 20¢, and 4¢ more with a last look. */
+  /** One website's free first page (SPEC §2), summed over every retry on its scan row. Reserved: the read ~13¢, its judgement
+   *  ~4¢, ChatGPT 0.12¢, a write ~15¢ and each check ~5¢; billed, about 20¢, and 4¢ more with a last look. */
   FIRST_PAGE_C: 45,
   /** One use of the FAQ tool, reserved whole before its one call: about 1.9¢ at the most for 18 000 characters, 0.7 to 0.9¢ billed in its first try.
    *  `ABUSE_LIMITS.tool_faq_day` of them are 25¢ of `FREE_DAY_C`, what the free pages kept for the day leave of their share
@@ -206,10 +206,10 @@ export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> 
 export const FIRST_PAGE_INPUT_RESERVE = Object.freeze({ schema: 1500, perChar: 0.45 } as const);
 
 export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
-  /** The free first page's one read of a site: the business (~300), what proves it (~350) and ten questions with their passages (~200 each). */
-  "first-page.read": 3400,
-  /** One verdict of ~130 for each of those questions: a question that reads well is not written out again; and whose each of four passages of proof is, ~10 each. */
-  "first-page.judge": 1800,
+  /** The free first page's one read of a site: the business (~300), what proves it (~350) and ten questions of ~420 with five passages each. */
+  "first-page.read": 5400,
+  /** One verdict of ~150 for each of those questions, and whose words each of its passages and the four of proof are, ~10 each: ~2,100. */
+  "first-page.judge": 2400,
   /** The names in one ChatGPT answer. */
   "first-page.names": 300,
   /** A page of at most 750 words, its passages and what is missing: ~1,900 billed for 530 words in English, more in German. */
@@ -243,8 +243,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  asked again as two halves (`readClaims`). */
   "generate.research": 3328,
   /** `{ results: { result, about, event, sensitive, names }[] }` over at most
-   *  `RESEARCH.recentJudged` news results: ~35 a result. */
-  "generate.news_fit": 400,
+   *  `RESEARCH.recentJudged` news results: ~50 a result with its names. */
+  "generate.news_fit": 800,
   /** Three facts with their owners and searches (`pipeline/find.ts`): ~60 each. */
   "generate.source_search": 500,
   /** A verdict on each of at most `SOURCES.judged` pages: ~45 each. */
@@ -254,8 +254,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** `{ changes, angles: string[] }`, at most three searches of under fifteen words. */
   "generate.hot_angle": 300,
   "generate.fit_check": 1536,
-  /** The places a changed fact stands on one live page, each rewritten to the new sentence: up to ~12 titles, cells or
-   *  sentences of ~60 tokens on reachkit.app's pages; 1,024 out is 0.5¢, inside the page's 2¢. */
+  /** The places of one `FACT_CORRECTION_GROUP`, each rewritten to the new sentence: ~820. 1,024 out is 0.5¢, and a page's
+   *  groups stay inside its 2¢ together. */
   "generate.fact_correct": 1024,
   /** `{ changes }` for one `FACT_CHANGE_CALL`: ~45 tokens for each lost price or count with its new sentence, ~80 for a long one.
    *  ~580 on the fullest call of reachkit.app's pages; a call reserves ~1¢ at the Haiku price. */
@@ -273,8 +273,8 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   "market-searches": 900,
   /** SPEC §5: one page's share of the knowledge base — eight short lists
    *  bounded by `KNOWLEDGE_BASE.PAGE_ITEMS`, each item a phrase or one
-   *  sentence: ~900 needed on a full pricing page. */
-  "site-knowledge": 1400,
+   *  sentence: ~2,800 with every list full, 1,380 the most measured. */
+  "site-knowledge": 3200,
 } as const);
 
 /** A call site's sampling temperature, where it has one pinned. Absent, the
@@ -289,6 +289,8 @@ export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFEREN
 /** A call site whose whole call may outlast its tier's `INFERENCE_TIMEOUT_MS`, in milliseconds; none is on the free scan's path. */
 export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
   "tool.faq": 25_000,
+  "site-knowledge": 40_000,
+  "first-page.read": 90_000,
   "topic-judge": 120_000,
   "generate.news_fit": 20_000,
   // Up to seven sources of 5,000 words each.
@@ -460,8 +462,10 @@ export const HASHES_KEPT_DAYS = 2;
 /** How long after the payment its checkout return still signs the buyer in. */
 export const CHECKOUT_RETURN_WINDOW_MS = 60 * 60 * 1000;
 
-/** The most one page's correction call may spend, in cents, inside the site's day. */
+/** The most one page's correction calls may spend together, in cents, inside the site's day. */
 export const FACT_CORRECTION_CALL_C = 2;
+/** The places one correction call rewrites, and their characters together, so its answer ends inside `generate.fact_correct`. */
+export const FACT_CORRECTION_GROUP = Object.freeze({ places: 12, chars: 2000 } as const);
 
 /** A model call's attempts unless `INFERENCE_ATTEMPTS` names its site: one retry, both inside the same `binding.timeoutMs`, so a retry never doubles the call's bound. */
 export const INFERENCE_DEFAULT_ATTEMPTS = 2;
