@@ -223,7 +223,7 @@ export async function chooseQuestion(c: CostContext, site: SiteRead): Promise<Me
   const propose = (taken: readonly Verdict[]) =>
     llm(c, {
       site: "first-page.read", tier: "sonnet", schema: READ_SCHEMA, locale: site.locale,
-      input: { task: READ_TASK, count: site.told ? FIRST_PAGE.toldQuestions : FIRST_PAGE.questions, ...(site.told ? { told: true } : {}), domain: site.domain, pages: (taken.length === 0 ? site.pages : fitted(site.pages, FIRST_PAGE.againChars)).map(({ url, title, text }) => ({ url, title, text })), ...(taken.length === 0 ? {} : { taken: taken.map((each) => ({ question: each.question, why: WHY[each.refused!] })) }) },
+      input: { task: READ_TASK, count: site.told ? FIRST_PAGE.toldQuestions : taken.length === 0 ? FIRST_PAGE.questions : FIRST_PAGE.againQuestions, ...(site.told ? { told: true } : {}), domain: site.domain, pages: (taken.length === 0 ? site.pages : fitted(site.pages, FIRST_PAGE.againChars)).map(({ url, title, text }) => ({ url, title, text })), ...(taken.length === 0 ? {} : { taken: taken.map((each) => ({ question: each.question, why: WHY[each.refused!] })) }) },
     });
   const judge = async (read: Read): Promise<Measured<{ verdicts: Verdict[]; proof: Passage[] }>> => {
     const proof = proofOf(site, read.proof), facts = read.questions.map((question, q) => question.facts.flatMap((fact) => found(fact, site.pages)?.words ?? []).map((words, i) => [factOf(q, i), words] as const));

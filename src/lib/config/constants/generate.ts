@@ -390,6 +390,6 @@ export const TOOL_FAQ = Object.freeze({ chars: 18_000 } as const);
 /** The free first page (SPEC §2). `pages`: the most of a site read. `chars`: the text of them read for its question, and kept
  *  for a retry; a site with more is read in a part of each page. `sentenceChars`: what is read of a visitor's own words. `writeChars`: the text the
  *  writer is handed, `answeringShare` of it for the pages the answer was found on. `chatGptMs`: how long ChatGPT is waited for.
- *  `questions` are asked for of a website and `toldQuestions` of a visitor's own words; `againChars`: the text read when none of the first was open, so that a page
- *  from their words and its check still fit the page's cents. */
-export const FIRST_PAGE = Object.freeze({ pages: 20, chars: 70_000, sentenceChars: 1000, writeChars: 24_000, answeringShare: 0.75, chatGptMs: 60_000, questions: 10, toldQuestions: 3, againChars: 35_000 } as const);
+ *  `questions` are asked for of a website and `toldQuestions` of a visitor's own words; `againChars` and `againQuestions`: the text read and the questions asked for
+ *  when none of the first was open, so that a page from them and its check still fit the page's cents. */
+export const FIRST_PAGE = Object.freeze({ pages: 20, chars: 70_000, sentenceChars: 1000, writeChars: 24_000, answeringShare: 0.75, chatGptMs: 60_000, questions: 10, toldQuestions: 3, againChars: 35_000, againQuestions: 5 } as const);

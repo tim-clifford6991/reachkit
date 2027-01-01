@@ -213,7 +213,7 @@ export async function askedChanges(c: CostContext, a: { siteId: string; pages: r
     [chars, lost] = [chars + size, lost + part.gone.length];
     calls.at(-1)!.push(part);
   }
-  // One at a time, so each reservation is settled before the next. A cut-off call is asked again as halves, so one page is found out.
+  // One at a time, so each reservation is settled before the next. A call cut off or out of time is asked again as halves, so one page is found out.
   for (const call of calls) {
     const tries = [call];
     for (const batch of tries) {
@@ -221,7 +221,7 @@ export async function askedChanges(c: CostContext, a: { siteId: string; pages: r
       const answer = await llm(purse, { site: "generate.fact_change", tier: "haiku", schema: SCHEMA, locale: a.locale, input: { task: TASK, pages } }), half = Math.ceil(batch.length / 2);
       if (answer.kind !== "unmeasured" || answer.reason !== "not_attempted") for (const { after } of batch) tried.add(after.url);
       if (answer.kind !== "unmeasured") for (const change of factChanges(a.siteId, batch, answer.value.changes, a.locale.language)) changes.set(change.key, change);
-      else if (answer.because === "cut_off" && batch.length > 1) tries.push(batch.slice(0, half), batch.slice(half));
+      else if ((answer.because === "cut_off" || answer.because === "timeout") && batch.length > 1) tries.push(batch.slice(0, half), batch.slice(half));
       else for (const { after } of batch) missed.add(after.url);
     }
   }

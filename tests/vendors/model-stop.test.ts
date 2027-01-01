@@ -10,7 +10,7 @@ setEnvFixture();
 const { llm } = await import("../../src/lib/llm/index");
 const { BRIEF_SCHEMA, readBrief } = await import("../../src/lib/market/infer/brief");
 const { phraseQuestions, templateQuestions } = await import("../../src/lib/market/questions/phrase");
-const { INFERENCE_MAX_OUTPUT_TOKENS, MARKET_TERMS } = await import("../../src/lib/config/constants");
+const { FACT_CHANGE_CALL, FACT_CORRECTION_GROUP, INFERENCE_MAX_OUTPUT_TOKENS, MARKET_TERMS } = await import("../../src/lib/config/constants");
 
 it.each([["max_tokens", "cut_off"], ["refusal", "refusal"]])("stop_reason %s: one call, a schema-valid answer refused, logged %s", async (stop, kind) => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -55,6 +55,19 @@ it("the fullest brief fits its budget at three characters a token, and one cut o
   expect(JSON.stringify(LARGEST).length / 3).toBeLessThanOrEqual(INFERENCE_MAX_OUTPUT_TOKENS.brief);
   const [kind, , calls] = await ask(LARGEST, null, "max_tokens");
   expect([kind, calls]).toEqual(["unmeasured", 1]);
+});
+
+const list = (n: number, chars: number): string[] => Array(n).fill("x".repeat(chars));
+const passage = { url: "x".repeat(50), words: "x".repeat(165) };
+it.each<[keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, object]>([
+  ["site-knowledge", { offerings: Array(8).fill({ name: "x".repeat(20), features: list(8, 25), prices: list(8, 15), uses: list(8, 25) }), audience: list(8, 25), problems: list(8, 50), differentiators: Array(8).fill({ rival: "x".repeat(12), text: "x".repeat(100) }), proof: list(8, 150), questions: list(8, 60), integrations: list(8, 15), places: list(8, 15) }],
+  ["first-page.read", { business: { name: "x".repeat(25), category: "x".repeat(35), sells: list(8, 30), town: "x".repeat(15), country: "GB", competitors: list(5, 20), tone: "x".repeat(150) }, questions: Array(10).fill({ need: "x".repeat(70), question: "x".repeat(90), title: "x".repeat(60), facts: Array(5).fill(passage) }), proof: Array(4).fill(passage) }],
+  ["first-page.judge", { verdicts: Array(10).fill({ index: 9, met: "partly", best: "about_this_business", page: 19, about: "x".repeat(35), is: "this_need", lasts: "for_a_time", sameAs: 8, whose: "business", askFirst: false, asked: "sometimes", ask: "x".repeat(90), title: "x".repeat(60) }), proof: Object.fromEntries(list(4, 8).map((each, i) => [`${each}_${i}`, "business"])), speaks: Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`fact_10_${i}`, "customer"])) }],
+  ["generate.news_fit", { results: Array(8).fill({ result: 8, about: false, event: false, sensitive: false, names: "x".repeat(80) }) }],
+  ["generate.fact_correct", { spans: Array(FACT_CORRECTION_GROUP.places).fill({ id: 11, text: "x".repeat(FACT_CORRECTION_GROUP.chars / FACT_CORRECTION_GROUP.places), stays: "holders" }) }],
+  ["generate.fact_change", { changes: Array(FACT_CHANGE_CALL.lost).fill({ page: 9, kind: "price", unit: "€", old: ["49"], now: "x".repeat(FACT_CHANGE_CALL.chars / FACT_CHANGE_CALL.lost / 2) }) }],
+])("%s: the largest answer asked for fits its limit", (site, answer) => {
+  expect(JSON.stringify(answer).length / 3.5).toBeLessThanOrEqual(INFERENCE_MAX_OUTPUT_TOKENS[site]);
 });
 
 it("a brief of a site that names no market is bought once, and is read under the market the site is held in", async () => {
