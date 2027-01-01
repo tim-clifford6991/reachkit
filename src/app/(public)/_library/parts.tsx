@@ -19,7 +19,6 @@ import {
 import { Surface } from "@/ui/layout";
 import { CARD_LIFT } from "@/ui/lift";
 import { SITE_PROFILE } from "@/lib/config/constants";
-import { turned, turnedKey } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { parseDomain } from "@/lib/scan/domain";
 import { HOW_FACTS } from "../_how/facts";
@@ -168,10 +167,10 @@ export function ScanJump(): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col items-start gap-2">
       <Link href={`#${START_ID}`} className={SCAN_LOOK}>
-        {turned("landing.submit.label")}
+        {copy("flow.site.button")}
         <ArrowRight size={16} strokeWidth={1.75} aria-hidden />
       </Link>
-      <p className="text-base-content/70 font-mono text-xs">{turned("landing.hero.assurance")}</p>
+      <p className="text-base-content/70 font-mono text-xs">{copy("flow.site.under")}</p>
     </div>
   );
 }
@@ -281,12 +280,12 @@ const COMPARES = {
   },
   scans: {
     title: "library.close.scans.title",
-    them: turnedKey("library.close.scans.them"),
+    them: "turn.scans.them",
     us: "library.close.weekly",
     rows: [
-      [turnedKey("library.close.scans.1.them"), "library.close.scans.1.us"],
+      ["turn.scans.once", "library.close.scans.1.us"],
       ["library.close.scans.2.them", "library.close.scans.2.us"],
-      [turnedKey("library.close.scans.3.them"), "library.close.scans.3.us"],
+      ["turn.scans.score", "library.close.scans.3.us"],
     ],
   },
   teardown: {

@@ -7,7 +7,7 @@
 //
 // **One run per scan** (§2's "Bounded: 100 pages, one run per scan"):
 // `src/lib/scan/run.ts` calls this once, inside the stage that already
-// read the site, at every tier. The weekly pass is that same pipeline, so
+// read the site. The weekly pass is that same pipeline, so
 // "refreshed on the weekly pass" needs no second scheduler and no second
 // door — it is the same call, under the weekly cap.
 //
@@ -16,19 +16,9 @@
 // come back still stores the profile with `voice: null` — the inventory is what cross-linking needs
 // (§7), and it was measured.
 //
-// **The free pass crawls; it does not infer.** The profile is built in the free scan, and the
-// crawl, the purposes, the inventory and the site name are all there. The voice summary, the
-// products and the claims are the half that needs a model call, and the free pass has no room for a
-// third one: two Haiku calls already hold half the invocation the platform allows it
-// (`tests/llm/budget.test.ts` is that arithmetic). So they derive on the first paid pass — the deep
-// pass, in the background after setup is submitted, which is why setup usually shows no voice yet
-// and invites one — and refresh every Monday with the weekly pass. A free re-scan after that never
-// takes them away again: `writeSiteProfile` leaves a stored voice alone when the pass that calls it
-// has none.
-//
 // This module never writes `sites.voice_text`. Seeding the customer's own
 // field from the derived voice is `adoptVoiceText`'s, called where a site
-// and its account are known; a scan has neither on the free path.
+// and its account are known.
 import type { Locale } from "@/lib/locale/locales";
 import type { CostContext } from "@/lib/costs";
 import type { Tier } from "@/lib/measure";
@@ -118,7 +108,7 @@ export async function buildSiteProfileWithCrawl(
     ...(a.openedAt === undefined ? {} : { openedAt: a.openedAt }),
     homeHtml: a.homeHtml ?? "",
     sitemaps: a.sitemaps,
-    maxPages: a.tier === "free" ? SITE_PROFILE.FREE_MAX_PAGES : SITE_PROFILE.MAX_PAGES,
+    maxPages: SITE_PROFILE.MAX_PAGES,
     ...(ours === null ? {} : { skipHosts: ours.hosts }),
     ...(a.locale === undefined ? {} : { locale: a.locale }),
   });
@@ -137,25 +127,20 @@ export async function buildSiteProfileWithCrawl(
     ...(page.hours === undefined ? {} : { hours: [...page.hours] }),
   }));
 
-  // The name, read rather than asked for, so a free pass stores one too: the home document — the
-  // caller's, or the one the crawl read, which is how the free pass reads og:site_name — and
-  // otherwise the home page's own title, which the crawl always has as row one.
+  // The name, read rather than asked for: the home document — the caller's, or the one the crawl
+  // read — and otherwise the home page's own title, which the crawl always has as row one.
   const published = [...publishedNames(a.homeHtml ?? ""), ...publishedNames(crawl.homeHtml ?? ""), crawl.pages[0]?.title];
 
-  // The inference half, on the paid tiers only — see the header. It is read off the customer's own
+  // The inference half is read off the customer's own
   // pages: the claims, products and voice are never read off a page ReachKit wrote (SPEC §5). Where
   // our pages cannot be told apart it reads nothing, and the stored reading stands
   // (`writeSiteProfile`).
-  const tier = a.tier;
-  const reading =
-    tier === "free"
-      ? null
-      : await customerPages(ours, crawl.pages).then(async (served) => {
-          if (served === null) return null;
-          const rendered = a.siteId !== undefined && isEmptyShell(served) ? await renderedReads(a.siteId, a.domain) : [];
-          const pages = voicePages(served, rendered);
-          return pages.length === 0 ? null : deriveVoice(c, { domain: a.domain, pages, tier, ...(a.locale === undefined ? {} : { locale: a.locale }) });
-        });
+  const reading = await customerPages(ours, crawl.pages).then(async (served) => {
+    if (served === null) return null;
+    const rendered = a.siteId !== undefined && isEmptyShell(served) ? await renderedReads(a.siteId, a.domain) : [];
+    const pages = voicePages(served, rendered);
+    return pages.length === 0 ? null : deriveVoice(c, { domain: a.domain, pages, ...(a.locale === undefined ? {} : { locale: a.locale }) });
+  });
   // A reading of the failed read is no reading: the stored one stands.
   const read = reading === null || reading.kind === "unmeasured" || readsAsUnread(reading.value.voice.text, reading.value.voice.tone) ? null : reading.value;
 

@@ -205,7 +205,6 @@ export function statusOf(a: { stoppedReason: StoppedReason; degraded: boolean })
 export async function storeCurrentReport(a: {
   report: StoredReport;
   siteId?: string;
-  supersedesScanId?: string;
   /** The four measured quantities the score was composed from. Stored on
    *  the row, never in the blob and never on a surface. */
   drivers: Drivers;
@@ -233,7 +232,7 @@ export async function storeCurrentReport(a: {
     p_cost_cents: a.costCents,
     p_stopped_reason: a.report.stoppedReason,
     p_correction_state: a.report.correctionState,
-    p_supersedes_scan_id: (a.supersedesScanId ?? null) as string,
+    p_supersedes_scan_id: null as unknown as string,
     p_make_current: a.report.tier === "free" && status !== "failed",
   });
   if (error) throw new Error(`storeCurrentReport: ${error.message}`);

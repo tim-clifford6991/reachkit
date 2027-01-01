@@ -4,23 +4,17 @@ import { unmeasured, type Measured } from "@/lib/measure/measured";
 import { serpOrganic } from "@/lib/vendors/dataforseo";
 import { worthAskingAgain } from "@/lib/vendors/dataforseo/envelope";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
-import type { Bounds } from "../ceilings";
-import { attempt, cacheScope, failed, localeOfPass, noBattery, queueOf, roomForOneRead, serpAbortFor, serpWindowOf, type StageArgs, type StageFailure, untilCeiling } from "./sections";
+import { attempt, cacheScope, failed, localeOfPass, noBattery, queueOf, serpAbortFor, serpWindowOf, type StageArgs, type StageFailure, untilCeiling } from "./sections";
 import { askTheBattery, newEngineWatch } from "./battery";
-import { rescore } from "./compose";
 
 /**
  * `pass` is the pass's own bounds where `a.bounds` is one stage's: the one
  * more ask (below) is bounded by the pass's clock, not the stage's.
  */
-export async function askTheTwelve(a: StageArgs, abandoned: () => boolean, pass: Bounds = a.bounds): Promise<void> {
+export async function askTheTwelve(a: StageArgs): Promise<void> {
   const { bounds, cost, parameters, sections } = a;
   const questions = sections.questions;
   const asked = questions.kind === "unmeasured" ? [] : questions.value;
-  // Entered while the deadline fired: the slots below would be pushed into
-  // the very array the composed report already holds.
-  if (abandoned()) return;
-
   // Every question's slot, on the arm that says we did not get to it.
   // Written by index below; a question nobody reached keeps this.
   for (let i = 0; i < asked.length; i += 1) {
@@ -43,12 +37,11 @@ export async function askTheTwelve(a: StageArgs, abandoned: () => boolean, pass:
         locale: localeOfPass(a),
         mode: "std",
         ...queueOf(parameters),
-        loadAsyncAiOverview: parameters.asyncAiOverview && !a.correction,
+        loadAsyncAiOverview: parameters.asyncAiOverview,
         scope: cacheScope(a),
         freshnessDays: serpWindowOf(a),
-        abortMs: serpAbortFor(pass, parameters),
-        // The pass's clock, not the stage's: a queued read is paid for when posted, and the pass waits for it.
-        untilMs: untilCeiling(pass, parameters),
+        abortMs: serpAbortFor(bounds, parameters),
+        untilMs: untilCeiling(bounds, parameters),
         onFailure: (failure) => {
           heard.failure = failure;
         },
@@ -93,12 +86,10 @@ export async function askTheTwelve(a: StageArgs, abandoned: () => boolean, pass:
           ? askTheBattery(a, question.search.keyword, questions.at, engines)
           : noBattery(questions.at),
       ]);
-      // A late answer is kept and a sealed report is never written to: the budget stops the waiting but cannot cancel the call, and a paid answer
-      // before the seal is still counted by `rescore`. Both writes happen together after the last await, so a SERP and its battery are never half a pair.
+      // A sealed report is never written to. Both writes happen together after the last await, so a SERP and its battery are never half a pair.
       if (sections.sealed) return;
       sections.serps[i] = cellFor(got, questions.at);
       sections.battery[i] = battery;
-      if (abandoned()) rescore(a);
       if (got.failure !== null && worthAskingAgain(got.failure.vendorFailure)) {
         worthOneMore.push({ index: i, keyword: question.search.keyword, because: got.failure.vendorFailure });
       }
@@ -109,9 +100,8 @@ export async function askTheTwelve(a: StageArgs, abandoned: () => boolean, pass:
 
   // One more ask, only one, and only after every question has had its first: a never-asked question outranks a second ask.
   // Timeouts are billed either way, so a timed-out cell is worth one retry. It is an ordinary purchase through the same `CostContext`, so the cap holds it.
-  // It is bounded by the pass, not the stage: asked while the report is not composed, the purse holds it and the pass's ceiling leaves one whole bound.
   const mayAskAgain = (): boolean =>
-    !sections.sealed && !pass.abandoned() && !bounds.capHit() && roomForOneRead(pass, parameters);
+    !sections.sealed && !bounds.capHit() && bounds.remainingMs() > 0;
   let nextRetry = 0;
   const askAgain = async (): Promise<void> => {
     for (;;) {
@@ -125,7 +115,6 @@ export async function askTheTwelve(a: StageArgs, abandoned: () => boolean, pass:
       const cell = cellFor(got, questions.at);
       logSerpRetry({ because: owed.because, outcome: cell.kind === "unmeasured" ? "unmeasured" : "measured" });
       sections.serps[owed.index] = cell;
-      if (abandoned()) rescore(a);
     }
   };
 

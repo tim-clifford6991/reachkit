@@ -113,13 +113,13 @@ describe("ADR-042 — one store per send", () => {
 
   it("the giveaway page a reader asked for is not stopped by their opt-out", async () => {
     suppressionAnswers(async () => "suppressed");
-    for (const kind of ["first-page", "first-page-unavailable", "report"] as const) {
+    for (const kind of ["first-page", "first-page-unavailable"] as const) {
       await expect(
         sendEmail({ event: "e", kind, to: TO, subject: f.HEADING_KEY, blocks: [f.HEADING] }),
         kind
       ).resolves.toEqual({ sent: true, id: "vendor-1" });
     }
-    expect(sent).toBe(3);
+    expect(sent).toBe(2);
   });
 
   it("an unreadable toggle store stops the send, and says so distinctly", async () => {

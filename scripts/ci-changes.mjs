@@ -88,7 +88,7 @@ const DB = [
   /^src\/lib\/measure\/text-store\.ts$/,
   // The first page's steps: how the pass leaves them, and the press that closes them.
   /^src\/(lib\/scan\/deep\/(progress|notice)|app\/\(account\)\/app\/_shell\/(first-page-actions|onboarding))\.ts$/,
-  /^src\/lib\/scan\/(admission|report|report-cache|free-scan-offer)\.ts$/,
+  /^src\/lib\/scan\/(admission|report|report-cache)\.ts$/,
   /^src\/lib\/scan\/(challenged|page-facts)\.ts$/,
   /^src\/lib\/publish\/attempt\/(unpublish|window)\.ts$/,
   /^src\/lib\/limits\//,

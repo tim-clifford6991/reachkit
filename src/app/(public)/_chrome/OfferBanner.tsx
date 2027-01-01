@@ -2,7 +2,6 @@
 import type React from "react";
 import { LEFT_SLOT, offerSlots, SALES } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
-import { turned } from "@/lib/free-page/turn";
 import { copy } from "@/lib/presentation/copy";
 import { OfferBannerLeaf, type BannerWords } from "./OfferBannerLeaf";
 
@@ -19,7 +18,7 @@ function bannerWords(): BannerWords {
     left: copy("offer.banner.left", { left: LEFT_SLOT }),
     lead: copy("offer.banner.lead"),
     claim: copy("offer.banner.claim"),
-    standing: turned("offer.banner.standing"),
+    standing: copy("turn.banner"),
     act: copy("offer.banner.act"),
   };
 }

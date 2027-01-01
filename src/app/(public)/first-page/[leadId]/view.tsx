@@ -172,13 +172,6 @@ export function FirstPageView(p: { state: Exclude<FirstPageState, { kind: "remov
   switch (state.kind) {
     case "written":
       return <WrittenPage state={state} />;
-    // Nothing polls: the line says the mail brings it, which is true whether or not the reader stays.
-    case "writing":
-      return (
-        <WithOffer domain={state.domain} scanId={state.scanId}>
-          <QuietCardBody icon={Clock} heading={copy("first-page.writing.title")} lines={[copy("first-page.writing.line")]} actions={<ReportLink domain={state.domain} />} testId="first-page-writing" />
-        </WithOffer>
-      );
     // Paid: no article, no Copy the Page and no price card, since a copy pasted by hand would compete with the page we publish.
     case "yours": {
       const dated = state.day !== null && state.search !== null ? copy("first-page.paid.yours.dated", { day: formatMailDay(state.day), search: state.search }) : copy("first-page.paid.yours.line");

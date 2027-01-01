@@ -17,8 +17,6 @@ import type { JobId } from "./types";
  * that failed go out. A live check waits with it: its row stays due, so the first tick after the
  * release runs it. */
 export const KILL_SWITCH_SCOPE = Object.freeze([
-  // It buys the searches a free scan left unread.
-  "scan/finish-reads",
   // It writes a lead's free page, which spends on a model.
   "lead/first-page",
   "draft/generate",

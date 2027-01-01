@@ -200,7 +200,7 @@ export async function withCostContext<T>(
   let isDegraded = false;
   // Read now and again before every paid call; `daily.ts` says what an unreadable ledger means.
   const day = await openDayLedger(now());
-  // `null` for a free scan: no customer to charge, and its bounds are checked at the door in `admission.ts`.
+  // `null` where no customer is charged.
   const site: SiteDayLedger | null =
     row.siteId === null ? null : await openSiteDayLedger(row.siteId, now());
   let capHitLogged = false;

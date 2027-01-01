@@ -33,7 +33,6 @@ import { z } from "zod";
 import { SITE_PROFILE, VOICE_LIST_MAX } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
-import type { Tier } from "@/lib/measure";
 import type { Measured } from "@/lib/measure/measured";
 import type { CrawledPage } from "./crawl-page";
 import { isEmptyShell } from "./knowledge/rendered";
@@ -164,18 +163,12 @@ export function voicePages(
 }
 
 /**
- * One `llm()` call, `site: "site-profile"`, at the tier the pass runs
- * under. The `CostContext` is passed straight through and the `Measured`
+ * One `llm()` call, `site: "site-profile"`. The `CostContext` is passed straight through and the `Measured`
  * result handed back unaltered.
- *
- * The tier is the caller's because the same pipeline runs at every tier
- * (`src/lib/scan/run.ts` branches on none): the free pass buys this call
- * against `CAPS.FREE_C` and the weekly refresh against `CAPS.WEEK_C`,
- * which is one parameter rather than two code paths.
  */
 export function deriveVoice(
   c: CostContext,
-  a: { domain: string; pages: readonly PageSample[]; tier: Tier; locale?: Locale }
+  a: { domain: string; pages: readonly PageSample[]; locale?: Locale }
 ): Promise<Measured<SiteReading>> {
   const pages = boundPages(a.pages, SITE_PROFILE.VOICE_INPUT_MAX_CHARS);
   return llm(c, {

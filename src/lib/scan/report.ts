@@ -8,7 +8,7 @@
 // `coherence` is a member of the blob, not of `MarketSet`.
 // Only the current version is read (`readStoredReport`); a new version needs its own step that rewrites the stored reports first.
 import { measuredLocale, type Country, type Locale } from "@/lib/locale/locales";
-import { AI_READER_AGENTS, TIMING, type PROMPT_ENGINES } from "@/lib/config/constants";
+import { AI_READER_AGENTS, type PROMPT_ENGINES } from "@/lib/config/constants";
 import type { AccessRules } from "@/lib/egress/types";
 import type { SiteIssuesSection } from "@/lib/site-issues/types";
 import type { CoherenceVerdict } from "@/lib/market/coherence/check";
@@ -266,16 +266,6 @@ export interface ReportLocale extends Locale {
   /** On a guessed pass, the other supported country the site's own Google
    *  listing reads as (`listingLocaleOf`). */
   listingReads?: Country;
-}
-
-/** How many searches the report says it is still reading at `now`, or `null`: no marker, or one older than the line's window,
- *  since a job that never ran is not a promise kept for ever. */
-export function stillReading(report: Pick<StoredReport, "finishingReads">, now: Date): number | null {
-  const marker = report.finishingReads;
-  if (marker === undefined || marker === null) return null;
-  const since = new Date(marker.since).getTime();
-  if (!(now.getTime() - since < TIMING.finishReadsNoticeS * 1000)) return null;
-  return marker.searches;
 }
 
 export const localeOfReport: (report: Pick<StoredReport, "locale">) => Locale = measuredLocale;

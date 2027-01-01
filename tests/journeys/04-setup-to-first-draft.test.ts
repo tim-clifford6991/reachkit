@@ -9,7 +9,7 @@
 // Anthropic (the SDK client `llm()` constructs) and Postgres (a PostgREST-shaped double and §7's `OpportunityStore`).
 //
 // **"Mocked at the vendors" is the transport, not the vendor functions**, which ledger through the `CostContext`:
-// the double is the `fetch` the transport issues, as in journey 01, so every cent below is one the product would write.
+// the double is the `fetch` the transport issues, so every cent below is one the product would write.
 //
 // **The standard queue's poll interval is collapsed**: `setTimeout` fires at once, since the path, not the wait, is the point.
 //

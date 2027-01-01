@@ -27,18 +27,6 @@ export const REPORT_COPY = Object.freeze({
   // The site's bot protection answered our reader with a page of its own, so the site's own pages
   // are unmeasured: never a zero, never that page's facts.
   "notice.bot-protected": "This site’s bot protection blocked us, so we couldn’t score its pages.",
-  // SPEC §2: where the market was read from the site's listing in search.
-  // SPEC §2: the searches a free scan left unread are being read in the background. Short on
-  // purpose.
-  "report.finishing-reads": "Still scanning {count} searches…",
-  "report.finishing-reads.one": "Still scanning {count} search…",
-  // SPEC §2: the deployed code would read this stored scan differently and the re-score has not
-  // rewritten it yet.
-  "report.reads-differently": "Scanned {date}. We’ve changed how we scan since. Scan again for a fresh report.",
-  // SPEC §2: the site's pages were read and the model gave no profile of them, so the market was
-  // read from its listing. Short on purpose.
-  // The scanning page's section title, and where the business sells.
-  "report.read.title": "What We Read",
   "report.read.where.local": "In and around {place}",
   "report.read.where.national": "Across {country}",
   "report.read.where.international": "Online, in more than one country",
@@ -50,11 +38,6 @@ export const REPORT_COPY = Object.freeze({
   // market at all, and naming a driver would name the consequence rather than the cause.
   "notice.market-unread": "We didn’t reach the searches buyers use to find this site.",
   "notice.market-not-named": "We couldn’t tell what this site sells, so we had no searches to check.",
-  "control.rescan-age": "Scan Again",
-  "control.rescan-incomplete": "Scan What’s Missing",
-  "control.retry": "Scan Again",
-  // The control on a part the pass's ceiling cut off — SPEC §2 quotes the words.
-  "control.retry-part": "Scan This Part Again",
   "copy-link.label": "Copy Link",
 
   // ── Module 1, the verdict strip (BUILD §4.1) ──────────────────────────
@@ -68,11 +51,6 @@ export const REPORT_COPY = Object.freeze({
   "verdict.factor.google": "Google",
   "verdict.factor.ai": "AI",
   "verdict.factor.presence": "AI and Google",
-  // The `{wait}` the two refusal lines take: the figure is the refusal's
-  // own `retryAfterSeconds` in whole minutes, or hours past one, the unit word is the
-  // owner's, so no duration is composed in a component.
-  "report.wait.minutes": "{minutes} min",
-  "report.wait.hours": "{hours} hours",
   // The provenance line under the domain. The category is a measured value and the correction is a
   // control, so neither is this key's. Two arms, because a scan that never determined a category
   // names none and guesses none.
@@ -87,71 +65,10 @@ export const REPORT_COPY = Object.freeze({
   // Beside the range, where a re-score moved the score because the Google half moved. `{before}` is
   // the score as first stored.
   "verdict.rescored": "Updated {date}, when we changed how the Google part counts. It was {before}.",
-  // The correction control opens an inline field; a report that read nothing has no AI answers to reuse, so it gets its own two lines.
-  "verdict.not-your-market": "Not Your Market? Correct It",
-  "correction.open.unread": "Tell Us Your Market",
-  "correction.line.unread": "You can do this once. It’s free.",
-  // The correction field, its line and its outcomes.
-  "correction.field.label": "Your market, in a few words",
-  "correction.submit": "Scan Again for This Market",
-  "correction.cancel": "Cancel",
-  "correction.line": "You can correct this once. We reuse the AI answers we have.",
-  "correction.running": "Scanning again for your market. This page updates when it’s done.",
-  "correction.failed": "The correction didn’t finish. Reload this page to see what you can do next.",
-  "correction.refused.running": "A correction is already running for this report.",
-  "correction.refused.scan-running": "This site is being scanned right now. Correct its market when the new report is in.",
-  "correction.refused.used": "You’ve already used this report’s one correction.",
-  "correction.refused.too-old": "This report is too old to correct. Scan it again instead.",
-  "correction.refused.unavailable": "That didn’t start, and your correction is still unused. Try again in a few minutes.",
 
   // ── The scanning arm's six named stages ──────────────────
-  // One key per `StageName` (`src/lib/scan/stages.ts`) — a stage with no word cannot render, which
-  // is what makes "named stages, never an unlabelled spinner" structural.
-  "stage.reading_your_site": "Reading your site",
-  "stage.reading_access_rules": "Checking what Google and AI may read",
-  "stage.reading_your_market": "Finding your market and competitors",
-  "stage.checking_your_presence": "Checking {searches} searches buyers make",
-  "stage.asking_the_twelve": "Asking AI the same searches",
-  "stage.scoring": "Working out your score",
-  "stage.reading_your_site.line": "What you sell, who buys it and where.",
-  "stage.reading_access_rules.line": "Whether your site lets them in.",
-  "stage.reading_your_market.line": "Who shows up when your buyers search.",
-  "stage.checking_your_presence.line": "Who is on Google’s first page for each.",
-  "stage.asking_the_twelve.line": "Which businesses Google’s AI answers mention.",
-  "stage.scoring.line": "One number for how easy you are to find.",
   "stage.status.done": "Done",
-  "stage.status.working": "Working on it",
   "stage.status.next": "Next",
-  "stage.started": "started {time}",
-  // The elapsed time beside a finished stage, and the one line the scanning screen ends on.
-  "stage.elapsed": "{seconds} s",
-  "scan.eyebrow": "Your free scan",
-  "scan.head": "Scanning {domain}",
-  "scan.progress.title": "Progress",
-  "scan.get.score": "Your Visibility Score",
-  "scan.filling.title": "Your Report So Far",
-  "scan.filling.grey": "Still loading…",
-  "scan.filling.readers": "Who Can Read Your Site",
-  "scan.filling.competitors": "Your Competitors",
-  "scan.filling.searches": "{searches} Searches Buyers Make",
-  "scan.filling.ai": "What AI Answers Say",
-  "scan.filling.pages": "{pages} pages read",
-  "scan.filling.buyer": "Who buys: {buyer}",
-  "scan.filling.reader.google": "Google",
-  "scan.filling.reader.ai": "AI",
-  "scan.filling.reader.in": "let in",
-  "scan.filling.reader.out": "shut out",
-  "scan.filling.reader.fix": "Your report will show the free fix.",
-  "scan.filling.search.in": "first page",
-  "scan.filling.search.out": "not on first page",
-  "scan.filling.found": "found",
-  "scan.waiting.line": "This takes under a minute. Your report stays at this link.",
-  "scan.waiting.stalled": "Your report isn’t ready yet. Reload this page in a minute.",
-  "scan.waiting.failed": "We couldn’t finish this scan. Reload this page to see when you can scan again.",
-  "scan.waiting.unstarted": "Your scan didn’t start. Reload this page to try again.",
-  /** A re-measure started from a report on screen: not `scan.waiting.line` (this reader knows the
-   *  address survives the wait), nor `correction.running`, which names the market they gave. */
-  "scan.rescanning.line": "Scanning again. This page updates when it’s done.",
 
   // ── Module 2, left card — AI answers ────────────────────────
   "ai-answers.source": "We asked Google’s AI {total} buyer searches. It answered {answered}.",
@@ -164,15 +81,6 @@ export const REPORT_COPY = Object.freeze({
    * one card came from more than one day it is the oldest of them, so the mark never claims an
    * answer is fresher than it is. */
   "ai-answers.reused-from": "Reused from {date}",
-  /* What "Retry this part" says while it runs, and the three ways it can be turned down. Handles
-   * come off `RetryRefusal` (`src/lib/scan/retry.ts`) and become sentences here, never in the
-   * component.
-   * None of them borrows the correction's lines: a correction spends one of two attempts, and a
-   * retry is one part of a measurement we did not finish and uses up no attempt. */
-  "retry-part.running": "Scanning this part again. This page updates when it’s done.",
-  "retry-part.refused.no-budget": "This part can’t be scanned again. Scan the whole site again instead.",
-  "retry-part.refused.already-measured": "This part is done. Reload the page to see it.",
-  "retry-part.refused.unavailable": "That didn’t start. Try again in a few minutes.",
   // The one line under the card's figure: the answers that mention the customer, of those that appeared.
   "ai-answers.finding": "AI answers that mention you",
   // AI answered none of the searches read, so AI presence is not judged and the score counts search
@@ -309,21 +217,11 @@ export const REPORT_COPY = Object.freeze({
   "free-page.format.comparison_page": "A comparison page",
   "free-page.format.format_page": "A comparison, alternative, integration or template page",
   "free-page.format.keyword_page": "A page for this search",
-  "free-page.inbox": "Get It in Your Inbox. Free.",
-  // The phone's first screen jumps to the field from this link.
-  "free-page.jump": "Get It Free",
-  "free-page.email.label": "Your email",
-  "free-page.email.placeholder": "you@yourdomain.example",
-  // True to the nurture sequence and the checkout mail outside its three notes: each has a one-click opt-out.
-  "free-page.consent": "We email this report and this page, then a few short notes. Unsubscribe in one click.",
-  "free-page.submit": "Email Me My Page",
-  "free-page.absent": "This scan found no page to write for free. Once you start, we research your market in depth and plan your first week.",
 
   "place.report.first-page.rival": "No competitor yet",
   "presence.holder.source": "not a competitor",
   "landing.headline": "Get Found and Mentioned by",
   "landing.field.label": "Your website",
-  "landing.submit.label": "Scan My Site",
   "landing.problem.empty": "Type your website’s address, like example.com.",
   "landing.problem.not-a-hostname": "That isn’t a website address. Try one like example.com.",
   "landing.problem.ip-literal": "That’s a number, not a website name. Try one like example.com.",
@@ -333,11 +231,8 @@ export const REPORT_COPY = Object.freeze({
   // `landing.headline` above is the tagline (BUILD §3, DESIGN *The hero*).
   "landing.subline": "We write your pages and put them live. Every week.",
 
-
   /** Short enough to show whole in a phone's field. */
   "landing.field.placeholder": "yoursite.com",
-  /** The line under the field. */
-  "landing.hero.assurance": "free · no account · under a minute",
 
   "landing.price.heading": "What’s Included for {price} a Month",
   "landing.price.month": "a month",
@@ -364,15 +259,9 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.stop.q": "What happens if I stop?",
   "landing.faq.stop.a": "Cancel any time in Settings, and you keep access until your paid month ends. Your pages stay live for {hostedDays} more days, then go offline.\nYou can still download every page after that. They’re yours to use anywhere.",
   "landing.faq.trial.q": "Can I see the work before I pay?",
-  "landing.faq.trial.a": "Yes, your scan is free, with no account. If it finds a missing page, we email you one free.",
 
-  /* ── The quiet pages ───────────────────────────────────────────
-   * A refusal, a scan that stopped, a removed report: the screens a stranger did not mean to land
-   * on. Each is an icon tile, a heading, a line and at least one control (`src/app/_quiet/`). The
-   * refusal headings and lines live in `refused.ts`. */
-  "quiet.cooldown.head": "We Couldn’t Finish Scanning This Site",
+  /* ── The quiet pages ── */
   "quiet.removed.head": "This Report Was Removed",
-  "control.scan-another": "Scan a Different Site",
   "control.real-reports": "Read Real Reports",
   "control.back-to-start": "Back to the Start",
 
@@ -380,7 +269,6 @@ export const REPORT_COPY = Object.freeze({
   "gallery.eyebrow": "Scan Library",
   "gallery.heading": "Visibility Reports, in the Open",
   "gallery.subline": "{count} free reports, each at a lasting public link. See how businesses like yours show up on Google and AI.",
-  "gallery.list.heading": "Free reports",
   "gallery.search.label": "Search by company or domain",
   "gallery.filter.label": "Kind of business",
   "gallery.filter.all": "All",
@@ -401,9 +289,6 @@ export const REPORT_COPY = Object.freeze({
   "gallery.card.score": "{score} of {max}",
   "gallery.card.no-score": "Not scored",
   "gallery.more": "Show more reports",
-  "gallery.empty.heading": "No free scan matches that yet.",
-  "gallery.empty.body": "Scan it now. It takes under a minute, then it shows here.",
-  "gallery.empty.cta": "Scan this site",
 
   // SPEC §6: the one line a report owes its reader where the site named a country or a language
   // that is not measured yet.
@@ -411,7 +296,6 @@ export const REPORT_COPY = Object.freeze({
   // A country or language on the list is never called unmeasured: the line names the pair the site
   // read as and what ReachKit measures instead.
   "report.locale.pair-fell-back": "Searched on Google in {country}, in {language}. Your site is in {readLanguage}, and we scan {readCountry} in {ownLanguage}.",
-  "report.locale.country-read-as": "Searched in {country}, in {language}, because your site is in {readLanguage}. Scan again to see {readCountry} in {ownLanguage}.",
   // A site that declares other markets: one is measured, chosen at setup.
   "report.locale.also-serves": "Your site serves {n} more markets. You can choose another at setup.",
   "report.locale.also-serves.one": "Your site serves one more market. You can choose it at setup.",
@@ -449,9 +333,6 @@ export const REPORT_COPY = Object.freeze({
   "report.unread.ai": "AI mentions you",
   "report.unread.google": "You on Google",
   "report.unread.rivals": "AI mentions competitors",
-  "report.unread.scan": "Scan What’s Missing",
-  "report.unread.after": "It’s free and takes under a minute.",
-  "report.unread.after.closed": "This site’s next free scan opens on {date}.",
   "report.unread.found": "What We Did Find",
   "report.rest.eyebrow": "More in your report",
   // The report's head: what we read the site as, who gets the buyers, and the score's parts.

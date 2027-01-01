@@ -35,10 +35,8 @@ const PAID_SITES = `select s.id, s.setup_completed_at, u.paid_through from sites
 
 // Each query returns one row: numerator n and denominator d, or a count n, alone or with what `each` part gave.
 const OUTCOMES = [
-  { name: "free scans finished", section: "§2", sql: `select count(*) as n from scans where tier = 'free' and status in ('done', 'degraded') and not smoke and ${REAL("domain")} and ${inWindow("finished_at")}` },
   { name: "free tool answers", section: "§1", sql: `select coalesce(sum(c), 0) as n, string_agg(read || ' ' || c, ', ' order by c desc) as each from (select read, count(*) as c from ops_events where kind = 'tool_used' and ${inWindow("at")} group by read) u` },
-  { name: "free scans from a tool", section: "§1", sql: `select coalesce(sum(c), 0) as n, string_agg(ref || ' ' || c, ', ' order by c desc) as each from (select s.ref, count(*) as c from scans s where s.ref in (select distinct read from ops_events where kind = 'tool_used') and ${inWindow("s.created_at")} group by s.ref) u` },
-  { name: "report mails sent", section: "§2", missing: "no stored row records a sent report mail" },
+  { name: "free pages from a tool", section: "§1", sql: `select coalesce(sum(c), 0) as n, string_agg(ref || ' ' || c, ', ' order by c desc) as each from (select s.ref, count(*) as c from scans s where s.ref in (select distinct read from ops_events where kind = 'tool_used') and ${inWindow("s.created_at")} group by s.ref) u` },
   {
     name: "checkout → setup",
     section: "§5",

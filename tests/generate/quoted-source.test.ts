@@ -64,7 +64,7 @@ it("the profile, voice, knowledge, market, rival and source-pick calls send what
   const page = { url: PAGE, title: "Acme pricing", h1: "Acme", text };
   const evidence = { domain: "acme.example", siteName: "Acme", headline: null, pages: [page], measuredUnder: null, products: [], claims: [], answers: [{ question: "best plans", excerpt: text, citedDomains: [], namesSite: false }], ownSearches: [], topTens: [] } as never;
   await deriveProfile(cost, { home: text });
-  await deriveVoice(cost, { domain: "acme.example", pages: [page] as never, tier: "deep" });
+  await deriveVoice(cost, { domain: "acme.example", pages: [page] as never });
   await readKnowledge(cost, { domain: "acme.example", pages: [{ url: PAGE, text: `${text} ${"Each plan lists what it includes. ".repeat(40)}` }], previous: { pages: [] } as never });
   await inferMarketFields(cost, evidence);
   await inferRivals(cost, evidence, { category: "plans" } as never);

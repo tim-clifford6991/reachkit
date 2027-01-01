@@ -56,7 +56,7 @@ export interface GoodbyeFacts {
 
 /** A mail whose own moment has passed, which the maintenance tick sends again. */
 export type OwedMail =
-  | { readonly mail: "report" | "setup-done" | "connected" | "broken-destination"; readonly id: string }
+  | { readonly mail: "setup-done" | "connected" | "broken-destination"; readonly id: string }
   | { readonly mail: "goodbye"; readonly id: string; readonly facts: GoodbyeFacts };
 
 /** Counts a failed first try and keeps the mail for the tick; `siteId` lets the account's purge take the row. */
@@ -84,8 +84,6 @@ export async function owedMails(): Promise<readonly string[]> {
 /** `null` once sent or no longer due, `taken` while another run holds it, `waits` while another mail is to bring its news, otherwise why it did not go. */
 async function tryOwed(owed: OwedMail): Promise<string | null> {
   switch (owed.mail) {
-    case "report":
-      return (await import("./leads/report")).mailLeadReport(owed.id);
     case "goodbye":
       return (await import("@/lib/account/lifecycle/goodbye")).sendGoodbye(owed.id, owed.facts);
     case "broken-destination":

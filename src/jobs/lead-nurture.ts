@@ -36,18 +36,10 @@ import { killSwitchEngaged } from "./kill-switch";
 import { CRONS } from "./schedule";
 import type { JobDefinition, Outcome } from "./types";
 
-/** Each lead owed its free first page gets it once, and how many were attempted. Writing one spends on a model, so the
- *  kill switch holds it while the touches still run; a held lead has made no attempt, so its retry window has not started. */
-async function deliverDueFirstPages(now: Date): Promise<number> {
-  if (killSwitchEngaged()) return 0;
-  const { dueFirstPageDeliveries, deliverFirstPage } = await import("@/lib/mail/leads");
-  const due = await dueFirstPageDeliveries(now);
-  for (const leadId of due) await deliverFirstPage(leadId, now);
-  return due.length + (await askFlowPages(now));
-}
-
 /** A page of the free flow takes minutes to write, so each gets a run of its own. Its trouble never holds the notes back. */
 async function askFlowPages(now: Date): Promise<number> {
+  // Writing a page spends on a model, so the kill switch holds it while the notes still go.
+  if (killSwitchEngaged()) return 0;
   let asked = 0;
   try {
     const [{ dueFlowPages }, { sendFirstPage }] = await Promise.all([import("@/lib/free-page/deliver"), import("./lead-first-page")]);
@@ -68,7 +60,7 @@ export const leadNurture: JobDefinition = {
   async run(input): Promise<Outcome> {
     // The first page goes first: its delivery is what schedules a sequence, which the sweep then
     // reads.
-    const delivered = await deliverDueFirstPages(input.now);
+    const delivered = await askFlowPages(input.now);
     const { advanceSequences } = await import("@/lib/mail/leads/sequence");
     const swept = await advanceSequences(input.now);
     const moved = delivered + swept.dropped + swept.released + swept.sent;

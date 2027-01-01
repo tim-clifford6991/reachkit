@@ -13,8 +13,7 @@ import type { CanonicalDomain } from "../domain";
 import { readSiteReport } from "../report";
 import { attempt, failed, localeOfPass, type StageArgs, withPurse } from "./sections";
 
-/** §6.6's sizing of the rivals the customer chose, buying their `ranked_keywords`@100 (§6.3). Only tiers whose `sizesRivals` says so:
- *  §6.4 never sizes per rival on the free path. a site the database does not hold is sized by what it has proven; `previous` carries an unmeasured rival
+/** §6.6's sizing of the rivals the customer chose, buying their `ranked_keywords`@100 (§6.3). Only tiers whose `sizesRivals` says so. A site the database does not hold is sized by what it has proven; `previous` carries an unmeasured rival
  *  forward with its earlier date and `current: false`, and its absence makes a rival `awaiting_deep_pass`. Every failure leaves the arm alone; never throws. */
 export async function sizeTrackedRivals(a: StageArgs): Promise<void> {
   const siteId = a.siteId;
@@ -52,7 +51,7 @@ export async function sizeTrackedRivals(a: StageArgs): Promise<void> {
       },
     })
   );
-  if (!failed(sized) && !a.bounds.abandoned()) a.sections.rivalSizes = sized;
+  if (!failed(sized)) a.sections.rivalSizes = sized;
 }
 
 /** The rivals of the questions this pass asked: winnability and the report's rival order read `sections.rivalSizes`, so an unsized top-ten domain
@@ -65,7 +64,7 @@ export async function sizeSerpRivals(a: StageArgs): Promise<void> {
   // The one purchase below an `await enter(...)` in this pipeline, so it
   // reads both ceilings itself: a pass the deadline has already ended does
   // not buy, and `score` still runs over what it has.
-  if (bounds.stopNow() !== null || bounds.abandoned()) return;
+  if (bounds.stopNow() !== null) return;
 
   const serps: MarketSerp[] = [];
   for (const serp of sections.serps as readonly Measured<MarketSerp>[]) {
@@ -85,7 +84,6 @@ export async function sizeSerpRivals(a: StageArgs): Promise<void> {
   // Of the top tens' domains, only those this market holds as on-market are sized, never a publisher, aggregator or excluded domain.
   // The market is the one this pass concluded, else the one the site holds.
   const market = sections.market ?? (await storedMarketOf(a.siteId));
-  if (bounds.abandoned()) return;
   const { inTopTens, domains: candidates } = serpDomainsToSize({
     serps,
     ownDomain: ownOf({ domain: a.domain, answersAt: sections.measurement?.answersAt }),
@@ -114,7 +112,7 @@ export async function sizeSerpRivals(a: StageArgs): Promise<void> {
       neverSizedBecause: "budget_reached",
     })
   );
-  if (failed(sized) || sized.kind === "unmeasured" || bounds.abandoned()) return;
+  if (failed(sized) || sized.kind === "unmeasured") return;
   sections.rivalSizes = joinSizes(sections.rivalSizes, sized.value, at);
 }
 

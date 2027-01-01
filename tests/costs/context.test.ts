@@ -12,9 +12,7 @@
 // `@supabase/supabase-js` — the same mechanism `tests/db/rls.test.ts`
 // uses, for the same reason: `recordFetch`'s cap/reserve/settle/cache
 // behaviour is a claim about what a real transaction commits, which a
-// hand-written mock cannot discriminate from a correct implementation any
-// better than `tests/scan/free/admission-claim.test.ts`'s own header
-// argues for its one concurrency suite. `env.ts` parses `process.env` at
+// hand-written mock cannot discriminate from a correct implementation. `env.ts` parses `process.env` at
 // module load (BP-005), so `withCostContext` is imported dynamically,
 // after the fixture below populates `process.env` — the same pattern
 // `tests/db/rls.test.ts` uses for `db`/`dbAdmin`.

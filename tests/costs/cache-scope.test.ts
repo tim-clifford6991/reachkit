@@ -146,10 +146,6 @@ describe("the weekly target re-check is the exception, and it is the tier that s
     expect(TIER_PARAMETERS.weekly.serpWindowDays).toBeLessThan(pins.CACHE_WINDOWS_D.serp);
   });
 
-  it("the free pass a human waits for asks at the pinned 30 — the exception is one tier's, not a new default", () => {
-    expect(TIER_PARAMETERS.free.serpWindowDays).toBe(pins.CACHE_WINDOWS_D.serp);
-  });
-
   it("every tier states a window — a tier added later cannot inherit one by omission", () => {
     for (const [tier, parameters] of Object.entries(TIER_PARAMETERS)) {
       expect(typeof parameters.serpWindowDays, tier).toBe("number");

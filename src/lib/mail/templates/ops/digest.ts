@@ -96,7 +96,6 @@ const EVENTS: Readonly<Record<string, (code: string) => Line[]>> = Object.freeze
   "card-failed": (code: string) => [said(code)],
   warn: nothing,
   reached: nothing,
-  "free-scan-bound": nothing,
 });
 
 const STOPPED: Readonly<Record<string, CopyKey>> = { bounced: "ops.digest.needs.bounced", complained: "ops.digest.needs.complained", "sign-in-blocked": "ops.digest.needs.sign-in-blocked" };

@@ -1,7 +1,6 @@
 // tests/costs/ledger-unreadable-alert.test.ts — a spend ledger that cannot be read refuses every paid call, and the
 // owner hears about it once per reason and UTC day; so does a day's limit that stops paid work. Through the real ledger reads, the real boot sink, the real
 // `job_error_mails` claim and the real Resend request; only the database client and the vendor transport are doubles.
-// No job runtime is installed anywhere here: the request path (free-scan admission) never runs `installHeartbeat`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { __setVendorTransportForTesting } from "../mail/resend-stub";
@@ -53,12 +52,10 @@ vi.mock("@/lib/db", () => ({
 
 applyEnvFixture();
 
-type CanonicalDomain = import("@/lib/scan/domain").CanonicalDomain;
 
 // Fresh modules per case: each is one cold process, so no case inherits another's memory of what it told.
 let daily: typeof import("@/lib/costs/daily");
 let sinks: typeof import("@/lib/costs/sinks");
-let admission: typeof import("@/lib/scan/admission");
 
 let mails: string[] = [];
 let refuseNext = 0;
@@ -80,7 +77,6 @@ async function coldProcess(): Promise<typeof import("@/lib/mail/ops/spend-ceilin
   vi.resetModules();
   daily = await import("@/lib/costs/daily");
   sinks = await import("@/lib/costs/sinks");
-  admission = await import("@/lib/scan/admission");
   __setVendorTransportForTesting(async (payload) => {
     if (refuseNext-- > 0) return { status: 422, headers: {}, body: "{}" };
     mails.push(payload);
@@ -186,16 +182,6 @@ describe("the once-a-day claim is the database's, and needs no job runtime", () 
     expect(await daily.readDaySpendCents(at)).toBeNull();
     await settled(3);
     expect(mails).toHaveLength(1);
-  });
-
-  it("on the request path, with no heartbeat installed, 3 free-scan admissions are refused and give 1 mail", async () => {
-    const network = admission.networkKeyOf(new Headers({ "x-forwarded-for": "203.0.113.10" }));
-    for (let i = 0; i < 3; i += 1) {
-      expect(await admission.admitFreeScan({ domain: "example.com" as CanonicalDomain, network })).toEqual({ refuse: "unreadable" });
-    }
-    await settled(3);
-    expect(mails).toHaveLength(1);
-    expect(db.claims).toEqual(new Set(["product/read-failed|2026-11-03"]));
   });
 
   it("a claim table that cannot answer either still mails once from this process, never once per read", async () => {

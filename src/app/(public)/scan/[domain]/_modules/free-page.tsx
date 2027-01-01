@@ -1,31 +1,19 @@
-// SPEC §2 — the free page card on the report's first screen: the page we would write first, the
-// search it answers, who answers it today, and the one field that trades an email address for it.
-// The page is written only once an address is given; once written, its first lines open from the
-// card.
+// SPEC §2 — the free page on the report's first screen: the ask for one, or the page once written for this report, whose first lines
+// open from its card.
 //
 // The title is model text and reaches the screen only through `renderGenerated`, which returns its
-// label with it, so the card cannot show the title and drop the "proposed" label.
+// label with it.
 import type React from "react";
 import { Link } from "lucide-react";
 import { FIRST_PAGE_ANCHOR } from "../_problems/cards";
-import { turned } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { firstLinesOf, type FirstLine } from "@/lib/presentation/first-lines";
 import { hostFor } from "@/lib/publish/destinations/hosted/label";
 import type { FreePageSection } from "@/lib/scan/report";
-import type { CanonicalDomain } from "@/lib/scan/domain";
-import type { RetryPart } from "@/lib/scan/retry";
 import { Ask } from "../../../_offer/asks";
 import { Num } from "../_address/measured";
-import { RetryPartControl } from "../_address/retry-part";
-import { leadWords, retryPartWords } from "../_address/words";
 import type { WrittenPage } from "../_address/state";
-
-/** This card's retry part, bound rather than inline — see
- *  `ai-answers.tsx` for why the sweep requires it. */
-const FREE_PAGE_PART: RetryPart = "free_page";
-import { LeadCapture } from "./lead-capture";
 
 /** The Write types a report can offer, in the reader's words. */
 const FORMAT_LINE: Readonly<Record<string, CopyKey>> = Object.freeze({
@@ -85,34 +73,22 @@ export function FreePageCard(p: {
   section: FreePageSection;
   scanId: string;
   domain: string;
-  written?: WrittenPage;
-  /** Whether it takes an address; the free page's own flow does once it is open. */
-  ask: boolean;
+  written: WrittenPage;
 }): React.JSX.Element {
   const { section } = p;
-  const proposed = {
-    state: "proposed" as const,
-    opportunityId: section.opportunityId,
-    title: section.title,
-    slug: section.slug,
-    offered: true,
-  };
   // The free page is a draft the writer stored on the scan; its text is model text.
-  const written =
-    p.written === undefined
-      ? null
-      : {
-          state: "written" as const,
-          pageId: p.scanId,
-          title: fromStored("drafts.title", p.written.title),
-          slug: section.slug,
-          body: fromStored("drafts.body", p.written.markdown),
-        };
-  const title = renderGenerated(written?.title ?? section.title, written ?? proposed);
-  const slug = renderGenerated(section.slug, written ?? proposed);
+  const written = {
+    state: "written" as const,
+    pageId: p.scanId,
+    title: fromStored("drafts.title", p.written.title),
+    slug: section.slug,
+    body: fromStored("drafts.body", p.written.markdown),
+  };
+  const title = renderGenerated(written.title, written);
+  const slug = renderGenerated(section.slug, written);
   // The hosted address the page would go live at, never a path on their own domain (SPEC §5).
   const address = `${hostFor({ label: null, domain: p.domain })}/${slug.text}`;
-  const body = written === null ? null : renderGenerated(written.body, written);
+  const body = renderGenerated(written.body, written);
 
   return (
     <section id={FIRST_PAGE_ANCHOR} aria-labelledby="first-page-h" className="card ring-success/40 bg-(--ok-bg) ring-1" data-testid="report-first-page">
@@ -141,21 +117,18 @@ export function FreePageCard(p: {
             </Row>
           )}
         </dl>
-        {body === null ? null : (
-          <details className="collapse collapse-arrow bg-base-100">
-            <summary className="collapse-title text-sm font-semibold">{copy("report.list.read")}</summary>
-            <div className="collapse-content">
-              <FirstLines address={address} title={title.text} lines={firstLinesOf(body.text)} label={body.label} />
-            </div>
-          </details>
-        )}
-        {p.ask ? <LeadCapture scanId={p.scanId} heading={copy("free-page.inbox")} consent={copy("free-page.consent")} words={leadWords()} /> : null}
+        <details className="collapse collapse-arrow bg-base-100">
+          <summary className="collapse-title text-sm font-semibold">{copy("report.list.read")}</summary>
+          <div className="collapse-content">
+            <FirstLines address={address} title={title.text} lines={firstLinesOf(body.text)} label={body.label} />
+          </div>
+        </details>
       </div>
     </section>
   );
 }
 
-/** The report's first card once the free page is open: the ask, with the report's own website in the field. */
+/** The report's first card: the ask, with the report's own website in the field. */
 export function FreePageAsk(p: { domain?: string }): React.JSX.Element {
   return (
     <section id={FIRST_PAGE_ANCHOR} aria-labelledby="first-page-h" className="card ring-success/40 bg-(--ok-bg) ring-1" data-testid="report-first-page">
@@ -170,42 +143,20 @@ export function FreePageAsk(p: { domain?: string }): React.JSX.Element {
   );
 }
 
-/** The phone's first screen: the free page in one row that jumps to its field, gone once an address is sent. It names the stored search
+/** The phone's first screen: the free page in one row that jumps to it. It names the stored search
  *  the page answers, not the model's title, so it needs no "proposed" label of its own. */
-export function FreePageJump(p: { search?: string; open: boolean }): React.JSX.Element {
+export function FreePageJump(p: { search?: string }): React.JSX.Element {
   return (
     <a
-      href={p.open ? `#${FIRST_PAGE_ANCHOR}` : "#lead-email"}
-      className="rounded-box ring-success/40 flex items-center gap-3 bg-(--ok-bg) p-3 ring-1 group-has-[[data-lead-sent]]/report:hidden md:hidden"
+      href={`#${FIRST_PAGE_ANCHOR}`}
+      className="rounded-box ring-success/40 flex items-center gap-3 bg-(--ok-bg) p-3 ring-1 md:hidden"
       data-testid="first-page-jump"
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-xs font-bold tracking-widest uppercase">{copy("free-page.title")}</span>
         <span className="font-bold wrap-anywhere">{p.search === undefined ? copy("flow.site.lead") : `“${p.search}”`}</span>
       </span>
-      <span className="link link-success shrink-0 text-sm font-semibold">{p.search === undefined ? turned("landing.submit.label") : copy(p.open ? "report.list.read" : "free-page.jump")}</span>
+      <span className="link link-success shrink-0 text-sm font-semibold">{copy(p.search === undefined ? "flow.site.button" : "report.list.read")}</span>
     </a>
-  );
-}
-
-/** A scan that found no opportunity says so in one written line rather than showing an empty card. */
-export function FreePageAbsent(p: { retry?: CanonicalDomain }): React.JSX.Element {
-  return (
-    <section id="first-page" className="card bg-base-100 h-full shadow-(--shadow-card)">
-      <div className="card-body gap-3">
-        <p className="grow-0 text-sm">{copy("free-page.absent")}</p>
-        {/* Only a page the pass's ceiling cut off is offered again: a scan that found nothing worth
-            writing has nothing to retry (SPEC §2). This part buys nothing — the proposal is derived
-            from measurements already paid for — so it is offered whatever the 12¢ still holds. */}
-        {p.retry !== undefined ? (
-          <RetryPartControl domain={p.retry} part={FREE_PAGE_PART} words={retryPartWords()} />
-        ) : (
-          // Nothing to retry: the way on is the offer at the report's close.
-          <a href="#start" className="link link-primary inline-flex min-h-6 items-center self-start text-sm">
-            {copy("offer.banner.see")}
-          </a>
-        )}
-      </div>
-    </section>
   );
 }

@@ -3,7 +3,7 @@ import type { Profile } from "@/lib/market/questions/profile";
 import { townHolds } from "@/lib/market/rivals/reach";
 import { DEFAULT_LOCALE, type Locale, type Place } from "@/lib/locale/locales";
 import { listingLocaleOf } from "@/lib/locale/listing";
-import { placeCandidates, placeOf, type PlaceFrom } from "@/lib/locale/place";
+import { placeOf, type PlaceFrom } from "@/lib/locale/place";
 import type { DomainMeasurement } from "@/lib/measure";
 import type { ReportLocale } from "../report";
 import type { Sections } from "./sections";
@@ -74,25 +74,6 @@ async function locatedIn(place: Place, m: DomainMeasurement, near: readonly Plac
 
 function logPassPlace(fields: { from: PlaceFrom | null; place: string | null; location: string | null }): void {
   console.log(JSON.stringify({ event: "free_place_located", ...fields }));
-}
-
-/** The town a free pass measures in from the home page's structured data, first that holds: the structured address `statedPlace` reads
- *  (which stands even where the vendor's list lacks it); then `areaServed`, then an address written as one string, each only where the list holds it
- *  in the site's country. `null` where none holds or the pass already has a place; `townFromPage` is tried next. Never throws. */
-export async function statedPlaceOfPass(m: DomainMeasurement): Promise<PassPlace | null> {
-  if (m.locale.place !== undefined || m.stated === undefined) return null;
-  const candidates = placeCandidates(m.stated);
-  const served = candidates.filter((c) => c.from === "area_served").map((c) => c.place);
-  for (const candidate of candidates) {
-    const near = candidate.from === "area_served" ? served.filter((other) => other !== candidate.place) : [];
-    const found = await locatedIn(candidate.place, m, near);
-    if (candidate.from === "address" || (found !== null && found.location !== null)) {
-      const location = found?.location ?? null;
-      logPassPlace({ from: candidate.from, place: candidate.place.name, location });
-      return { place: location === null ? candidate.place : { ...candidate.place, location }, from: candidate.from };
-    }
-  }
-  return null;
 }
 
 /** Whether a free pass measures in `place`: `townHolds` over the profile and home page it read, the paid path's rule. */

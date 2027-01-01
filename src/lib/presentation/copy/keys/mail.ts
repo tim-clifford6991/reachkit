@@ -59,25 +59,6 @@ export const MAIL_COPY = Object.freeze({
   // members: `FIRST_PAGE_UNAVAILABLE_COPY` (`src/lib/mail/leads/giveaway.ts`) is a `Record` over
   // that union, so a cause with no key of its own is a compile error.
 
-  // The page itself.
-  "mail.firstPage.subject": "Ready: your free page for {domain}",
-  "mail.firstPage.preheader": "Written from your own site, for a search no page of yours answers.",
-  "mail.firstPage.first_of_n": "It’s 1 of {pagesFound} pages your site is missing. We write the rest.",
-
-  // The message that closes the request when no page is coming, one line per cause.
-  "mail.firstPageUnavailable.subject": "No page for {domain} this time",
-  "mail.firstPageUnavailable.preheader": "Your report is ready, and your pages start when you do.",
-  "mail.firstPageUnavailable.no-page-to-write": "We had too little to write your free page from. Once you start, we research your market in depth.",
-  "mail.firstPageUnavailable.writing-failed": "We couldn’t write your page this time. Once you start, we plan your first week from a deeper look.",
-  "mail.firstPageUnavailable.writing-refused": "Your page failed our own checks, so we didn’t send it. No page goes live without passing them.",
-  "mail.firstPageUnavailable.delivery-failed": "We couldn’t get your page to you in time. Your free report stays online.",
-
-  // The three touches. One subject each; the touch is carried by the key, never by a conditional
-  // inside a template.
-  "mail.nurture.subject.1": "Your other missing pages",
-  "mail.nurture.subject.2": "{competitor}: linked in {n} AI answers",
-  "mail.nurture.subject.3": "Last note: pages done for you",
-
   // BUILD §4.3's setup reminder; the last three ask a stamped founder who is not live to connect.
   "mail.setupReminder.subject": "Finish setup for your first page",
   "mail.setupReminder.preheader": "Your first page starts after setup.",
@@ -106,12 +87,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.webPerson.done": "Once it’s saved, you’re done. We tell them when it works.",
   "mail.reason.webPerson": "Someone at {domain} typed your address to send you this. We use it for nothing else.",
 
-  // What `POST /api/lead` answers with. The adapter maps each arm of `captureLead()` to one of
-  // these keys and never to a sentence of its own or a vendor payload.
-  "lead.accepted": "Check your inbox or spam: your report comes first, then your page. Start now and we put it live.",
   "lead.invalid_address": "That isn’t an email address. Try one like you@example.com.",
-  // Past a limit nothing is stored or sent, so the line promises nothing.
-  "lead.limited": "Too many requests today, so we sent nothing. Your report stays here; try again tomorrow.",
   "lead.unavailable": "We couldn’t save your email. Try again in a few minutes.",
 
   // The third arm of the opt-out page: the link is good and our store is not. Telling the reader
@@ -375,30 +351,12 @@ export const MAIL_COPY = Object.freeze({
   // address as a slot: `removal.address` is its one home in the product.
   "mail.reason.magicLink": "If you didn't ask for this, ignore it. Nothing changes.",
   "mail.reason.cameBack": "Sent once, because this email address was used to pay for ReachKit.",
-  "mail.reason.report": "Own this site and want the report taken down? Write to {address}.",
-  "mail.reason.firstPage": "Sent once, because you asked for it.",
   "mail.reason.draftReady": "Sent for each new page until your first Monday mail, unless you keep it on. Turn it off in Settings › Pages.",
   "mail.reason.published": "Sent once, when your first page goes live. Turn it off in Settings › Pages.",
   "mail.reason.weekly": "You get this one mail each Monday.",
   // SPEC §8 gives every mail a "why it arrived" line.
   "mail.reason.setupReminder": "Up to 3 reminders, until your first page is live.",
   "mail.reason.nurture": "Opt out of all follow-up: one link, every domain, for good.",
-
-  // The reader has just seen the score on screen, so the subject names who buyers find instead; `.led` where buyers find the reader too.
-  "mail.report.subject": "{domain}: buyers find {competitor}, not you",
-  "mail.report.subject.led": "AI links {competitor} more than you",
-  "mail.report.subject.scored": "{domain}: Visibility Score {score}, {band}",
-  "mail.report.subject.unmeasured": "{domain}: your free report",
-  "mail.report.preheader": "You’re on Google’s first page for {top10} of {searches} searches.",
-  "mail.report.preheader.page": "You’re on Google’s first page for {top10} of {searches} searches. Your free page comes next.",
-  "mail.report.google": "We checked {searches} searches your buyers make. You are on Google’s first page for {top10} of them.",
-  "mail.report.links": "Google’s AI answers link {competitor} {links} times, and you {ownLinks} times.",
-  "mail.report.links.once": "Google’s AI answers link {competitor} {links} times, and you once.",
-  "mail.report.missing": "No page of yours answers these:",
-  "mail.report.missing.one": "No page of yours answers this:",
-  "mail.report.missing.row": "{search} · {volume} searches a month",
-  "mail.report.page": "Next: your free page for “{search}”, in its own mail.",
-  "mail.report.action": "Open My Report",
 
   // The headings S20 gives these kinds; a page's own title travels in its frame.
   "mail.magicLink.heading": "Sign In to ReachKit",

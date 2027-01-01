@@ -11,7 +11,6 @@
 import { Ban, Cookie, Database, Download, type LucideIcon } from "lucide-react";
 import { ERASURE_DAYS } from "@/lib/config/constants";
 import { LADDER_SLOTS } from "@/lib/account/offer/launch";
-import { flowOpen, turned, turnedKey } from "@/lib/free-page/turn";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 
 /** The three sentences a legal page is made of: its title, the date the
@@ -40,17 +39,17 @@ export type LegalFigure = "follow-ups" | "providers" | "rights";
 
 export const PRIVACY: LegalDocument = Object.freeze({
   title: "legal.privacy.title",
-  updated: turnedKey("legal.privacy.updated"),
+  updated: "turn.legal.updated",
   body: "legal.privacy.body",
   vars: Object.freeze({
     erasureDays: String(ERASURE_DAYS),
-    scan: turned("legal.privacy.scan.body"),
-    email: turned("legal.privacy.email.body"),
-    limited: turned("legal.privacy.limited.body"),
-    again: turned("legal.privacy.again.body"),
-    marketing: turned("legal.privacy.marketing.body"),
-    kept: turned("legal.privacy.kept.body"),
-    browser: flowOpen() ? ` ${copy("legal.privacy.browser.body")}` : "",
+    scan: copy("legal.privacy.scan.turn.body"),
+    email: copy("turn.privacy.email"),
+    limited: copy("turn.privacy.limited"),
+    again: copy("legal.privacy.again.turn.body"),
+    marketing: copy("turn.privacy.marketing"),
+    kept: copy("legal.privacy.kept.turn.body"),
+    browser: ` ${copy("legal.privacy.browser.body")}`,
   }),
   summary: "legal.privacy.summary",
   summaryIcons: Object.freeze([Database, Ban, Cookie, Download]),
@@ -64,9 +63,9 @@ export const PRIVACY: LegalDocument = Object.freeze({
 
 export const TERMS: LegalDocument = Object.freeze({
   title: "legal.terms.title",
-  updated: turnedKey("legal.terms.updated"),
+  updated: "turn.legal.updated",
   body: "legal.terms.body",
-  vars: Object.freeze({ ...LADDER_SLOTS, service: turned("legal.terms.service.body"), free: turned("legal.terms.free.body"), live: flowOpen() ? ` ${copy("legal.terms.live.body")}` : "", use: flowOpen() ? ` ${copy("turn.terms.use")}` : "" }),
+  vars: Object.freeze({ ...LADDER_SLOTS, service: copy("turn.terms.service"), free: copy("turn.terms.free"), live: ` ${copy("legal.terms.live.body")}`, use: ` ${copy("turn.terms.use")}` }),
   path: "/terms",
 });
 

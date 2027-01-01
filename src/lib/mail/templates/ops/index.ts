@@ -24,8 +24,6 @@ export type OpsOccasion =
   | "reached"
   /** One site reached its own cap; the product still serves everybody else. */
   | "site-reached"
-  /** A free-path bound filled: one network's day, or one address's. */
-  | "free-scan-bound"
   | "kill-switch-engaged"
   /** A spend ledger could not be read, so the calls it guards are refused. */
   | "ledger-unreadable";
@@ -35,15 +33,12 @@ const ROUTE: Readonly<Record<OpsOccasion, CopyKey | "digest">> = Object.freeze({
   warn: "digest",
   reached: "mail.ops.spend-ceiling.reached",
   "site-reached": "mail.ops.spend-ceiling.site-reached",
-  "free-scan-bound": "digest",
   "kill-switch-engaged": "mail.ops.spend-ceiling.kill-switch-engaged",
   "ledger-unreadable": "mail.ops.spend-ceiling.ledger-unreadable",
 });
 
-/** A non-product occasion's subject: a site UUID or `unknown`, or one of `src/lib/costs/daily.ts`'s two bound words. */
-export type OpsSubject =
-  | { readonly kind: "site"; readonly siteId: string }
-  | { readonly kind: "free-scan"; readonly bound: "network-day" | "domain-day" };
+/** A non-product occasion's subject: a site UUID or `unknown`. */
+export type OpsSubject = { readonly kind: "site"; readonly siteId: string };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -1,8 +1,7 @@
 // The comparisons with on-page SEO checkers, ported from v2's entries of the same slug and
 // rewritten to what ReachKit does today. Every fact about another company was read on its own pages
 // on 2026-10-15 and is listed in that entry's sources.
-import { turnedTo } from "@/lib/free-page/turn";
-import type { Cell, Comparison } from "../types";
+import type { Comparison } from "../types";
 import { FREE_FIRST, PRODUCT as P } from "../product";
 
 const CHECKED = "2026-10-15";
@@ -17,10 +16,7 @@ export const CHECKERS: readonly Comparison[] = [
       "Rank Math checks a page and puts the checklist inside WordPress. ReachKit scans your market free, then puts pages live every week.",
     summary: "A WordPress add-on for Google, with a free page checker. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      `Rank Math is two things: a free SEO Analyzer that checks any URL, and a WordPress plugin that brings those checks into your editor. It is very good at showing what a page is missing while you write it. ReachKit starts from another question: which searches do buyers in your market make, and who shows up instead of you. ${turnedTo(
-        `Its free scan lists your technical issues too, and the paid plan writes up to ${P.weekPages} new pages a week to close the gap.`,
-        `Its paid plan lists your technical issues too, and writes up to ${P.weekPages} new pages a week to close the gap.${FREE_FIRST}`
-      )}`,
+      `Rank Math is two things: a free SEO Analyzer that checks any URL, and a WordPress plugin that brings those checks into your editor. It is very good at showing what a page is missing while you write it. ReachKit starts from another question: which searches do buyers in your market make, and who shows up instead of you. Its paid plan lists your technical issues too, and writes up to ${P.weekPages} new pages a week to close the gap.${FREE_FIRST}`,
     theirs: {
       heading: "What Rank Math does well",
       paragraphs: [
@@ -65,10 +61,7 @@ export const CHECKERS: readonly Comparison[] = [
       "SEO Site Checkup grades a page on 70+ factors, one free check a day. ReachKit's free scan reads your market and lists technical issues.",
     summary: "A broad page grader with monitoring and client reports. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      `SEO Site Checkup grades a page against a long list of technical factors and returns a percentage score with passed, failed and warning counts. Around it sits a full toolset: backlinks, rank tracking, monitoring and white-label reports. Where SEO Site Checkup grades the page, ReachKit starts from your market. ${turnedTo(
-        "Its free scan shows which searches buyers make, who shows up instead of you and which technical issues to fix, and the paid plan puts pages live every week.",
-        `Its paid plan shows which searches buyers make, who shows up instead of you and which technical issues to fix, and puts pages live every week.${FREE_FIRST}`
-      )}`,
+      `SEO Site Checkup grades a page against a long list of technical factors and returns a percentage score with passed, failed and warning counts. Around it sits a full toolset: backlinks, rank tracking, monitoring and white-label reports. Where SEO Site Checkup grades the page, ReachKit starts from your market. Its paid plan shows which searches buyers make, who shows up instead of you and which technical issues to fix, and puts pages live every week.${FREE_FIRST}`,
     theirs: {
       heading: "What SEO Site Checkup does well",
       paragraphs: [
@@ -113,10 +106,7 @@ export const CHECKERS: readonly Comparison[] = [
       "HubSpot's free Website Grader checks performance, mobile readiness, SEO and security. ReachKit's free scan reads your market and your issues.",
     summary: "HubSpot's free four-area site grade. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      `Website Grader is HubSpot's free online tool. It grades a site against performance, mobile readiness, SEO and security, which makes it a good first look for a site that has never been checked. ${turnedTo(
-        `ReachKit's free scan answers a different question: which searches buyers in your market make, who shows up instead of you, and which technical issues stand in the way. The paid plan then writes up to ${P.weekPages} new pages a week.`,
-        `ReachKit's paid plan answers a different question: which searches buyers in your market make, who shows up instead of you, and which technical issues stand in the way. It then writes up to ${P.weekPages} new pages a week.${FREE_FIRST}`
-      )}`,
+      `Website Grader is HubSpot's free online tool. It grades a site against performance, mobile readiness, SEO and security, which makes it a good first look for a site that has never been checked. ReachKit's paid plan answers a different question: which searches buyers in your market make, who shows up instead of you, and which technical issues stand in the way. It then writes up to ${P.weekPages} new pages a week.${FREE_FIRST}`,
     theirs: {
       heading: "What Website Grader does well",
       paragraphs: [
@@ -156,10 +146,7 @@ export const CHECKERS: readonly Comparison[] = [
       "Screaming Frog's SEO Spider crawls 500 URLs free on your desktop. ReachKit's free scan runs in the browser and reads your market too.",
     summary: "A desktop program that reads every page of a site, for professionals. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      `The Screaming Frog SEO Spider is a desktop crawler for Windows, macOS and Linux that walks your whole site and audits it for over 300 SEO issues. It is a professional instrument and one of the best known in SEO. ${turnedTo(
-        `ReachKit's free scan runs in the browser, reads up to ${P.freePages} pages for the common technical issues, and adds what a crawl cannot see: the searches buyers make and who shows up instead of you. The paid plan then writes up to ${P.weekPages} new pages a week.`,
-        `ReachKit's paid plan runs in the browser, reads up to ${P.pages} pages for the common technical issues, and adds what a crawl cannot see: the searches buyers make and who shows up instead of you. It then writes up to ${P.weekPages} new pages a week.${FREE_FIRST}`
-      )}`,
+      `The Screaming Frog SEO Spider is a desktop crawler for Windows, macOS and Linux that walks your whole site and audits it for over 300 SEO issues. It is a professional instrument and one of the best known in SEO. ReachKit's paid plan runs in the browser, reads up to ${P.pages} pages for the common technical issues, and adds what a crawl cannot see: the searches buyers make and who shows up instead of you. It then writes up to ${P.weekPages} new pages a week.${FREE_FIRST}`,
     theirs: {
       heading: "What Screaming Frog does well",
       paragraphs: [
@@ -171,8 +158,8 @@ export const CHECKERS: readonly Comparison[] = [
     does: [],
     rows: [
       { label: "Runs in the browser, nothing to install", reachkit: true, them: false },
-      { label: "Free with no sign up or email", reachkit: turnedTo<Cell>(true, "partly: the check of one page"), them: true },
-      { label: "Pages crawled", reachkit: `${turnedTo(P.freePages, "1")} free, ${P.pages} when paid`, them: "500 free, no limit when paid" },
+      { label: "Free with no sign up or email", reachkit: "partly: the check of one page", them: true },
+      { label: "Pages crawled", reachkit: `1 free, ${P.pages} when paid`, them: "500 free, no limit when paid" },
       { label: "Broken links and redirects", reachkit: "Partly: broken links", them: true },
       { label: "hreflang and duplicate pages", reachkit: false, them: true },
       { label: "Checks the searches buyers make", reachkit: true, them: false },
@@ -200,10 +187,7 @@ export const CHECKERS: readonly Comparison[] = [
       "Seobility's free SEO Checker gives sub-scores and a task list, 5 checks a day. ReachKit's free scan reads your market and your issues.",
     summary: "A well-structured page checker inside a larger Google toolkit. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      `Seobility's free SEO Checker is one of the better ones. It returns an overall score, sub-scores for each part of the page and a prioritised task list. ${turnedTo(
-        `ReachKit's free scan lists the common technical issues across up to ${P.freePages} pages, and adds the searches buyers in your market make and the competitors who show up instead of you. The paid plan then writes up to ${P.weekPages} new pages a week.`,
-        `ReachKit's paid plan lists the common technical issues across up to ${P.pages} pages, and adds the searches buyers in your market make and the competitors who show up instead of you. It then writes up to ${P.weekPages} new pages a week.${FREE_FIRST}`
-      )}`,
+      `Seobility's free SEO Checker is one of the better ones. It returns an overall score, sub-scores for each part of the page and a prioritised task list. ReachKit's paid plan lists the common technical issues across up to ${P.pages} pages, and adds the searches buyers in your market make and the competitors who show up instead of you. It then writes up to ${P.weekPages} new pages a week.${FREE_FIRST}`,
     theirs: {
       heading: "What Seobility does well",
       paragraphs: [
@@ -229,7 +213,7 @@ export const CHECKERS: readonly Comparison[] = [
     ],
     pickUs: [
       "You want to see which searches you lose, and to whom.",
-      turnedTo("You want issues listed across your site in one free scan.", "You want issues listed across your site in one scan."),
+      "You want issues listed across your site in one scan.",
       "You want pages going live for you every week.",
     ],
     checked: "2026-12-05",
@@ -247,10 +231,7 @@ export const CHECKERS: readonly Comparison[] = [
       "SEOptimer audits a site and turns it into branded PDF reports and a lead widget. ReachKit's free scan reads your market and your issues.",
     summary: "A site-check suite built for client reports. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      `SEOptimer is an SEO audit tool: you enter a website URL and get a free analysis with a prioritised list of recommendations. It is best known for turning that audit into branded PDF reports and an audit widget that agencies embed on their own sites to win leads. ${turnedTo(
-        `ReachKit's free scan also lists technical issues, across up to ${P.freePages} pages, and adds the searches buyers in your market make and who shows up instead of you. The paid plan then writes up to ${P.weekPages} new pages a week.`,
-        `ReachKit's paid plan also lists technical issues, across up to ${P.pages} pages, and adds the searches buyers in your market make and who shows up instead of you. It then writes up to ${P.weekPages} new pages a week.${FREE_FIRST}`
-      )}`,
+      `SEOptimer is an SEO audit tool: you enter a website URL and get a free analysis with a prioritised list of recommendations. It is best known for turning that audit into branded PDF reports and an audit widget that agencies embed on their own sites to win leads. ReachKit's paid plan also lists technical issues, across up to ${P.pages} pages, and adds the searches buyers in your market make and who shows up instead of you. It then writes up to ${P.weekPages} new pages a week.${FREE_FIRST}`,
     theirs: {
       heading: "What SEOptimer does well",
       paragraphs: [
@@ -261,8 +242,8 @@ export const CHECKERS: readonly Comparison[] = [
     },
     does: ["choose", "write", "results"],
     rows: [
-      { label: "Free audit from a URL", reachkit: turnedTo<Cell>(true, "partly: one page at a time"), them: true },
-      { label: "Pages scanned", reachkit: `${turnedTo(P.freePages, "1")} free, ${P.pages} when paid`, them: "Every page, with the crawler" },
+      { label: "Free audit from a URL", reachkit: "partly: one page at a time", them: true },
+      { label: "Pages scanned", reachkit: `1 free, ${P.pages} when paid`, them: "Every page, with the crawler" },
       { label: "Shows how you appear in AI search", reachkit: true, them: true },
       { label: "White-label PDF reports", reachkit: false, them: true },
       { label: "Embeddable lead-gen audit widget", reachkit: false, them: true },
@@ -297,10 +278,7 @@ export const CHECKERS: readonly Comparison[] = [
       "Yoast's free online SEO checker needs no email. ReachKit's free scan adds your market: the searches buyers make and who wins them.",
     summary: "A free online checker and a WordPress plugin. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      `Yoast runs a free online SEO checker: you enter a URL and run the scan, and you do not need to share an email address. It checks the page's key elements and its technical health. Yoast is also the WordPress plugin that puts SEO feedback beside the post as you write. ${turnedTo(
-        "ReachKit's free scan checks the common technical issues too, and adds the searches buyers in your market make and who shows up instead of you.",
-        `ReachKit's paid plan checks the common technical issues too, and adds the searches buyers in your market make and who shows up instead of you.${FREE_FIRST}`
-      )}`,
+      `Yoast runs a free online SEO checker: you enter a URL and run the scan, and you do not need to share an email address. It checks the page's key elements and its technical health. Yoast is also the WordPress plugin that puts SEO feedback beside the post as you write. ReachKit's paid plan checks the common technical issues too, and adds the searches buyers in your market make and who shows up instead of you.${FREE_FIRST}`,
     theirs: {
       heading: "What Yoast does well",
       paragraphs: [
@@ -341,13 +319,10 @@ export const CHECKERS: readonly Comparison[] = [
     group: "checker",
     title: "ReachKit vs Sitechecker",
     description:
-      `Sitechecker checks your home page free, inside an agency platform. ReachKit scans up to ${P.freePages} pages free, and its plan puts pages live every week.`,
+      "Sitechecker checks your home page free, inside an agency platform. ReachKit checks any one page free, and its plan puts pages live every week.",
     summary: "A free home page check inside an agency platform. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      `Sitechecker's free check reads your home page for broken links, content issues and page speed, and its page promises the report in 2 seconds without sign up. Behind it is a platform built for agencies that manage many client sites. ReachKit is built for the business owner. ${turnedTo(
-        `Its free scan lists technical issues across up to ${P.freePages} pages. It also shows the searches buyers make and who shows up instead of you.`,
-        `Its paid plan lists technical issues across up to ${P.pages} pages. It also shows the searches buyers make and who shows up instead of you.${FREE_FIRST}`
-      )}`,
+      `Sitechecker's free check reads your home page for broken links, content issues and page speed, and its page promises the report in 2 seconds without sign up. Behind it is a platform built for agencies that manage many client sites. ReachKit is built for the business owner. Its paid plan lists technical issues across up to ${P.pages} pages. It also shows the searches buyers make and who shows up instead of you.${FREE_FIRST}`,
     theirs: {
       heading: "What Sitechecker does well",
       paragraphs: [
@@ -358,7 +333,7 @@ export const CHECKERS: readonly Comparison[] = [
     does: ["results"],
     rows: [
       { label: "Free check with no sign up", reachkit: true, them: true },
-      { label: "Pages in the free check", reachkit: turnedTo(`Up to ${P.freePages}`, "Any one page"), them: "Your home page" },
+      { label: "Pages in the free check", reachkit: "Any one page", them: "Your home page" },
       { label: "Page speed", reachkit: "Partly: flags slow pages", them: true },
       { label: "Many sites and white label", reachkit: false, them: true },
       { label: "Rank tracking", reachkit: "Partly: your market's searches, every Monday", them: true },
@@ -372,7 +347,7 @@ export const CHECKERS: readonly Comparison[] = [
     ],
     pickUs: [
       "You have one site and no client list.",
-      turnedTo("You want the searches you lose, and to whom, in one free scan.", "You want the searches you lose, and to whom, in one scan."),
+      "You want the searches you lose, and to whom, in one scan.",
       "You want pages going live for you every week.",
     ],
     checked: CHECKED,
@@ -387,10 +362,7 @@ export const CHECKERS: readonly Comparison[] = [
       "DebugBear's free SEO checker reads one page, robots.txt and llms.txt beside its speed monitoring. ReachKit reads your market and your pages.",
     summary: "A free page checker beside speed monitoring. ReachKit shows who gets your buyers and puts pages live.",
     intro:
-      `DebugBear's free Website SEO Checker reads one page and reports on what search engines and AI agents need from it. It sits beside DebugBear's main product, monitoring of site speed and Core Web Vitals. ${turnedTo(
-        `ReachKit's free scan lists technical issues across up to ${P.freePages} pages and shows the searches buyers in your market make and who shows up instead of you. The paid plan writes up to ${P.weekPages} new pages a week.`,
-        `ReachKit's paid plan lists technical issues across up to ${P.pages} pages and shows the searches buyers in your market make and who shows up instead of you. It writes up to ${P.weekPages} new pages a week.${FREE_FIRST}`
-      )}`,
+      `DebugBear's free Website SEO Checker reads one page and reports on what search engines and AI agents need from it. It sits beside DebugBear's main product, monitoring of site speed and Core Web Vitals. ReachKit's paid plan lists technical issues across up to ${P.pages} pages and shows the searches buyers in your market make and who shows up instead of you. It writes up to ${P.weekPages} new pages a week.${FREE_FIRST}`,
     theirs: {
       heading: "What DebugBear does well",
       paragraphs: [

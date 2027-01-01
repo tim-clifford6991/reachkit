@@ -21,7 +21,7 @@
 // Postgres would have made; `tests/account/columns.test.ts` keeps the three
 // views honest about the real schema.
 //
-// **The copy registry is a fixture**, as in journey 02: each key resolves to itself.
+// **The copy registry is a fixture**: each key resolves to itself.
 //
 // **The deep pass is not started here.** This journey ends where §13 ends, at
 // `/setup`; journey 04 runs the pass. So nothing on this path writes a `fetches` row.
@@ -217,15 +217,15 @@ beforeEach(async () => {
   auth = newFakeAuth();
   billing = newMemoryBilling();
 
-  // The founder traded their address for the free page (journey 02); buying stops the follow-up.
+  // The founder traded their address for the free page; buying stops the follow-up.
   leads = newMemoryState();
-  leads.scans.set(SCAN_ID, DOMAIN);
   leads.leads.push(
     blankLead({
       id: "lead-1",
       email: NORMALISED,
       domain: DOMAIN,
       scan_id: SCAN_ID,
+      flow: true,
       sequence_state: "running",
       touch_count: 1,
       page_delivered_at: new Date("2026-09-02T12:00:00.000Z").toISOString(),
@@ -264,8 +264,6 @@ function theReportsStart(): () => Promise<void> {
     state: {
       report: { ...FIXTURE_REPORT, scanId: SCAN_ID, domain: DOMAIN as typeof FIXTURE_REPORT.domain },
       notice: null,
-      control: { kind: "none" },
-      correction: { offered: true, as: "first" },
     },
   });
   const found: (() => Promise<void>)[] = [];

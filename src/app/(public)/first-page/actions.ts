@@ -8,14 +8,11 @@ import { redirect, RedirectType } from "next/navigation";
 import { FIRST_PAGE } from "@/lib/config/constants";
 import { refOf } from "@/lib/analytics/ref";
 import { ownersLink } from "@/lib/free-page/owners";
-import { flowOnly } from "@/lib/free-page/switch";
 import { enterWebsite, giveEmail, isOwn, OWN_KEY, ownPath, tellBusiness } from "@/lib/free-page/visit";
 import { leadStore, type LeadRow } from "@/lib/mail/leads/store";
 import { ASK } from "@/lib/mail/templates/first-page/flow";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { networkKeyOf } from "@/lib/scan/admission";
-import { parseDomain } from "@/lib/scan/domain";
-import { visitOf } from "@/lib/free-page/store";
 import { isTestCustomer } from "@/lib/test-customer/mark";
 import { REFUSED_MARKER } from "@/lib/account/identity/addresses";
 import { now } from "@/lib/config/now";
@@ -49,8 +46,7 @@ const SITE_PROBLEM = {
 } as const satisfies Record<string, CopyKey>;
 
 export async function sendWebsite(_: Asked, form: FormData): Promise<Asked> {
-  const typed = field(form, "website").slice(0, 300), parsed = parseDomain(typed);
-  await flowOnly(parsed.ok ? parsed.domain : undefined);
+  const typed = field(form, "website").slice(0, 300);
   // The page of ours that led here, as a path alone.
   const cameFrom = /^\/[^?#\s]{0,200}/.exec(field(form, "from"))?.[0] ?? null;
   const answer = await enterWebsite({ typed, network: networkKeyOf(await headers()), ref: refOf(field(form, "ref")), cameFrom });
@@ -65,7 +61,6 @@ export async function sendWebsite(_: Asked, form: FormData): Promise<Asked> {
 const EMAIL_PROBLEM = { invalid: "lead.invalid_address", not_test_address: "flow.email.test-address", limited: "flow.email.limited", unavailable: "lead.unavailable" } as const satisfies Record<string, CopyKey>;
 
 export async function sendEmailAddress(visitId: string, _: Asked, form: FormData): Promise<Asked> {
-  await flowOnly((await visitOf(visitId))?.domain);
   const typed = field(form, "email").slice(0, 320);
   const answer = await giveEmail({ visitId, typed, network: networkKeyOf(await headers()) });
   if (answer.kind === "refused") {

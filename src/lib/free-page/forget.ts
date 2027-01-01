@@ -4,7 +4,7 @@
 import { FREE_PAGE } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
-import type { Checkout } from "@/lib/mail/leads/report";
+import type { Checkout } from "@/lib/mail/leads/checkouts";
 import { normaliseAddress } from "@/lib/mail/leads/suppress";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { OWNERS, TIER } from "./store";
@@ -96,7 +96,7 @@ const dropVisits = ({ go }: Going) => each(go.map((visit) => visit.id), (part) =
 /** Throws where Stripe could not be read to its end: nothing is deleted while someone may be paying for it. */
 async function checkoutsOf(leads: readonly { email: string; scan_id: string }[], email: string | null, now: Date): Promise<(lead: { email: string; scan_id: string } | null) => Checkout[]> {
   if (leads.length === 0 && email === null) return () => [];
-  const read = await (await import("@/lib/mail/leads/report")).readCheckouts(now);
+  const read = await (await import("@/lib/mail/leads/checkouts")).readCheckouts(now);
   if (read?.whole !== true) throw new Error("free-page.forget: checkouts unreadable");
   const at = (address: string | null, each: Checkout) => address !== null && each.email !== null && normaliseAddress(each.email) === normaliseAddress(address);
   return (lead) => read.list.filter((each) => (lead === null ? at(email, each) : each.scanId === lead.scan_id || at(lead.email, each)));

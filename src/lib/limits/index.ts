@@ -5,7 +5,7 @@ import { macFor } from "@/lib/crypto/keys";
 import { dbAdmin } from "@/lib/db";
 import type { NetworkKey } from "@/lib/scan/admission";
 
-type KeyName = "network" | "email" | "user" | "scanId" | "site" | "domain" | "product";
+type KeyName = "network" | "email" | "user" | "site" | "product";
 
 interface Limit {
   readonly key: KeyName;
@@ -21,9 +21,7 @@ export interface LimitKeys {
   readonly network?: NetworkKey;
   readonly email?: string;
   readonly user?: string;
-  readonly scanId?: string;
   readonly site?: string;
-  readonly domain?: string;
 }
 
 /** Its own HKDF label, so a count key is never a key any other feature derives. */
@@ -40,31 +38,6 @@ function limitsFor(rule: LimitRule, keys: LimitKeys) {
     const value = limit.key === "product" ? "all" : keys[limit.key];
     return value === undefined ? [] : [{ ...limit, scope: `${rule}.${limit.key}.${limit.windowS}`, hash: hashOf(limit.key, value) }];
   });
-}
-
-export interface Allowance {
-  readonly left: number;
-  /** Seconds until the window ends and the count starts again. */
-  readonly waitS: number;
-}
-
-/** What is left under each of `rule`'s limits, by scope, counting nothing: a page render asks without spending. Throws where the counts cannot be read. */
-export async function readAllowances(rule: LimitRule, keys: LimitKeys): Promise<ReadonlyMap<string, Allowance>> {
-  const nowS = Date.now() / 1000;
-  const limits = limitsFor(rule, keys).map((l) => ({ ...l, startS: Math.floor(nowS / l.windowS) * l.windowS }));
-  const { data, error } = await dbAdmin()
-    .from("rate_limits")
-    .select("scope, window_start, hits")
-    .in("scope", limits.map((l) => l.scope))
-    .in("key", limits.map((l) => l.hash))
-    .gte("window_start", new Date(Math.min(...limits.map((l) => l.startS)) * 1000).toISOString());
-  if (error) throw new Error(`readAllowances: ${error.message}`);
-  return new Map(
-    limits.map((l) => {
-      const row = data.find((r) => r.scope === l.scope && Date.parse(r.window_start) === l.startS * 1000);
-      return [l.scope, { left: l.max - (row?.hits ?? 0), waitS: Math.ceil(l.startS + l.windowS - nowS) }];
-    })
-  );
 }
 
 /** Counts this attempt against every limit of `rule` the request has a key for; `false` once any is over.

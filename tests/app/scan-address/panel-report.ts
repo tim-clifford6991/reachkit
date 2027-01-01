@@ -30,7 +30,7 @@ export function walkReport(walk: string, domain: string): StoredReport {
 export function renderReport(report: StoredReport): string {
   return renderToStaticMarkup(
     React.createElement(ReportView, {
-      state: { report, notice: null, control: { kind: "none" }, correction: { offered: true, as: "first" } },
+      state: { report, notice: null },
     })
   );
 }

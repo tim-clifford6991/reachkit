@@ -17,7 +17,7 @@ export async function sendToWebPerson(a: { host: string; to: string }): Promise<
   const session = await currentSession();
   if (session === null) redirect(SIGNIN_PATH);
 
-  const { ADDRESS_FORM } = await import("@/lib/mail/leads/capture");
+  const { ADDRESS_FORM } = await import("@/lib/mail/leads/suppress");
   const to = a.to.trim();
   if (!ADDRESS_FORM.test(to)) return { outcome: "refused", because: "not_an_address" };
 

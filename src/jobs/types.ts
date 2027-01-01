@@ -18,9 +18,6 @@
 // `account/maintenance` is deliberately outside the kill switch, which a job that publishes may not
 // be.
 //
-// `scan/finish-reads` is the ninth: a free pass that stored a report with searches it chose and did
-// not read sends it, and it reads them once in the background, inside the same 12¢.
-//
 // `lead/first-page` writes a captured lead's free page when it asks; the
 // `lead/nurture` tick stays its retry.
 //
@@ -36,14 +33,13 @@ export type JobId =
   | "lead/nurture" // hourly tick; the free first page, then each nurture mail when it is due
   | "account/maintenance" // every MAINTENANCE_TICK_MINUTES; the obligations due at any minute
   | "account/daily" // once a UTC day; the obligations due once a day
-  | "scan/finish-reads" // sent by a free pass that left searches unread
   | "lead/first-page"; // sent by a captured lead
 
 /** The event names the product sends. One per event-triggered job; the
  *  clock-triggered jobs have none. */
 export type JobEvent = Extract<
   JobId,
-  "publish/execute" | "scan/finish-reads" | "lead/first-page"
+  "publish/execute" | "lead/first-page"
 >;
 
 /** A trigger, stated without the platform's vocabulary. */

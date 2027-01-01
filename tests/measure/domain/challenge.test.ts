@@ -199,7 +199,7 @@ describe("a website that opens on one of its two names", () => {
       },
       readRobots: async (origin: string) => (robots.push(origin), { ok: false, reason: "timeout" }),
     } as unknown as MeasurePorts;
-    const read = await measureDomain(cost, { domain: "example.com", at: AT, tier: buys === undefined ? "deep" : "free" }, ports);
+    const read = await measureDomain(cost, { domain: "example.com", at: AT, tier: "deep" }, ports);
     return { read, asked, robots, rows, took: Date.now() - began };
   };
 
@@ -249,20 +249,20 @@ describe("a website that opens on one of its two names", () => {
       return { ...(await scanning), buys };
     };
 
-    it("is read on www in the free scan's own time, and everything is bought before the stage ends", async () => {
+    it("is read on www, and what the site's pages did not say is then bought", async () => {
       waiting = ["example.com"];
       const opened = await timed({ [BARE]: "waits" });
       expect([opened.read.openedAt, opened.buys, opened.took]).toEqual([WWW, ["ranked at 2500"], 3_500]);
       // Slow on www as well: the listing's report, no later than for any slow website.
       const slow = await timed({ [BARE]: "waits", [WWW]: "waits" });
-      expect([slow.read.homeTimedOut, slow.asked, slow.buys, slow.took]).toEqual([true, [BARE, WWW], ["render at 5000", "ranked at 5000"], 8_500]);
+      expect([slow.read.homeTimedOut, slow.asked, slow.buys, slow.took]).toEqual([true, [BARE, WWW], ["render at 10500", "ranked at 10500"], 14_000]);
     });
 
     it("ends as a slow website does where neither name is found, or the bare name is", async () => {
       for (const names of [["example.com", "www.example.com"], []]) {
         waiting = names;
         const { read, asked, buys, took } = await timed({ [BARE]: "waits" });
-        expect([read.homeTimedOut, asked, buys, took]).toEqual([true, [BARE], ["render at 5000", "ranked at 5000"], 8_500]);
+        expect([read.homeTimedOut, asked, buys, took]).toEqual([true, [BARE], ["render at 8000", "ranked at 8000"], 11_500]);
       }
     });
 

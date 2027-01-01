@@ -99,12 +99,7 @@ const GONE_PATH = "/gone";
  *  A leading `:` matches exactly one non-empty segment. `scripts/hygiene.mjs` fails `audit` when a public screen asks an address missing here. */
 export const PUBLIC_PATHS: readonly string[] = [
   "/api/scan",
-  "/api/scan/:scanId/progress",
-  "/api/scan/:scanId/reads",
-  "/api/report/:domain/correct",
-  "/api/report/:domain/retry",
   "/api/first-page/:leadId",
-  "/api/lead",
   // The outside uptime monitor has no session; the route reads job_runs only.
   "/api/health",
   // RFC 8058 one-click unsubscribe: the request comes from a mail client with no session.

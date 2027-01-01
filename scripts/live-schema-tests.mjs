@@ -16,7 +16,6 @@
 export const LIVE_SCHEMA_TESTS = [
   "tests/db/rls.test.ts",
   "tests/db/clients.test.ts",
-  "tests/scan/free/admission-claim.test.ts",
   "tests/account/columns.test.ts",
   "tests/costs/fetches-schema.test.ts",
   "tests/costs/context.test.ts",

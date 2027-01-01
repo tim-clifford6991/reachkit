@@ -2,7 +2,6 @@
 import { accountsWithAccess } from "@/lib/account/billing";
 import { OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
-import { flowOpen } from "@/lib/free-page/turn";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 
 /** One promise due to a founder place's holder. `days` is the check-in's, or `null` for the video. */
@@ -32,7 +31,7 @@ export async function founderDues(since: Date, now: Date): Promise<FounderDue[]>
   const sites = await dbAdmin().from("sites").select("user_id, domain, setup_completed_at").in("user_id", places.data.map((row) => row.user_id));
   if (sites.error !== null) throw new Error(sites.error.message);
   const owed = places.data.flatMap((row) => {
-    const site = sites.data.find((each) => each.user_id === row.user_id), from = flowOpen() ? site?.setup_completed_at : row.taken_at;
+    const site = sites.data.find((each) => each.user_id === row.user_id), from = site?.setup_completed_at;
     return dueFor(new Date(row.taken_at), from == null ? null : new Date(from), since, now).map((due) => ({ ...due, place: row.place, domain: site?.domain ?? null, userId: row.user_id }));
   });
   if (owed.length === 0) return [];

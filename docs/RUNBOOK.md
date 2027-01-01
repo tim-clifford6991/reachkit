@@ -219,14 +219,13 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `publish/retry` | cron `0 * * * *` | approves and sends the pages whose window has ended, a customer's first page at any hour (a site connected in the 07:30–08:30 UTC deploy pause too: the pause stops deploys, not this tick), then claims failed pages whose retry moment has come round, then runs the live check of every page published at least 24 hours ago with none recorded; under the switch a due check waits for the first tick after the release | ● |
 | `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; its `monday_mail` row in `ops_events` says where it stands | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
-| `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck free scan, cancellation mail, owed mails, destination health, and a cached report at its age or price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
+| `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck weekly scan, cancellation mail, owed mails, destination health, and a cached report at its price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
 | `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `job-days`, `page-html` (up to 96 batches, §8), `free-pages`, `waiting-pages`, then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
-| `scan/finish-reads` | event `scan/finish-reads` | sent by a free pass that stored a report with searches it chose and did not read (issue 1440): reads only those, once, inside the free cap the pass already spent from, and rewrites the report through `rescore_scan`. Step: `finish`; `degraded` where a search failed again, `skipped` / `no-subject` where the report has nothing left to finish. Log line `finish_reads` | ● |
-| `lead/first-page` | event `lead/first-page` | sent by `captureLead` after the insert: writes and mails that lead's free page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
+| `lead/first-page` | event `lead/first-page` | sent when a visitor asks for their free page: writes and mails that page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
-Three ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
-`publish/execute`, `scan/finish-reads`, `lead/first-page`. The other clock-triggered jobs have no event;
-two of them send `…/subject` events to their own per-site runs, so eleven functions are synced.
+Two ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
+`publish/execute`, `lead/first-page`. The other clock-triggered jobs have no event;
+two of them send `…/subject` events to their own per-site runs, so ten functions are synced.
 Every mail carries `Idempotency-Key: {kind}:{digest of the mail}:{UTC day}`, so a retried send,
 or the same ops alert from a later tick that day, is one mail.
 
@@ -236,7 +235,7 @@ or the same ops alert from a later tick that day, is one mail.
 `GET`, `POST` and `PUT`, but a `POST` is signature-verified by the SDK against
 `INNGEST_SIGNING_KEY`, so it cannot be called by hand. The product itself sends these
 events: `weekly/refresh/subject` with `first: true` when a setup completes (`src/app/(account)/setup/_setup/store.ts`) and on each checked change (`src/lib/scan/deep/remeasure.ts`), or `read: true` on *Read My Site Again Now*,
-`scan/finish-reads` after a free pass that left searches unread (`src/lib/scan/run.ts`), and `lead/first-page` for each new lead (`src/lib/mail/leads/capture.ts`).
+and `lead/first-page` for each free page asked for (`src/app/(public)/first-page/actions.ts`).
 
 #### The box's trigger: adding or forgetting a test site, its test write, clearing a report, and deleting one person's data
 
@@ -300,7 +299,7 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
 
 **The test customer** is another thing: one pretend customer, not a business, for walking the whole app at 0¢. Signed in at one of
 `OWNER_EMAILS`, open `/app/test-customer` and press Start. Follow the first address it shows in a private window, and give the mail
-address it shows wherever one is asked for: it walks the free first page as any visitor will, also while `FREE_PAGE.open` is off. Next runs the next timed step by moving the test customer's own dates. Delete purges it, once no page or scan is being made.
+address it shows wherever one is asked for: it walks the free first page as any visitor will. Next runs the next timed step by moving the test customer's own dates. Delete purges it, once no page or scan is being made.
 Its scans, topics and pages are copied when needed from reachkit.app's two newest finished weekly scans and its published pages, so
 it needs both to exist. A step with no stored result is named on the page and buys nothing. With Stripe's test values set (§2), its
 account is paid for with a test card from the free page; without them it opens as if paid. It proves neither a live payment nor how well
@@ -349,8 +348,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   that is the job working, not failing.
 - **An event job**: send the event with its payload, or *Replay* a past run. The payload keys are
   the job's `idempotencyKey` in `src/jobs/*.ts` — `publish/execute`
-  takes `draftId` and `destinationId`, `scan/finish-reads`
-  takes `scanId`. A delivery is deduplicated on those keys, so re-sending the same one is a no-op rather than a second run.
+  takes `draftId` and `destinationId`. A delivery is deduplicated on those keys, so re-sending the same one is a no-op rather than a second run.
 - **Next week's pass for one site, run now.** The owner sends `weekly/refresh/subject` from the
   Inngest dashboard with `{siteId, domain, zone, weekStart: <the site's next local Monday,
   YYYY-MM-DD>, at: <now, ISO>, early: true, key: "weekly:<siteId>:<weekStart>:early"}`. It is that
@@ -767,27 +765,6 @@ site's prompts name its place.
 United States. A pass reads it once for a site that serves one place and keeps the city's name on
 `sites.market.area`; clear `located` there to have the next pass read it again.
 
-### Free scans off production
-
-`npm run free-scan -- --env-file ../../.env.local --sites a.com,b.com` runs the free
-scan a stranger starts from the landing page on the named sites (#1438), on the same local database
-and with the same two keys as the panel (`scripts/local-run.mjs`): the slot is claimed as
-`POST /api/scan` claims it, one network per site, and the product's own
-`runScan({ domain, tier: "free" })` runs under its 50 s ceiling and 12¢ cap, raced against the
-route's request budget. Nothing is written to production.
-
-Per site it writes the score, the four drivers or why each is unmeasured, the locale and stated
-place, each question (its search, whether the results were read, where the site ranks, the AI
-Overview and whether it names or cites the site, the local pack), the rivals, the cost and the time
-to `.review/walk/free/<date>.json` and `<date>.md`. A second run on a date adds to that date's files.
-
-| Flag | Does |
-|---|---|
-| `--cap-cents <n>` | The whole run's ceiling. Default 100. A site is started only while 12¢ is left; past the cap every paid request is refused. |
-| `--recheck` | Buys nothing and starts no database: scores that date's stored scans again with the current code through the production re-score's path (`rescoreRow`), and writes `<date>.recheck.md`, the before and after. |
-| `--date YYYY-MM-DD` | The run's result files. Default today. |
-| `--keep` | Leaves the local database up. |
-
 ---
 
 ## 5. The kill switch
@@ -894,17 +871,17 @@ both functions from `service_role`: each run then fails soft into back-off. The 
 database's size against the plan's limit.
 Emptied rows free space inside the table, which later reads fill (§9, Returning freed disk).
 
-### Where the free scans and payments came from
+### Where the free pages and payments came from
 
 An outreach link carries an allow-listed channel tag (`/?ref=linkedin`, list in
-`src/lib/analytics/ref.ts`); a free scan started from it stores the tag in `scans.ref`, and a payment
+`src/lib/analytics/ref.ts`); a free page asked for from it stores the tag in `scans.ref`, and a payment
 counts under the tag of the scan its site was provisioned from. Untagged or scanless reads `(none)`.
 
 ```sql
--- free scans by channel, last 30 days
-select coalesce(ref, '(none)') as ref, count(*) as free_scans
+-- free pages by channel, last 30 days
+select coalesce(ref, '(none)') as ref, count(*) as free_pages
   from scans
- where tier = 'free' and not smoke
+ where tier = 'first_page'
    and created_at >= now() - interval '30 days'
  group by 1 order by 2 desc;
 

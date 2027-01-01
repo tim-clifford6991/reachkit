@@ -65,8 +65,6 @@ for (const [r, file] of [...specRoutes].sort(([a], [b]) => a.localeCompare(b))) 
 // means editing this one (this file is CODEOWNERS-owned, so that is an owner
 // change).
 const JOURNEYS = [
-  ["01-landing-to-report", "/ → /scan/{domain}: scan runs, report renders (JN-001, JN-006)"],
-  ["02-report-to-lead", "Email me the page → lead captured → first-page mail (JN-001)"],
   ["03-report-to-paid", "Start → Checkout → webhook → magic link → /setup (JN-002)"],
   ["04-setup-to-first-draft", "three decisions → deep pass → first draft in calendar (JN-002)"],
   ["05-daily-loop", "draft-ready → veto window → publish → +24h verify (JN-003)"],

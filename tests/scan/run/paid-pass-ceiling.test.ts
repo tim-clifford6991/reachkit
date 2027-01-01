@@ -98,13 +98,6 @@ vi.mock("@/lib/scan/store", async (importOriginal) => ({
   storeCurrentReport: (...a: unknown[]) => storeCurrentReport(...a),
 }));
 
-vi.mock("@/lib/scan/correction", () => ({
-  readCorrectionFacts: async () => null,
-  advanceCorrectionState: async () => true,
-  registerCorrectionRunner: () => undefined,
-  correctionRunner: () => null,
-}));
-
 vi.mock("@/lib/market/rivals/tracked", () => ({ trackedRivals: async () => null }));
 
 const anthropicCreate = vi.fn();

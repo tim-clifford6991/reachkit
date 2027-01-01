@@ -7,6 +7,9 @@
 // suppression and let the next delivery start a fresh sequence. The send step converges the label.
 import { leadStore } from "./store";
 
+/** Form only: one `@`, a dot in the domain, no whitespace. Deliverability is the send's question; anything stricter refuses real addresses. */
+export const ADDRESS_FORM = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+
 /** Three answers, not a boolean: a boolean would call an unreadable store "not suppressed" and mail someone who opted out. */
 export type SuppressionAnswer = "send" | "suppressed" | "unreadable";
 
