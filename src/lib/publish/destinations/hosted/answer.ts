@@ -12,9 +12,9 @@ type AddressJoin = {
   merged_into: string | null;
   drafts: { opportunities: { family: string | null; target_ref: string | null } | null } | null;
 };
-const ADDRESS_COLUMNS = "id, live_url, published_at, unpublished_at, merged_into, drafts(opportunities(family, target_ref))";
+export const ADDRESS_COLUMNS = "id, live_url, published_at, unpublished_at, merged_into, drafts(opportunities(family, target_ref))";
 
-function toAddressRow(row: AddressJoin): AddressRow {
+export function toAddressRow(row: AddressJoin): AddressRow {
   const opportunity = row.drafts?.opportunities ?? null;
   return {
     id: row.id,

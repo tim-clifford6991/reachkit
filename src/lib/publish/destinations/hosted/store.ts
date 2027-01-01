@@ -389,7 +389,7 @@ export async function draftAsPage(a: {
       published_at: at.toISOString(),
       unpublished_at: null,
       sites: draft.sites,
-      drafts: { ...draft, opportunities: draft.opportunities ?? { target_query: "", business_fit: null } },
+      drafts: { ...draft, opportunities: { target_query: draft.opportunities?.target_query ?? "", business_fit: draft.opportunities?.business_fit ?? null } },
     },
     a.host
   );
