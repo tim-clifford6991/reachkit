@@ -9,27 +9,17 @@ vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: crea
 setEnvFixture();
 const { llm } = await import("../../src/lib/llm/index");
 const { BRIEF_SCHEMA, readBrief } = await import("../../src/lib/market/infer/brief");
-const { phraseQuestions, templateQuestions } = await import("../../src/lib/market/questions/phrase");
 const { FACT_CHANGE_CALL, FACT_CORRECTION_GROUP, INFERENCE_MAX_OUTPUT_TOKENS, MARKET_TERMS } = await import("../../src/lib/config/constants");
 
 it.each([["max_tokens", "cut_off"], ["refusal", "refusal"]])("stop_reason %s: one call, a schema-valid answer refused, logged %s", async (stop, kind) => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   createMock.mockReset().mockResolvedValue({ ...toolUseMessage({ page: "half" }, 100, 8192, "generate_fix"), stop_reason: stop });
-  const got = await llm(fakeCostContext().ctx, { site: "generate.write_free", tier: "writer", input: { page: "p" }, schema: z.object({ page: z.string() }) });
+  const got = await llm(fakeCostContext().ctx, { site: "generate.write", tier: "writer", input: { page: "p" }, schema: z.object({ page: z.string() }) });
   expect(createMock).toHaveBeenCalledTimes(1);
   expect(got).toMatchObject({ kind: "unmeasured", reason: "undeterminable" });
   const lines = log.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>);
   expect(lines).toContainEqual(expect.objectContaining({ failure: "parse", parseFailure: kind, retryExhausted: "deterministic" }));
   log.mockRestore();
-});
-
-it("a wording answer cut off at the limit is asked once, and every search keeps its template question", async () => {
-  vi.spyOn(console, "log").mockImplementation(() => {});
-  const selected = ["emergency plumber", "boiler repair"].map((keyword, i) => ({ keyword, rank: i + 1 })) as unknown as Parameters<typeof templateQuestions>[0] & Parameters<typeof phraseQuestions>[1]["selected"];
-  const cut = { questions: [{ id: "q1", text: "Who can fix a burst pipe tonight?" }] };
-  createMock.mockReset().mockResolvedValue({ ...toolUseMessage(cut, 900, INFERENCE_MAX_OUTPUT_TOKENS["question-phrasing"], "question-phrasing"), stop_reason: "max_tokens" });
-  expect(await phraseQuestions(fakeCostContext().ctx, { selected })).toMatchObject({ kind: "measured", value: templateQuestions(selected) });
-  expect(createMock).toHaveBeenCalledTimes(1);
 });
 
 const words = (n: number): string => Array(n).fill("Wettbewerbs").join(" ");

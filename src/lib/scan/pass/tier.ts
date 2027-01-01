@@ -6,46 +6,26 @@ import type { Tier } from "../report";
 // ── Tier as a parameter ─────────────────────────────────────────────────
 
 export interface TierParameters {
-  /** Which of the four caps the pass spends against (§6.1). */
+  /** Which cap the pass spends against (§6.1). */
   cap: CapName;
-  /** §6.4: live mode only where a human is waiting; everything scheduled runs on the standard queue. It is AI Mode's surface: Google organic reads are all queued (`serpPriority`). */
+  /** §6.4: live mode only where a human is waiting; everything scheduled runs on the standard queue. It is AI Mode's surface: Google organic reads are all queued. */
   serpMode: "live" | "std";
-  /** The queue priority of this tier's Google organic reads: none is live, since the live surface failed where queued tasks answered in seconds.
-   *  `high` hides each result's address behind a Google redirect, and a paid pass reads addresses. */
-  serpPriority: "high" | "normal";
-  /** How often this tier asks the queue whether a Google read is ready. */
-  serpPollMs: number;
-  /** §6.2: the question-SERPs count Google's actual AI answers at every tier; without it most AI Overviews came back with no sources. */
-  asyncAiOverview: boolean;
   /** The pass's time ceiling in seconds: `paidPassCeilingS`, which fits its job invocation. */
   ceilingS: number;
   /** How many of the twelve are bought at once: one wave at every tier, since a queued read costs its wait whether one task is posted or twelve. */
   serpFanout: number;
   /** A first pass adopts the row `claimOnboardingPass` holds for the site, and never inserts a second. */
   adoptsClaim: boolean;
-  /** §6.3's paid list buys `ranked_keywords`@100 ×rivals monthly.
-   *  The monthly cadence is the cache window's (`CACHE_WINDOWS_D.rival`), not a second schedule: a weekly pass inside it spends nothing. */
-  sizesRivals: boolean;
   /** How many tracked rivals one pass of this tier sizes again when their 30 days are up; `null` sizes every one due. */
   rivalResizes: number | null;
-  /** §6.2's paid battery (ChatGPT std + AI Mode std, the AI Overview riding the SERP), bought per question inside `asking_the_twelve`.
-   *  A parameter, not a branch. `aiMode` and `llmScraper` also refuse under a `FREE` cost context. */
-  battery: boolean;
   /** §6.4's SERP window for this tier's target SERPs: "SERPs 30d (except the weekly target re-check)". A tier's fact, passed down to `serpOrganic`.
    *  At 30 days a weekly pass would be served a cached SERP wearing this week's date (`CACHE_WINDOWS_D.serpWeeklyRecheck`); passes a human waits for buy at 30. */
   serpWindowDays: number;
-  /** Thin markets: how many `keyword_suggestions` beyond the first seed a pass short of twelve may buy, at most `SELECTION.maxExtraSeeds`, inside its cap.
-   *  On the free path, where a new site's seed can answer nothing, they are paid from the purse shared with the twelve, and only while `affordsSeed`. */
+  /** Thin markets: how many `keyword_suggestions` beyond the first seed a pass short of twelve may buy, at most `SELECTION.maxExtraSeeds`, inside its cap and only while `affordsSeed`. */
   extraSeeds: number;
-  /** When the seed ladder stops buying. `twelve`: twelve questions at the first volume step. `questions`: the free path stops once it has
-   *  `SELECTION.freeLadderMinQuestions` at any step, so its 12¢ goes to the report a visitor reads rather than a fuller twelve. */
-  ladderStopsAt: "twelve" | "questions";
   /** How the owner hears of a pass that found too little market: `immediate` mails at once (a site's first pass), `digest` joins the Monday digest
-   *  (`./weekly/market-digest`), `none` has no site to speak of. */
-  marketTooSmallAlert: "immediate" | "digest" | "none";
-  /** Whether the number of questions is decided by the money left: true on the free path, whose ladder and twelve share one purse,
-   *  so no question is shown without a SERP. Paid tiers buy all twelve, bounded by their ceiling. */
-  questionsFitThePurse: boolean;
+   *  (`./weekly/market-digest`). */
+  marketTooSmallAlert: "immediate" | "digest";
   /** The wall clock one question's SERP request may hold, carried per call so each tier can have its own figure.
    *  `VENDOR.paidSerpAbortMs`, never past the pass's ceiling (`serpAbortFor`). */
   serpAbortMs: number;
@@ -61,9 +41,6 @@ export interface TierParameters {
   batteryOnTheTwelve: boolean;
   /** Whether the pass asks the site's tracked buyer prompts (`TRACKED_PROMPTS.ENGINES` × `RUNS`): the weekly pass alone, since the measure is a weekly rate. */
   trackedPrompts: boolean;
-  /** Whether the pass measures in the town its home page states: the free pass, which has no stored place or market call. A paid pass re-checks the site's market before seeding and measures
-   *  the one that stands, in the place that conclusion settled; a founder's category stands. */
-  measuresStatedPlace: boolean;
   /** The cents of the cap the stages leave for the typing after the stored report. */
   pricingReserveC: number;
   /** The cents of the cap the pass and the spend on its stored report leave for the week's steps after them (`WEEK_AFTER_C`). */
@@ -77,27 +54,19 @@ export const TIER_PARAMETERS: Readonly<Record<PassTier, TierParameters>> = Objec
   weekly: Object.freeze({
     cap: "WEEK",
     serpMode: "std",
-    serpPriority: "normal",
-    serpPollMs: VENDOR.stdQueuePollIntervalS * 1000,
-    asyncAiOverview: true,
     ceilingS: TIMING.paidPassCeilingS,
     serpFanout: PAID_SERP_FANOUT,
     adoptsClaim: false,
-    sizesRivals: true,
     rivalResizes: WEEKLY_RIVAL_RESIZES,
-    battery: true,
     serpWindowDays: CACHE_WINDOWS_D.serpWeeklyRecheck,
     extraSeeds: SELECTION.maxExtraSeeds,
-    ladderStopsAt: "twelve",
     marketTooSmallAlert: "digest",
-    questionsFitThePurse: false,
     serpAbortMs: VENDOR.paidSerpAbortMs,
     pageQuestions: true,
     askReserveS: TIMING.paidPassAskReserveS,
     marketPrompts: 0,
     batteryOnTheTwelve: false,
     trackedPrompts: true,
-    measuresStatedPlace: false,
     pricingReserveC: PRICING_RESERVE_C,
     afterC: WEEK_AFTER_C,
   }),

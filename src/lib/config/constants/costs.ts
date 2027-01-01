@@ -2,15 +2,10 @@
 
 // ── Price book, caps, battery, location — BUILD §6.1
 export const PRICE_BOOK = Object.freeze({
-  RANKED_FREE_ROWS: 50, RANKED_FREE_COST_C: 1.8,
   RANKED_PAID_ROWS: 300, RANKED_PAID_COST_C: 4.8,
   RANKED_RIVAL_ROWS: 100, RANKED_RIVAL_COST_C: 2.4,
   SUGGESTIONS_COST_C: 1.8,
   SERP_LIVE_C: 0.2, SERP_STD_C: 0.06,
-  /** The queue at the vendor's high priority (SPEC §6): twice the normal
-   *  queue's price, charged on each task posted. A free scan's and a first
-   *  pass's Google reads. */
-  SERP_STD_HIGH_C: 0.12,
   /** Pages of ten the vendor adds to every organic read, whatever its depth, to check it for swapped results. */
   SERP_REPAIR_PAGES: 1,
   /** Google News, live, ten results (SPEC §7): the vendor's own charge, 0.2 cents a call. */
@@ -46,7 +41,7 @@ export const PRICE_BOOK = Object.freeze({
  *  ledger in one call, and a site-local day would make "today" mean two
  *  different windows inside a single refusal. */
 export const CAPS = Object.freeze({
-  FREE_C: 12, DEEP_C: 150,
+  DEEP_C: 150,
   /** SPEC §6 *Weekly cap*: everything a site's week buys (the pass, the judgement of its topics, the Monday research, market changes and
    *  the hot offer) spends from this one sum; only `WEEK_AFTER_C` is held for the steps after the pass. */
   WEEK_C: 75,
@@ -185,8 +180,6 @@ export const INFERENCE_MAX_RETRIES = 0 as const;
  * Each figure is the smallest the site's schema can need with headroom, at
  * ~4 chars per token, so a long answer cannot spend the call's time budget
  * and leave none for the retry:
- * - `question-phrasing` — at most `BATTERY.QUESTIONS` `{ id, text }`
- *   pairs of one question each: ~30 a pair, ~360 needed.
  * - `generate.write` — a whole page in parts (SPEC §7).
  * - `generate.fit_check` — `{ suspected: { index, claims, of, nearest, supported }[] }`, at most 15 of ~80 each: a
  *   cut-off answer is no answer, and every sentence of the business would then be dropped. */
@@ -218,7 +211,6 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   "first-page.check": 3600,
   /** Five questions of ~120 with their passages and pages and three open ones, more in German. */
   "tool.faq": 1600,
-  "question-phrasing": 700,
   /** One topic asked against the others: `{ same, stops }`, one index or null and ~4 for each stopped one named, so ~50 in all. */
   "topic-same-question": 300,
   /** The week's one judgement of at most `TOPIC_JUDGE.shown` topics: their order (~300), ~180 for each of the `TOPIC_JUDGE.detailed`
@@ -233,11 +225,6 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    * 36¢ reserved a write: research ~15¢ + write ~36¢ + fit ~1.3¢ is ~52¢; a retry fits
    * `CAPS.DRAFT_C`. */
   "generate.write": 12288,
-  /** The lead's free first page (SPEC §2): the same write call, sized so the
-   *  seam's reservation — two attempts — fits `CAPS.FREE_C`. 3 072 tokens is
-   *  a page of about 1,800 words in parts; a lead's page is a Q&A or a
-   *  documentation page, at most 1,500. */
-  "generate.write_free": 3072,
   /** The claims read off at most `RESEARCH.pagesPerCall` public pages: `RESEARCH.claimsPerCall` quotations of at
    *  most `RESEARCH.claimWords` words with their labels, ~140 each, and a label a page. One cut off all the same is
    *  asked again as two halves (`readClaims`). */
@@ -286,7 +273,7 @@ export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFEREN
     "site-knowledge": 0,
   });
 
-/** A call site whose whole call may outlast its tier's `INFERENCE_TIMEOUT_MS`, in milliseconds; none is on the free scan's path. */
+/** A call site whose whole call may outlast its tier's `INFERENCE_TIMEOUT_MS`, in milliseconds. */
 export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
   "tool.faq": 25_000,
   "site-knowledge": 40_000,
@@ -319,7 +306,6 @@ export const INFERENCE_REUSE_D: Readonly<Partial<Record<keyof typeof INFERENCE_M
   "first-page.names": 7,
   "first-page.write": 7,
   "first-page.check": 7,
-  "question-phrasing": 30,
 });
 
 export const CACHE_WINDOWS_D = Object.freeze({
@@ -378,16 +364,11 @@ export const VENDOR = Object.freeze({
   serpDepth: 10,
   stdQueuePollIntervalS: 10,
   stdQueueDeadlineMin: 45,
-  /** How often a pass somebody is waiting for asks whether its queued Google
-   *  read is ready (SPEC §6). High-priority tasks are ready 3–25 s after they
-   *  are posted, so ten seconds between asks would spend most of a free scan's
-   *  wait not looking. A `task_get` is free. */
-  waitedQueuePollIntervalS: 2,
   /** The wall clock one vendor request may hold, in milliseconds. Every call
    *  takes this unless its call site names another. */
   requestAbortMs: 10_000,
   /** SPEC §6: what a paid pass's SERP request may hold. Live reads answer in 6–10 s and a share of
-   * them pass the 10 s bound, each billed. A free scan keeps `requestAbortMs`. */
+   * them pass the 10 s bound, each billed. */
   paidSerpAbortMs: 30_000,
   /** A news read whose Google `goto` links the vendor resolves: that adds at least 40 s, up to 260 s. Held under the job
    *  step's 300 s with room for the pages and judgement after it. */

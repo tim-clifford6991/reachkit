@@ -417,12 +417,11 @@ export const MAIL_COPY = Object.freeze({
   "mail.ops.incident.fact.cause": "Cause",
   "mail.ops.incident.untold-days-week": "These days had no page, and no alert went out for them. Each shows the site, the date and the recorded cause.",
   // What the week cost, on the same Monday digest.
-  "mail.ops.incident.costs-week": "What last week cost. Each site lists the average cost of one measurement and of one page written, stopped pages included, with how many there were. Free scans and smoke tests are counted apart.",
+  "mail.ops.incident.costs-week": "What last week cost. Each site lists the average cost of one measurement and of one page written, stopped pages included, with how many there were. Free first pages are counted apart.",
   "mail.ops.incident.fact.cost-measurement": "Cost per measurement",
   "mail.ops.incident.fact.cost-page": "Cost per page written",
   "mail.ops.incident.fact.cost-site": "Site total",
-  "mail.ops.incident.fact.cost-free-scans": "Free scans (total × count)",
-  "mail.ops.incident.fact.cost-smoke-tests": "Smoke tests (total × count)",
+  "mail.ops.incident.fact.cost-free-first-pages": "Free first pages (total × count)",
   "mail.ops.incident.fact.cost-total": "Week total, all spend",
   // The week's Google SERP reads that timed out.
   "mail.ops.incident.fact.serp-timeouts": "Google SERP reads that timed out (timed out / all)",

@@ -5,13 +5,12 @@ import { addressesOf, domainOf, ownOf, type Own } from "@/lib/host";
 import {
   cellForAnswer,
   engineColumns,
-  overviewCellFor,
   type AiAnswersCard,
   type BatteryAnswers,
   type EngineCell,
 } from "@/lib/market/questions/matrix";
 import { rivalsNamed } from "@/lib/market/prompts/answer";
-import type { Question } from "@/lib/market/questions/phrase";
+import type { Question } from "@/lib/market/questions/template";
 import type { MarketSet } from "@/lib/market/questions/market-set";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
@@ -26,7 +25,7 @@ import { fromStored } from "@/lib/presentation/generated";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
-import type { MarketAiAnswer, MarketSerp } from "@/lib/market/views";
+import type { MarketAiAnswer } from "@/lib/market/views";
 import type { PageQuestionCandidate } from "@/lib/market/questions/tracked";
 import type {
   AiAnswersSection,
@@ -154,40 +153,12 @@ function withRivals(
   });
 }
 
-type SerpRead = Measured<MarketSerp> | undefined;
-
-/** What a result's AI Overview said, for `withRivals`. */
-function overviewSaid(serp: SerpRead): { text?: string; citedDomains: readonly string[] } | undefined {
-  return serp === undefined || serp.kind === "unmeasured" ? undefined : { text: serp.value.aiOverview.text, citedDomains: serp.value.aiOverview.referenceDomains };
-}
-
-/** The result is bought for the page's own search, so its rows are kept for the page's place, not only its AI cell. */
-function organicOf(serp: SerpRead): PageQuestionRow["organic"] {
-  if (serp === undefined || serp.kind === "unmeasured") return null;
-  return serp.value.organic.flatMap((row) =>
-    typeof row.url === "string" && row.url !== "" ? [{ url: row.url, position: row.position, ...(row.title ? { title: row.title } : {}) }] : []
-  );
-}
-
-/** What a result or an answer read after the pass is read for. */
+/** What an answer read after the pass is read for. */
 export interface LateReading {
   ownDomain: Own;
   siteName: string | null;
   town?: string;
   rivals: readonly { name: string; domain: string }[] | null;
-}
-
-/** A stored page question with its Google result read after the pass: only what that result says changes, and the battery's columns stand. */
-export function withLateSerp(
-  row: PageQuestionRow,
-  serp: Measured<MarketSerp>,
-  a: LateReading
-): PageQuestionRow {
-  const cell = overviewCellFor(serp, a.ownDomain, a.siteName, a.town);
-  const engines = row.engines.map((engine) =>
-    engine.engine === "ai_overview" ? withRivals([{ engine: engine.engine, cell }], [overviewSaid(serp)], a.ownDomain, a.rivals)[0]! : engine
-  );
-  return { ...row, cell, engines, organic: organicOf(serp) };
 }
 
 /** A stored page question with one engine's answer read after the pass: only that column changes, and only where it held no answer. */

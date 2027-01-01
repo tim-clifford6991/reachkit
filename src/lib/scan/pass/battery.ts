@@ -5,7 +5,7 @@ import type { BatteryAnswers, BatteryEngine } from "@/lib/market/questions/matri
 import { unmeasured, type Measured } from "@/lib/measure/measured";
 import { aiMode, llmScraper } from "@/lib/vendors/dataforseo";
 import type { AiAnswer } from "@/lib/vendors/dataforseo/types";
-import { attempt, cacheScope, failed, localeOfPass, noBattery, serpAbortFor, type StageArgs, untilCeiling } from "./sections";
+import { attempt, cacheScope, failed, localeOfPass, serpAbortFor, type StageArgs, untilCeiling } from "./sections";
 
 /** §6.2's paid battery for one question: ChatGPT (LLM Scraper) and Google AI Mode; the AI Overview came with the SERP at 0¢ extra.
  *  The ceilings are re-checked before each call (§6.5); an engine the ceiling arrives before is `not_attempted`.
@@ -18,7 +18,6 @@ export async function askTheBattery(
   watch: EngineWatch
 ): Promise<BatteryAnswers> {
   const { bounds, cost, parameters } = a;
-  if (!parameters.battery) return noBattery(at);
 
   // Both engines at once: one engine's queue wait never delays the other's answer.
   const [chatgpt, mode] = await Promise.all([

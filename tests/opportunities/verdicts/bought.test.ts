@@ -6,10 +6,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { weekMeasurementsFrom } from "../../../src/lib/opportunities/verdicts/measurements";
 import { placeOf, type PageReading } from "../../../src/lib/measure/page-reading";
 import { judgeWeek } from "../../../src/lib/opportunities/verdicts/judge";
-import { pageQuestionsSectionOf, withLateSerp } from "../../../src/lib/scan/sections";
+import { pageQuestionsSectionOf } from "../../../src/lib/scan/sections";
 import { measured } from "../../../src/lib/measure/measured";
 import type { StoredReport } from "../../../src/lib/scan/report";
-import { serp } from "../fixtures";
 import { AT, DOMAIN, SITE_ID, WEEK, fakeStore, pageOf, readingAt, releaseStore, reportWithOwnPlace } from "./harness";
 
 afterEach(releaseStore);
@@ -28,8 +27,7 @@ function weekWithPageSerp(organic: { position: number; url: string }[], over: Pa
     ownDomain: DOMAIN,
     measuredAt: AT,
   });
-  const result = measured(serp({ organic: organic.map((row) => ({ ...row, domain: new URL(row.url).hostname, title: "A page" })) }), AT);
-  const pageQuestions = section && { ...section, rows: section.rows.map((row) => ({ ...withLateSerp(row, result, { ownDomain: DOMAIN, siteName: null, rivals: null }), depth: 100 })) };
+  const pageQuestions = section && { ...section, rows: section.rows.map((row) => ({ ...row, organic, depth: 100 })) };
   // A site the keyword database holds no ranked row for: its rows are
   // complete, and silent.
   return { ...reportWithOwnPlace(null, { ownRanked: measured(0, AT), ownRankedRows: [] }), pageQuestions, ...over };

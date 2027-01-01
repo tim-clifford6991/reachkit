@@ -59,7 +59,6 @@ const JOB: Readonly<Record<JobId, CopyKey>> = Object.freeze({
   "lead/first-page": "ops.digest.job.lead-first-page",
   "account/maintenance": "ops.digest.job.maintenance",
   "account/daily": "ops.digest.job.daily",
-  "scan/finish-reads": "ops.digest.job.finish-reads",
 });
 
 const said = (detail: string): Line => ({ text: DETAIL, vars: { detail } });

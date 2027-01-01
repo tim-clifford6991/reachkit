@@ -21,7 +21,7 @@
 // This module reads and does not measure: no vendor, no cost context, no
 // clock. `sizeRivals` is what spends.
 import { dbAdmin } from "@/lib/db";
-import { registrableDomain } from "./domains";
+import { domainsOf } from "../infer/stored";
 
 /**
  * The domains one site tracks, in the order the customer chose them, or
@@ -44,18 +44,5 @@ export async function trackedRivals(siteId: string): Promise<readonly string[] |
   const row = data?.[0];
   if (row === undefined) return null;
 
-  const stored = row.competitors;
-  // The column is `not null default '[]'::jsonb`, so anything else is a
-  // value the schema does not admit — read as the empty list rather than
-  // guessed at.
-  if (!Array.isArray(stored)) return [];
-
-  const domains: string[] = [];
-  for (const entry of stored) {
-    if (typeof entry !== "string") continue;
-    const domain = registrableDomain(entry);
-    if (domain === null || domains.includes(domain)) continue;
-    domains.push(domain);
-  }
-  return domains;
+  return domainsOf(row.competitors);
 }

@@ -31,12 +31,12 @@ export const SELECTION = Object.freeze({                    // BUILD §6.7 step 
    *  `volumeFloorPerMonth`; the last is never below 10. */
   volumeSteps: Object.freeze([50, 20, 10] as const),
   /** SPEC §6 thin markets: at most this many extra `keyword_suggestions`
-   *  purchases per pass, inside that pass's own cap — the free scan's too. */
+   *  purchases per pass, inside that pass's own cap. */
   maxExtraSeeds: 3,
-  /** SPEC §2: the free scan's ladder keeps buying seeds while it holds fewer
+  /** A pass keeps buying seeds while it holds fewer
    *  questions than this and its purse still affords one, so one SERP that
    *  times out cannot leave the whole report with no score. */
-  freeLadderMinQuestions: 4,
+  ladderMinQuestions: 4,
   intentWeights: Object.freeze({ decision: 3, solution: 3, problem: 2, informational: 1 } as const),
   maxRivalBrand: 3, maxHowTo: 2,
   /** SPEC §6 right-sizing: while the site's demand ceiling sits at its

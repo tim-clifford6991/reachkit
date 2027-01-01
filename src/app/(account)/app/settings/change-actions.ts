@@ -178,7 +178,7 @@ export async function saveWritingVoiceAction(form: FormData): Promise<void> {
  * carries no origin, and origin is setup's fact — the suggestion-clearing on a domain change — not
  * a settings one. A rival added here was typed here, so nothing is invented by saying so. */
 function editable(rivals: readonly string[]): RivalSet {
-  return rivals.map((domain) => ({ domain, origin: "typed" as const }));
+  return rivals.map((domain) => ({ domain }));
 }
 
 /**
@@ -207,7 +207,6 @@ export async function addRivalAction(form: FormData): Promise<MarketChangeState>
   const domain = registrableDomain(value);
   const added = addRival(editable(answers.rivals), {
     domain,
-    origin: "typed",
     ownDomain: registrableDomain(answers.domain),
     resolves: domain === null ? false : await websiteResolves(domain),
   });

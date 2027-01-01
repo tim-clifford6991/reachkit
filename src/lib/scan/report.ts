@@ -1,24 +1,21 @@
 // BUILD §4.1, §6.3: the stored report, declared once, and the one read of it (`readCurrentReport`).
-// The blob is what `/scan/{domain}` renders and what the pass recorded: the record half (market, twelve, SERPs, rivals, coherence) is read by
-// the correction, by a deep pass reusing a fresh free scan inside its cache windows (§6.4), and by anyone reproducing a report.
+// The blob is what `/scan/{domain}` renders and what the pass recorded: the record half (market, twelve, SERPs, rivals) is read by
+// the late reads and by anyone reproducing a report.
 // A section that could not be produced is present and says so: `null` for the screen's, `unmeasured` for the record's; never an absent key.
 // The engines' own prose is never stored: only whether an engine answered and whom it named.
 // Each fact has one home. The category is `market`'s (`categoryOf`). The twelve keep two shapes: `questions` is the measurement, and
 // `aiAnswers.rows[].question` the screen's projection behind `GeneratedText`, written only by `storedQuestionOf` at assembly.
-// `coherence` is a member of the blob, not of `MarketSet`.
 // Only the current version is read (`readStoredReport`); a new version needs its own step that rewrites the stored reports first.
 import { measuredLocale, type Country, type Locale } from "@/lib/locale/locales";
 import { AI_READER_AGENTS, type PROMPT_ENGINES } from "@/lib/config/constants";
 import type { AccessRules } from "@/lib/egress/types";
 import type { SiteIssuesSection } from "@/lib/site-issues/types";
-import type { CoherenceVerdict } from "@/lib/market/coherence/check";
-import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { EngineCell } from "@/lib/market/questions/matrix";
 import type { MarketSet } from "@/lib/market/questions/market-set";
 import type { PromptKind } from "@/lib/market/prompts/generate";
 import { questionsAsked } from "@/lib/market/prompts/rate";
 import type { AnswerStatement } from "@/lib/market/prompts/misstated-types";
-import type { Question } from "@/lib/market/questions/phrase";
+import type { Question } from "@/lib/market/questions/template";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import type { RivalSize } from "@/lib/market/rivals/size";
 import type { PresenceCard } from "@/lib/market/rivals/presence";
@@ -90,8 +87,8 @@ export interface AiAnswersSection {
   rivals: readonly { domain: string; cells: readonly AnswerCell[] }[];
   /** One row per question. `cell` is the AI-Overview column the card renders; `engines` is §6.2's three columns with that cell first. */
   rows: readonly { question: StoredQuestion; cell: AnswerCell; engines: readonly EngineCell[] }[];
-  /** Which AI answers this card could see, a state the disclosure renders: the free twelve count Google's actual AI answers (`async_included`);
-   *  a market correction buys none within the 12¢ cap, so its card counts only what Google had cached (`cached_only`). */
+  /** Which AI answers this card could see, a state the disclosure renders: Google's actual AI answers (`async_included`), or on older reports
+   *  only what Google had cached (`cached_only`). */
   coverage: "async_included" | "cached_only";
   /** When the answers on this card were bought where this pass did not buy them (a re-scan answered from `fetches` inside §6.4's window),
    *  carried from the ledger row through the SERP and card. The oldest such date, so the card never claims an answer is fresher than it is;
@@ -178,8 +175,6 @@ export interface StoredReport {
   /** False where `stoppedReason` is a ceiling or a failure. */
   complete: boolean;
   stoppedReason: StoppedReason;
-  /** The re-scan control reads this: an offer made once, which does not chain. */
-  fromIncompleteRescan: boolean;
 
   verdict: Verdict;
   /** Which answer readers the home document's access rules block, in the pinned list's order (training crawlers are not in it).
@@ -193,7 +188,6 @@ export interface StoredReport {
   freePage: FreePageSection | null;
 
   // ── The record: what the pass measured, not what the screen renders ────
-  // Read by the correction, a deep pass's reuse of a fresh free scan (§6.4), and anyone reproducing a report.
 
   /** §6.7 steps 1–2: the profile, the measured market and its size, which fail together, so one `Measured` wraps the set. */
   market: Measured<MarketSet>;
@@ -220,11 +214,7 @@ export interface StoredReport {
   robots: Measured<AccessRules>;
   /** SPEC §9's nine technical-issue checks over the crawled pages. `null` only on a report older than the checks; a pass that ran them carries reasons. */
   siteIssues: SiteIssuesSection | null;
-  /** §6.7 step 5. Unwrapped: it already carries its own failure arm, and a wrapper would give consumers two `unknown`s. */
-  coherence: CoherenceVerdict;
-  /** The correction state, stored on the scan row too. */
-  correctionState: CorrectionState;
-  /** The category this pass measured under: the confirmed one it was handed (`readSiteCategory`, or the correction's), or `null` where it seeded from the profile.
+  /** The category this pass measured under: the confirmed one it was handed (`readSiteCategory`), or `null` where it seeded from the profile.
    *  Stored, not derived, because `categoryOf(market)` is the inferred category; the pending-change comparison (`measuredAnswers`) reads only this.
    *  `null` on older reports, which claims nothing. */
   measuredCategory: string | null;
@@ -241,8 +231,6 @@ export interface StoredReport {
   /** `search` where the market, questions and AI answers were read from the site's appearance in search because bot protection kept the reader off.
    *  The report says so in one line. */
   marketFrom?: "search";
-  /** A free pass stored this report with chosen searches unread, and `scan/finish-reads` is reading them: how many and since when; its write nulls it. */
-  finishingReads?: { searches: number; since: Date } | null;
   /** True where a cap or ceiling refused a paid call of the pass, so its late reads never make it `done`. Absent on a report stored before it was kept. */
   capRefused?: boolean;
   /** Where the re-score rewrote this report with the current code: when, at which commit, and the columns as first stored, so it can be undone. */
@@ -258,7 +246,7 @@ export interface ReportLocale extends Locale {
    *  without the measured one (`marketsServed`). Absent where it declares
    *  none, and on every report read before it was counted. */
   alsoServes?: readonly string[];
-  /** Which evidence named the town a free scan measured in (`PLACE_FROM`). Absent where none, or a paid pass settled the place. */
+  /** Which evidence named the town a free scan measured in, strongest first. Absent where none, or a paid pass settled the place. */
   placeFrom?: "address" | "area_served" | "address_text" | "page_text";
   /** `default` where the pass read neither the home page nor a country in the address, so it measured in the default, guessed. */
   basis?: "default";
@@ -283,8 +271,6 @@ export interface PromptAnswer {
   linked: boolean;
   ownUrls: readonly string[];
   rivals: readonly string[];
-  /** The cited addresses that hold "alternative": buyers asking it were shown a rival's alternatives. Absent where none, and on older answers. */
-  alternatives?: readonly string[];
   /** The pages it cited on other sites, their homes left out. Absent where none, and on an answer no pass or re-score has read since. */
   cited?: readonly string[];
   /** The prices, counts and countries it gave the business, each with the few words around it. Absent where none, and on older answers. */
@@ -403,11 +389,9 @@ export async function readSiteReport(a: { siteId: string; domain: string }): Pro
 
 /** The domain's one public report, its newest finished free scan, or `null`: a customer's paid scan is read through `readSiteReport` alone. */
 export async function readCurrentReport(domain: string): Promise<StoredReport | null> {
-  const row = await oneScan<{ report: unknown; correction_state: CorrectionState }>("report, correction_state", "domain", domain);
-  const report = reportOrNone(row?.report);
-  if (!row || report === null) return null;
-  // Bot-protection pages read as unmeasured. The correction's state is the row's: it moves after the blob, which keeps the state it was stored with.
-  return readPastProtection({ ...report, correctionState: row.correction_state });
+  const report = reportOrNone((await oneScan<{ report: unknown }>("report", "domain", domain))?.report);
+  // Bot-protection pages read as unmeasured.
+  return report === null ? null : readPastProtection(report);
 }
 
 /** One scan's own stored report by id, or `null`, for a step after the pass that stored it; not the current report, which a later pass may have replaced. */

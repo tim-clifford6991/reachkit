@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { byDemand, comparisonsOf, keywordsOwed } from "@/lib/market/infer/demand";
 import type { BrandDemand, MarketConclusion } from "@/lib/market/infer/types";
 import { measuredMarketOf, neverMeasured } from "@/lib/market/questions/measured";
-import { isCategoryName, withoutCategoryBrands, withoutCategoryNames, type MarketNames } from "@/lib/market/rivals/category-name";
+import { isCategoryName, withoutCategoryNames, type MarketNames } from "@/lib/market/rivals/category-name";
 import { rivalBrandOnly } from "@/lib/opportunities/derive/topics";
 import { judgeQuery, type SiteResult } from "../../../scripts/panel/checks";
 import stored from "../fixtures/tattly-panel-2026-10-09.json";
@@ -59,7 +59,8 @@ describe("a name that is only the category's words — German", () => {
 describe("tattly.com's stored market, read again", () => {
   const before = stored.market as unknown as MarketConclusion;
   const rivals = withoutCategoryNames(before.rivals, before, "en");
-  const demand = withoutCategoryBrands(before.demand, before, { own: ["tattly"], language: "en" }) as BrandDemand;
+  // What a pass reads now: no rival is called by the category's words, so no volume is read under them.
+  const demand: BrandDemand = { ...before.demand!, brands: Object.fromEntries(Object.entries(before.demand!.brands).filter(([name]) => name !== "temporary tattoos")) };
   const after: MarketConclusion = { ...before, rivals: byDemand(rivals, demand), demand };
 
   it("holds the rival the pass called by the category's name", () => {
@@ -73,9 +74,7 @@ describe("tattly.com's stored market, read again", () => {
     expect(rivals.filter((r) => r.domain !== "temporarytattoos.com")).toEqual(before.rivals.slice(1));
   });
 
-  it("reads no brand volume under the category's words, and buys none", () => {
-    expect(Object.keys(demand.brands)).not.toContain("temporary tattoos");
-    expect(Object.keys(demand.brands)).toHaveLength(Object.keys(before.demand?.brands ?? {}).length - 1);
+  it("owes no brand volume under the category's words", () => {
     expect(keywordsOwed({ demand, rivals, own: ["tattly"], at: new Date(demand.at) })).toEqual([]);
   });
 
@@ -112,6 +111,5 @@ describe("tattly.com's stored market, read again", () => {
   it("changes nothing where no name is the category's", () => {
     const others = before.rivals.slice(1);
     expect(withoutCategoryNames(others, before, "en")).toEqual(others);
-    expect(withoutCategoryBrands(demand, before, { own: ["tattly"] })).toBe(demand);
   });
 });

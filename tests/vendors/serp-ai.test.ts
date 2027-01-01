@@ -283,51 +283,6 @@ describe("owner B2 — a page's own search is read deeper, billed per page of te
   });
 });
 
-describe("issue 1352 — a queued read somebody is waiting for", () => {
-  const waited = () => ({
-    locale: { country: "US", language: "en" } as const,
-    query: "best crm",
-    mode: "std" as const,
-    priority: "high" as const,
-    pollMs: constants.VENDOR.waitedQueuePollIntervalS * 1000,
-    scope: SCOPE,
-    freshnessDays: WINDOW(),
-  });
-
-  it("is posted at the queue's high priority, reserves that price, and is collected at its own poll", async () => {
-    const stub = stubVendorFetch((request) => (request.url.includes("task_post") ? taskCreated() : envelope({ items: [organic(1, "rival-one.com")] })));
-    const { ctx, calls } = fakeCostContext();
-    vi.useFakeTimers();
-    const pending = serp.serpOrganic(ctx, { ...waited(), loadAsyncAiOverview: true });
-    await vi.advanceTimersByTimeAsync(constants.VENDOR.waitedQueuePollIntervalS * 1000);
-    const result = await pending;
-
-    expect(result.kind).toBe("measured");
-    expect(stub.tasks[0]?.priority).toBe(2);
-    expect(calls[0]?.costCents).toBe(constants.PRICE_BOOK.SERP_STD_HIGH_C * (constants.ASYNC_AIO_SURCHARGE_MULTIPLIER + constants.PRICE_BOOK.SERP_REPAIR_PAGES));
-  });
-
-  it("an ask the clock lost does not lose the task: it is asked again and measured", async () => {
-    const stub = stubVendorFetch((request, index) => {
-      if (request.url.includes("task_post")) return taskCreated();
-      if (index === 1) {
-        const error = new Error("The operation was aborted due to timeout");
-        error.name = "TimeoutError";
-        throw error;
-      }
-      return envelope({ items: [organic(1, "rival-one.com")] });
-    });
-    const { ctx } = fakeCostContext();
-    vi.useFakeTimers();
-    const pending = serp.serpOrganic(ctx, { ...waited(), loadAsyncAiOverview: false });
-    await vi.advanceTimersByTimeAsync(constants.VENDOR.waitedQueuePollIntervalS * 1000 * 2);
-    const result = await pending;
-
-    expect(stub.requests).toHaveLength(3);
-    expect(result.kind).toBe("measured");
-  });
-});
-
 describe('BUILD §6.4 — "Everything scheduled = standard queue": task_post, then poll task_get', () => {
   it("posts the task, polls until the queue completes it, and returns the completed result", async () => {
     const stub = stubVendorFetch((request, index) => {
@@ -345,6 +300,19 @@ describe('BUILD §6.4 — "Everything scheduled = standard queue": task_post, th
     expect(stub.requests[1]?.url).toContain("/v3/serp/google/organic/task_get/advanced/queued-task-7");
     expect(stub.requests[1]?.method).toBe("GET");
     expect(result.kind).toBe("measured");
+  });
+
+  it("an ask the clock lost does not lose the task: it is asked again and measured", async () => {
+    const stub = stubVendorFetch((_request, index) => {
+      if (index === 0) return taskCreated();
+      if (index === 1) throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+      return envelope({ items: [organic(1, "rival-one.com")] });
+    });
+    vi.useFakeTimers();
+    const pending = serp.serpOrganic(fakeCostContext().ctx, { locale: { country: "US", language: "en" }, query: "best crm", mode: "std", loadAsyncAiOverview: false, scope: SCOPE, freshnessDays: WINDOW() });
+    await vi.advanceTimersByTimeAsync(constants.VENDOR.stdQueuePollIntervalS * 1000 * 2);
+    expect((await pending).kind).toBe("measured");
+    expect(stub.requests).toHaveLength(3);
   });
 
   it("gives up at the pinned deadline with `unmeasured / undeterminable`, never a hang and never a throw", async () => {
@@ -370,21 +338,7 @@ describe('BUILD §6.4 — "Everything scheduled = standard queue": task_post, th
   });
 });
 
-describe('BUILD §6.2/§6.3 — "The free path makes zero AI Optimization API calls"', () => {
-  it.each(["aiMode", "llmScraper"] as const)("%s under a FREE context refuses without reaching the vendor", async (name) => {
-    const stub = stubVendorFetch(() => envelope({ items: [] }));
-    const { ctx, calls } = fakeCostContext("FREE");
-    const result = name === "aiMode" ? await ai.aiMode(ctx, { locale: { country: "US", language: "en" }, query: "x", mode: "live", scope: SCOPE }) : await ai.llmScraper(ctx, { locale: { country: "US", language: "en" }, query: "x", mode: "std", scope: SCOPE });
-
-    expect(result.kind).toBe("unmeasured");
-    if (result.kind !== "unmeasured") throw new Error("unreachable");
-    expect(result.reason).toBe("not_attempted");
-    // Not a throw (BUILD §6.5: caps degrade, never throw), and not a call:
-    // neither the vendor nor the ledger is touched.
-    expect(stub.requests).toHaveLength(0);
-    expect(calls).toHaveLength(0);
-  });
-
+describe("BUILD §6.2 — AI Mode under a paid context", () => {
   it.each(["DEEP", "WEEK"] as const)("aiMode runs under a %s context", async (cap) => {
     const stub = stubVendorFetch(() => envelope({ items: [aiOverviewItem({ async: false, domains: ["rival-one.com"] })] }));
     const { ctx } = fakeCostContext(cap);

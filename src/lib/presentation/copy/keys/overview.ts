@@ -173,7 +173,6 @@ export const OVERVIEW_COPY = Object.freeze({
   /* ── The owner's screens' eyebrow, and what the owner's daily digest calls each cost ── */
   "overview.costs.eyebrow": "Owner only",
   "overview.costs.segment.free": "Free scans",
-  "overview.costs.segment.smoke": "Smoke tests",
   "overview.costs.segment.test": "Test domains",
   "overview.costs.segment.box": "Box tests",
   "overview.costs.activity.free_scan": "Free scan",
@@ -182,7 +181,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.costs.activity.topup": "Weekly top-up",
   "overview.costs.activity.draft": "Pages",
   "overview.costs.activity.rescore": "Repeat full scan",
-  "overview.costs.activity.smoke": "Smoke test",
   "overview.costs.activity.test": "Test domain",
   "overview.costs.activity.box": "Box test",
   "overview.costs.vendor.dataforseo": "DataForSEO",

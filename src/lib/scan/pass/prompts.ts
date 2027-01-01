@@ -4,7 +4,7 @@ import { hostOf, ownOf } from "@/lib/host";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { spokenMarket } from "@/lib/market/infer/terms";
 import { buyerPrompts } from "@/lib/market/questions/buyer-prompts";
-import { askedWords, readPromptAnswer } from "@/lib/market/prompts/answer";
+import { askedWords, readPromptAnswer, storedAnswerOf } from "@/lib/market/prompts/answer";
 import { panelOf, type SameQuestion } from "@/lib/market/prompts/generate";
 import { promptSiteName } from "@/lib/market/prompts/names";
 import { nextPromptSet, type TrackedPrompt } from "@/lib/market/prompts/set";
@@ -22,7 +22,7 @@ import { askTheBattery, newEngineWatch } from "./battery";
  *  so a pass that moved to a new market reads who answers in it before its rivals are concluded. Never in the score; an unanswered prompt is left out; never throws. */
 export async function askTheMarketPrompts(a: StageArgs): Promise<void> {
   const { bounds, cost, parameters, sections } = a;
-  if (!parameters.battery || parameters.marketPrompts === 0 || sections.market === null) return;
+  if (parameters.marketPrompts === 0 || sections.market === null) return;
   // Asked in the words buyers search, for the buyer the founder named.
   const prompts = buyerPrompts(spokenMarket(sections.market, sections.founderBuyer), parameters.marketPrompts, localeOfPass(a).language, localeOfPass(a).place);
   await Promise.all(
@@ -62,8 +62,8 @@ export async function askTheMarketPrompts(a: StageArgs): Promise<void> {
  *  Each answer's reading is stored, never the prose; an unanswered ask leaves the denominator. Its answers join the rival evidence. Never throws. */
 export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
   const { bounds, cost, parameters, sections, siteId } = a;
-  const asks = parameters.trackedPrompts || (a.asksTrackedPrompts === true && parameters.battery);
-  if (!asks || siteId === undefined || bounds.stopNow() !== null) return;
+  const asks = parameters.trackedPrompts || a.asksTrackedPrompts === true;
+  if (!asks || bounds.stopNow() !== null) return;
   // Each day's asks are their own samples: without the day in the key, a Monday pass two days after a re-measure would be served its answers.
   // A retry the same day is served what it already bought.
   const asOf = a.startedAt.toISOString().slice(0, 10);
@@ -142,19 +142,7 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
         town: locale.place?.name,
         pages,
       });
-      answers.push({
-        promptId: prompt.id,
-        engine,
-        run,
-        named: reading.named,
-        linked: reading.linked,
-        ownUrls: reading.ownUrls,
-        rivals: reading.rivals,
-        ...(reading.alternatives.length === 0 ? {} : { alternatives: reading.alternatives }),
-        ...(reading.cited.length === 0 ? {} : { cited: reading.cited }),
-        ...(reading.states.length === 0 ? {} : { states: reading.states }),
-        ...(reading.possiblyOther ? { possiblyOther: true as const } : {}),
-      });
+      answers.push(storedAnswerOf({ promptId: prompt.id, engine, run }, reading));
       // A wider question's answer cites guides and publishers, which are no evidence of who does the business's own job.
       if (prompt.kind !== "branded" && prompt.kind !== "comparison" && !prompt.wider && !evidence.has(prompt.id)) {
         evidence.set(prompt.id, {
@@ -227,10 +215,9 @@ async function storedSearches(siteId: string, market: MarketConclusion): Promise
  *  Which questions is decided elsewhere and purely (`trackedQuestions`, `page-questions.ts`). It is the first thing a short pass loses: every worker
  *  re-reads cap and clock before a question, so a ceiling stops the pages and never the market. It writes its own two arrays, which no score reads.
  *  Per question 0.24¢ at standard prices, so the most is 5.76¢ against `CAPS.WEEK_C`, however many pages the customer has published. */
-export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean): Promise<void> {
+export async function askThePageQuestions(a: StageArgs): Promise<void> {
   const { bounds, parameters, sections, siteId } = a;
-  if (!parameters.pageQuestions || siteId === undefined) return;
-  if (abandoned() || bounds.stopNow() !== null) return;
+  if (!parameters.pageQuestions || bounds.stopNow() !== null) return;
 
   const at = sections.questions.at;
   const selected = sections.questions.kind === "unmeasured" ? 0 : sections.questions.value.length;
@@ -265,7 +252,7 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
       weeksWithoutMention: misses.get(page.publicationId) ?? PAGE_QUESTION_RETIRE_WEEKS,
     });
   }
-  if (tracked.asked.length === 0 || abandoned()) return;
+  if (tracked.asked.length === 0) return;
 
   // Every asked question's slot, on the arm that says we did not get to
   // it — the same shape `askTheTwelve` writes, so a page question a

@@ -1,20 +1,14 @@
 // BUILD §6.6 — one entry per tracked rival, a date on every band.
 //
 // Every rival the customer chose gets exactly one entry, in the order they were handed in: sized
-// with its counts, its date and whether that measurement is current, or unsized for one of
-// `RivalUnsizedReason`'s named reasons. **There is no code path in this module that filters,
+// with its counts, its date and whether that measurement is current, or unsized. **There is no code path in this module that filters,
 // reorders, excludes, hides or truncates a rival**, and the property test asserts the array's
 // length and order over every arm, failures included.
 //
-// **Paid path only, and no new spend site.** Sizing reads the rows the
+// **No new spend site.** Sizing reads the rows the
 // deep and monthly passes already buy — `rankedKeywords` at
 // `PRICE_BOOK.RANKED_RIVAL_ROWS`, cached on §6.4's 30-day rival window,
-// inside `CAPS.DEEP_C`/`CAPS.WEEK_C`. §6.4's never-pull list forbids
-// per-rival `ranked_keywords` on the free path, and that is held by the
-// module graph rather than by a runtime check: nothing in the free
-// report's card (`derive.ts`, `presence.ts`) resolves an import into this
-// file, and this file resolves none into theirs. The test asserts both
-// directions.
+// inside `CAPS.DEEP_C`/`CAPS.WEEK_C`.
 //
 // **Cold start.** `ownRanked: 0` is an ordinary input: `bandRivalSize`
 // bands against the floors, every rival still gets an entry, and no arm
@@ -39,9 +33,9 @@ import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import { bandRivalSize, type RivalSizeBand } from "./band";
 // The shape lives one file over so a screen can name it without pulling the vendor client this
 // module imports. Re-exported here so every existing `from "./size"` is unchanged.
-import type { RivalSize, RivalUnsizedReason } from "./rival-size";
+import type { RivalSize } from "./rival-size";
 
-export type { RivalSize, RivalUnsizedReason } from "./rival-size";
+export type { RivalSize } from "./rival-size";
 
 /**
  * Sizes every rival handed in, in the order handed in.
@@ -57,21 +51,12 @@ export type { RivalSize, RivalUnsizedReason } from "./rival-size";
  *   - it was sized before → that entry is carried forward unchanged but for `current: false`,
  *     keeping its **earlier** date. It never falls back to `unsized`, which would read as "we have
  *     never measured this" about a rival we have.
- *   - it was unsized before → that reason stands.
- *   - it is not in `previous`, and `previous` was supplied → it was
- *     `added_since_last_sizing`.
- *   - `previous` was not supplied at all → no pass has run for this
- *     customer, so it is `awaiting_deep_pass`.
- *
- * `neverSizedBecause` overrides that last pair, and only that pair: a rival `previous` already
- * carries is still carried forward unchanged. It exists for the second caller — the domains a
- * pass's own twelve top tens hold, which are not a customer's choices and whose unsized entries
- * must not read as a statement about them.
+ *   - otherwise it is `unsized`.
  *
  * The returned `Measured` is `zero` for an empty rival set and `measured`
  * otherwise, and never `unmeasured`: the array is always a complete,
  * honest value — one entry per rival, each stating for itself whether it
- * was measured and why not. Folding a per-rival failure into an
+ * was measured. Folding a per-rival failure into an
  * `unmeasured` arm would throw the other rivals' entries away, which is
  * exactly what c7 forbids.
  */
@@ -84,9 +69,6 @@ export async function sizeRivals(
     /** The site's country and language: a rival is sized where the site's buyers search. */
     locale: Locale;
     previous?: readonly RivalSize[];
-    /** What a domain this call could not size says, where no entry in `previous` carries it.
-     * Defaults to the pair `previous` decides, above. */
-    neverSizedBecause?: RivalUnsizedReason;
     /** Handed each rival's rows as they are read: the rows this call already buys, so SPEC §6's
      * thin-market pool reuses them rather than buying them again. Empty for a rival the database
      * does not hold; not called for one that was not read. */
@@ -102,9 +84,9 @@ export async function sizeRivals(
     // The cap is `recordFetch`'s to hold, after its cache read: rows already held size a rival at any spend.
     const rows = await rankedKeywords(c, { domain, rows: PRICE_BOOK.RANKED_RIVAL_ROWS, locale: a.locale });
     if (rows.kind === "unmeasured") {
-      const absent = rows.because === NOT_IN_DATABASE;
-      if (absent) a.onRows?.(domain, []);
-      entries.push(carriedForward(domain, before, a.previous !== undefined, absent ? NOT_IN_DATABASE : a.neverSizedBecause));
+      if (rows.because === NOT_IN_DATABASE) a.onRows?.(domain, []);
+      // A stored size of 0 was a domain the database does not hold.
+      entries.push(before?.state === "sized" && before.rankedCount > 0 ? { ...before, current: false } : { domain, state: "unsized" });
       continue;
     }
     a.onRows?.(domain, rows.value.rows);
@@ -127,24 +109,6 @@ export async function sizeRivals(
 
   if (entries.length === 0) return measuredZero<RivalSize[]>([], a.at);
   return measured(entries, a.at);
-}
-
-/** What a rival that could not be measured in this call becomes. Never a
- *  dropped element: every branch returns an entry for `domain`. */
-function carriedForward(
-  domain: string,
-  before: RivalSize | undefined,
-  hadPreviousPass: boolean,
-  neverSizedBecause?: RivalUnsizedReason
-): RivalSize {
-  // A stored size of 0 was a domain the database does not hold.
-  if (before?.state === "sized" && before.rankedCount > 0) return { ...before, current: false };
-  if (before?.state === "unsized") return before;
-  return {
-    domain,
-    state: "unsized",
-    because: before !== undefined ? NOT_IN_DATABASE : neverSizedBecause ?? (hadPreviousPass ? "added_since_last_sizing" : "awaiting_deep_pass"),
-  };
 }
 
 /** The observability line: the two counts, the derived band, the measurement date, and whether it

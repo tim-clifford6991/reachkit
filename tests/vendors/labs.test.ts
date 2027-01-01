@@ -53,7 +53,7 @@ describe("BUILD §6.3 — rankedKeywords parses the vendor's own shape into Rank
       })
     );
     const { ctx } = fakeCostContext();
-    const result = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 });
+    const result = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 });
 
     expect(result.kind).toBe("measured");
     if (result.kind !== "measured") throw new Error("unreachable");
@@ -76,7 +76,7 @@ describe("BUILD §6.3 — rankedKeywords parses the vendor's own shape into Rank
       })
     );
     const { ctx } = fakeCostContext();
-    const result = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 });
+    const result = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 });
 
     expect(result.kind).toBe("measured");
     if (result.kind !== "measured") throw new Error("unreachable");
@@ -91,7 +91,7 @@ describe("BUILD §6.3 — rankedKeywords parses the vendor's own shape into Rank
       envelope({ items_count: 1, items: [rankedItem("crm software", 4, 1900, "https://example.com/crm")] })
     );
     const { ctx } = fakeCostContext();
-    const result = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 });
+    const result = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 });
 
     expect(result.kind).toBe("measured");
     if (result.kind !== "measured") throw new Error("unreachable");
@@ -116,7 +116,7 @@ describe("BUILD §6.3 — rankedKeywords parses the vendor's own shape into Rank
       ranked_serp_element: { serp_item: { rank_group: 4, url: "https://example.com/crm", title: "Example CRM", description: "A CRM for small teams." } },
     };
     stubVendorFetch(() => envelope({ items: [item] }));
-    const asked = { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 } as const;
+    const asked = { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 } as const;
     const plain = fakeCostContext();
     const listed = fakeCostContext();
     const without = await labs.rankedKeywords(plain.ctx, asked);
@@ -147,12 +147,12 @@ describe("an empty answer is a site the keyword database does not hold, never a 
   ])("%s is not in the database, and billed", async (_name, result) => {
     stubVendorFetch(() => envelope(result));
     const { ctx, ledgered } = fakeCostContext();
-    const measured = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "cold-start.example", rows: 50 });
+    const measured = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "cold-start.example", rows: 100 });
 
     expect(measured).toMatchObject({ kind: "unmeasured", because: "not_in_database" });
     // Billed: the vendor was reached and charged, so the ledger carries the
     // price whether or not the database holds the domain.
-    expect(ledgered).toEqual([constants.PRICE_BOOK.RANKED_FREE_COST_C]);
+    expect(ledgered).toEqual([constants.PRICE_BOOK.RANKED_RIVAL_COST_C]);
   });
 });
 
@@ -172,7 +172,7 @@ describe('BP-008 error behaviour — "A vendor error, a timeout or an unparseabl
   ])("%s yields `unmeasured / undeterminable` and never throws", async (_name, answer) => {
     stubVendorFetch(answer as () => unknown);
     const { ctx } = fakeCostContext();
-    const result = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 });
+    const result = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 });
 
     expect(result.kind).toBe("unmeasured");
     if (result.kind !== "unmeasured") throw new Error("unreachable");
@@ -188,7 +188,7 @@ describe("BUILD §6.5 — a cap-skipped call is `not_attempted` and never reache
       const { ctx } = cappedCostContext();
       const result =
         name === "rankedKeywords"
-          ? await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 })
+          ? await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 })
           : await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: WINDOW });
 
       expect(result.kind).toBe("unmeasured");
@@ -201,7 +201,6 @@ describe("BUILD §6.5 — a cap-skipped call is `not_attempted` and never reache
 
 describe("BUILD §6.1 price book — each call reserves the pinned price, read from constants.ts", () => {
   it.each([
-    [50, "RANKED_FREE_COST_C"],
     [100, "RANKED_RIVAL_COST_C"],
     [300, "RANKED_PAID_COST_C"],
   ] as const)("rankedKeywords @%i rows reserves PRICE_BOOK.%s", async (rows, pin) => {
@@ -244,9 +243,8 @@ describe("SPEC §6 (D49, issue 1270) — keywordOverview reads a list's search v
   });
 });
 
-describe('BUILD §6.4 — "Cache windows: own domain 7d · rivals 30d … suggestions 30d"', () => {
+describe('BUILD §6.4 — "Cache windows: rivals 30d … suggestions 30d"', () => {
   it.each([
-    [50, "own"],
     [300, "rival"],
     [100, "rival"],
   ] as const)("rankedKeywords @%i rows passes CACHE_WINDOWS_D.%s", async (rows, window) => {
@@ -265,9 +263,9 @@ describe('BUILD §6.4 — "Cache windows: own domain 7d · rivals 30d … sugges
   it("the cache key separates row counts, seeds and domains, and carries the pinned locale (BUILD §6.3a)", async () => {
     stubVendorFetch(() => envelope({ items: [] }));
     const { ctx, calls } = fakeCostContext();
-    await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 });
+    await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 });
     await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 300 });
-    await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "other.example", rows: 50 });
+    await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "other.example", rows: 100 });
 
     const keys = calls.map((c) => c.cacheKey);
     expect(new Set(keys).size).toBe(3);
@@ -346,7 +344,7 @@ describe("BUILD §6.3 — keywordSuggestions parses into its product rows", () =
 {
   function _noLabsCallAdmitsAMode(): void {
     // @ts-expect-error — rankedKeywords admits no `mode`.
-    void labs.rankedKeywords(null as never, { domain: "x", rows: 50, mode: "std" });
+    void labs.rankedKeywords(null as never, { domain: "x", rows: 100, mode: "std" });
     // @ts-expect-error — keywordSuggestions admits no `mode`.
     void labs.keywordSuggestions(null as never, { seed: "x", rows: 50, volume: WINDOW, mode: "std" });
   }

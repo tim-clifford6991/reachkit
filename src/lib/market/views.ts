@@ -5,8 +5,8 @@
 // fields the owning leaf declares, so the owner's real value satisfies it structurally, with no
 // import and no conversion at the call site.
 //
-// Why the subsets exist at all. `deriveRivals`, `buildPresenceCard`,
-// `buildAiAnswersCard` and `checkCoherence` count over SERPs the scan has
+// Why the subsets exist at all. `deriveRivals`, `buildPresenceCard`
+// and `buildAiAnswersCard` count over SERPs the scan has
 // already bought — §6.6's "Zero extra cost". That promise is held
 // structurally: none of those modules resolves an import into
 // `src/lib/vendors/`, `src/lib/costs/` or `src/lib/llm/`, so none of them
@@ -17,22 +17,9 @@
 // files whose absence is the proof — so the shape is restated here, once,
 // rather than four times inside four leaves.
 //
-// `MarketSerpOrganic` is the one organic-only view, and `src/lib/market/coherence/check.ts` reads
-// this one.
-//
 // `SelectedSearchView` and `QuestionView` are the same arrangement for the two shapes
-// `src/lib/market/questions/{select,phrase}.ts` declare: the card builders here read a search's
-// keyword and volume and a question's wording, id and phrasing, and nothing else of either. When
-// those files land, their values satisfy these views unchanged.
-
-/** The organic-only read: `checkCoherence` counts appearances of a domain
- *  across top tens and never touches an AI Overview. Position is not part
- *  of it — a SERP is bought at depth 10 and fixed there
- *  (`src/lib/vendors/dataforseo/transport.ts`), so every organic row on it
- *  is a top-ten row. */
-export interface MarketSerpOrganic {
-  organic: readonly { domain: string; url?: string }[];
-}
+// `src/lib/market/questions/{select,template}.ts` declare: the card builders here read a search's
+// keyword and volume and a question's wording and id, and nothing else of either.
 
 /** One organic row, as the leaves that need a *rank* read it — the
  *  presence card's `topHolder` is the first result on the first page, marked where it is a source. */
@@ -81,7 +68,7 @@ export interface MarketAiAnswer {
 }
 
 /** A bought SERP, as the rival derivation and the two cards read it. */
-export interface MarketSerp extends MarketSerpOrganic {
+export interface MarketSerp {
   organic: readonly MarketOrganicRow[];
   aiOverview: MarketAiOverview;
   /** When this answer was bought, where the pass holding it did not buy it (SPEC §2) — an ISO
@@ -103,11 +90,10 @@ export interface SelectedSearchView {
 }
 
 /** One of the twelve questions, as the AI-answers matrix reads it. The matrix keys its rows on `id`
- * and carries `text`, `phrasing` and the search's `keyword` — never the volume, which has no field
+ * and carries `text` and the search's `keyword` — never the volume, which has no field
  * to travel in on that card. */
 export interface QuestionView {
   id: string;
   text: string;
-  phrasing: "template" | "model";
   search: SelectedSearchView;
 }

@@ -25,9 +25,6 @@ export interface PromptAnswerReading {
   ownUrls: readonly string[];
   /** The market's rivals the answer named or cited, by domain. */
   rivals: readonly string[];
-  /** The addresses it cited that hold "alternative", in any language the word is spelt so
-   * ("alternatives", "alternativen"). */
-  alternatives: readonly string[];
   /** The pages it cited on other sites, their homes left out: where a
    *  competitor's page that AI links is read from. */
   cited: readonly string[];
@@ -141,17 +138,29 @@ export function readPromptAnswer(a: {
   const { named, linked } = counted;
 
   const rivals = rivalsNamed({ ...a, citedDomains: cited });
-  const alternatives = [...new Set(a.citedUrls.flatMap((url) => pageOf(url) ?? []))].filter((page) =>
-    /alternativ/u.test(page.toLowerCase())
-  );
   return {
     named,
     linked,
     ownUrls: counted.ownUrls,
     rivals,
-    alternatives,
     cited: citedPagesOf(a.citedUrls, own),
     possiblyOther: counted.possiblyOther,
     states: named ? statementsOf({ text: a.text, siteName: a.siteName, ownDomain: own, rivals: a.rivals, language: a.language ?? "en" }) : [],
+  };
+}
+
+/** One answer as a pass stores it, whether it was read in time or after the pass: never its prose. */
+export function storedAnswerOf<E extends string>(ask: { promptId: string; engine: E; run: number }, reading: PromptAnswerReading) {
+  return {
+    promptId: ask.promptId,
+    engine: ask.engine,
+    run: ask.run,
+    named: reading.named,
+    linked: reading.linked,
+    ownUrls: reading.ownUrls,
+    rivals: reading.rivals,
+    ...(reading.cited.length === 0 ? {} : { cited: reading.cited }),
+    ...(reading.states.length === 0 ? {} : { states: reading.states }),
+    ...(reading.possiblyOther ? { possiblyOther: true as const } : {}),
   };
 }
