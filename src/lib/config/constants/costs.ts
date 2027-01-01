@@ -191,8 +191,8 @@ export const WRITE_AIM_MAX_WORDS = 2400;
  * own count was measured above it: the tool's schema is billed too, and JSON with links splits
  * finer. Measured writes billed 22,089 and 22,131 tokens against ~14,150 estimated (1.56), its
  * research calls 21,656 and 24,831 against 15,750 and 16,750 (1.48 at most), and the same-question
- * call about 1.5. Reserving under the bill let the ledger settle 56.10¢ for 63.55¢ billed. */
-export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5, "topic-same-question": 1.6, "topic-judge": 1.3 });
+ * call about 1.5; the source judge's last four were all billed over theirs. Reserving under the bill let the ledger settle 56.10¢ for 63.55¢ billed. */
+export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5, "topic-same-question": 1.6, "topic-judge": 1.3, "generate.source_judge": 1.6 });
 
 /** The same for each call of the free first page and the FAQ tool, whose small inputs the tool's schema outweighs: `schema` tokens for it, and
  *  `perChar` for the text. Its measured calls billed at most 0.4 a character beside about 1,500. */
@@ -234,7 +234,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   "generate.news_fit": 800,
   /** Three facts with their owners and searches (`pipeline/find.ts`): ~60 each. */
   "generate.source_search": 500,
-  /** A verdict on each of at most `SOURCES.judged` pages: ~45 each. */
+  /** A verdict on each of at most `SOURCES.judged` pages: ~60 each. */
   "generate.source_judge": 900,
   /** A wider question and its title: ~60. */
   "generate.source_wider": 250,

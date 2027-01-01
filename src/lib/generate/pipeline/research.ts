@@ -46,7 +46,7 @@
 //
 // **A page no source supports is not written**: fewer owners than its question needs is
 // `unsupported`, and a read or a call that gave no answer is `lost` or `pending`, never a judgement.
-import { CACHE_WINDOWS_D, RESEARCH } from "@/lib/config/constants";
+import { CACHE_WINDOWS_D, RESEARCH, SOURCES } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { hostOf } from "@/lib/host";
 import { visibleText } from "@/lib/measure/parse";
@@ -66,6 +66,7 @@ import { byOwner, byTier, cappedSites, compares, namedIn, rivalsInScope, sameSit
 import { readClaims, type SourceLabel } from "./claims-read";
 import type { FoundSource, FoundSources } from "./find";
 import { toOriginals } from "./original";
+import { shareIn } from "../rules/similarity";
 import { readPage, type ReadPage } from "./read-page";
 import { mainPages, priceArticle, rivalSite } from "./rival-pages";
 import type { ClaimDates } from "./dated";
@@ -452,7 +453,11 @@ export async function researchMarket(
     .filter((product) => product.pages.length > 0);
   // Only words kept off a source answer the question, so a source found but not quoted is not one.
   const quoted = ordered.filter((fact) => fact.secondHand !== true).map((fact) => ({ fact, source: sourceOf.get(fact.via ?? fact.url) }));
-  const owners = byOwner(quoted.flatMap(({ fact, source }) => (source !== undefined ? [{ url: fact.url, owner: source.owner }] : fact.kind === "recent" || (fact.product !== undefined && compares({ target, options: a.options })) ? [{ url: fact.url, owner: "" }] : [])));
+  // No judge compares the news with the sources, so a story printed again, whoever prints it, is known by its words.
+  const works = new Map(studied.map((page) => [page.url, { text: page.text, work: sourceOf.get(page.url)?.work ?? page.url }]));
+  for (const { url, text } of news) works.set(url, { text, work: [...works.values()].find((held) => Math.max(shareIn(text, held.text), shareIn(held.text, text)) >= SOURCES.reprint)?.work ?? url });
+  const workOf = (url: string): string => works.get(url)?.work ?? url;
+  const owners = byOwner(quoted.flatMap(({ fact, source }) => (source !== undefined ? [{ url: fact.url, owner: source.owner, work: workOf(fact.url) }] : fact.kind === "recent" || (fact.product !== undefined && compares({ target, options: a.options })) ? [{ url: fact.url, owner: "", work: workOf(fact.url) }] : [])));
   const supported = owners.length >= minimum;
   const research: MarketResearch = {
     facts: ordered,

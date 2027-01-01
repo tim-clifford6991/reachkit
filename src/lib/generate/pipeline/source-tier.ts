@@ -103,10 +103,14 @@ export function belongs(question: string, target: string, language: Language, pl
 }
 export const holds = (topic: ReadonlySet<string>, text: string, language: Language, said = topicStems(text, language)): boolean => topic.size > 0 && [...topic].filter((word) => said.has(word)).length * 2 >= topic.size;
 
-/** The sources with each owner once, by its site and by its name. */
-export function byOwner<T extends { url: string; owner: string }>(sources: readonly T[]): T[] {
-  const seen = new Set<string>();
-  return sources.filter((source) => {
+/** The sources with each work once, at its owner's own address where that was found, then each owner once, by its site and by its name. */
+export function byOwner<T extends { url: string; owner: string; work?: string; copy?: boolean }>(sources: readonly T[]): T[] {
+  const seen = new Set<string>(), works = new Map<string, T>();
+  for (const source of sources) {
+    const work = source.work ?? source.url, held = works.get(work);
+    if (held === undefined || (held.copy === true && source.copy === false)) works.set(work, source);
+  }
+  return sources.filter((source) => works.get(source.work ?? source.url) === source).filter((source) => {
     const marks = [siteOf(source.url), nameLetters(source.owner)].filter((mark) => mark !== "");
     const known = marks.some((mark) => seen.has(mark));
     for (const mark of marks) seen.add(mark);
