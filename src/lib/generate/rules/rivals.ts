@@ -66,24 +66,25 @@ export function sourceOf(raw: string, words: string, sources: readonly RivalSour
   return null;
 }
 
-const CLAUSE_RE = /[,;:|(–—]/u;
+const CLAUSE_RE = /[,;:|()–—]/u;
 const rivalsIn = (words: string, a: RivalReading): string[] => a.rivals.filter((rival) => namesBrand(words, { businessName: null, domain: rival }));
 
-/** Whether words name the business before any rival, and a rival after it. */
-function namesUsFirst(words: string, a: RivalReading): boolean {
-  const each = words.split(" "), upTo = a.own === undefined ? -1 : each.findIndex((_, n) => namesBrand(each.slice(0, n + 1).join(" "), a.own!));
-  return upTo !== -1 && rivalsIn(each.slice(0, upTo + 1).join(" "), a).length === 0 && rivalsIn(words, a).length > 0;
+/** Whether the clause after the first one opens on the business's name, and a rival is named only after it. */
+function opensOnUs(words: string, a: RivalReading): boolean {
+  const [first, next = ""] = words.split(CLAUSE_RE), each = next.trim().split(" "), us = (from: number, to: number): boolean => a.own !== undefined && namesBrand(each.slice(from, to).join(" "), a.own);
+  const upTo = each.findIndex((_, n) => us(0, n + 1)) + 1;
+  return upTo > 0 && !us(1, upTo) && rivalsIn(first!, a).length === 0 && rivalsIn(words, a).length > 0;
 }
 
 /** Each stated figure of a sentence, and whether it is said of the business: named in the figure's own clause before it
  *  with no rival since the last figure, or named last where the clause goes on to name no rival; or the sentence opens on
- *  the figure and names the business, then a rival with a figure of its own. Any doubt leaves it the rival's. */
+ *  the figure, its next clause on the business, and a rival with a figure of its own follows. Any doubt leaves it the rival's. */
 function ownedFigures(text: string, a: RivalReading): { figure: ReturnType<typeof statedFigures>[number]; ours: boolean }[] {
   let from = 0, last = false;
   return statedFigures(text, a.language, 0).map((figure, n, all) => {
     const before = text.slice(from, figure.at), us = (words: string): boolean => a.own !== undefined && namesBrand(words, a.own), them = rivalsIn(before, a).length > 0;
     from = figure.at + figure.raw.length;
-    const opens = n === 0 && !them && !us(before) && all[1] !== undefined && namesUsFirst(text.slice(from, all[1].at), a);
+    const opens = n === 0 && !them && !us(before) && all[1] !== undefined && opensOnUs(text.slice(from, all[1].at), a);
     last = !them && (us(before) || last);
     return { figure, ours: opens || (last && (us(before.split(CLAUSE_RE).at(-1)!) || rivalsIn(text.slice(from).split(CLAUSE_RE)[0]!, a).length === 0)) };
   });
@@ -93,7 +94,7 @@ function ownedFigures(text: string, a: RivalReading): { figure: ReturnType<typeo
 interface Judged { text: string; hasLink: boolean; links?: readonly string[]; of?: readonly string[] | undefined }
 
 /** A page's sentences and table rows. A row is about the product its first cell names, else the one the row above is about;
- *  rows under no product are read as sentences. A link in a rival's row sources that row alone. */
+ *  rows under no product, and one of the business that names a rival too, are read as sentences. A link in a rival's row sources that row alone. */
 function judgedIn(markdown: string, a: RivalReading): Judged[] {
   return sourceBlocksOf(markdown).flatMap(({ raw }) => {
     const about = rivalsIn(renderOf(raw), a).length > 0, rest: string[] = [], rows: Judged[] = [];
@@ -101,7 +102,7 @@ function judgedIn(markdown: string, a: RivalReading): Judged[] {
     for (const line of raw.split("\n")) {
       const row = about && TABLE_ROW_RE.test(line), text = renderOf(line).replace(/\s+/g, " ").trim(), cell = row ? text.split("|")[1]! : "";
       const them = rivalsIn(cell, a), us = a.own !== undefined && namesBrand(cell, a.own);
-      if (us !== them.length > 0) of = them;
+      if (us !== them.length > 0) of = us && rivalsIn(text, a).length > 0 ? undefined : them;
       const scope = them.length > 0 ? line : raw;
       if (row && of !== undefined) rows.push({ text, hasLink: hasLink(scope), links: linksOf(scope), of });
       else rest.push(line);
