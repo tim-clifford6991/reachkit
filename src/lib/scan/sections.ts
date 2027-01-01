@@ -82,7 +82,7 @@ export function marketStands(report: { market: Measured<unknown> }): boolean {
 function storedQuestionOf(question: Question, n: number): StoredQuestion {
   return {
     n,
-    wording: fromStored("questions.wording", question.text),
+    wording: fromStored(question.text),
     search: question.search.keyword,
   };
 }
@@ -200,7 +200,7 @@ export function pageQuestionsSectionOf(a: {
       liveUrl: candidate.liveUrl,
       question: {
         n: a.selected + index + 1,
-        wording: fromStored("questions.wording", candidate.question),
+        wording: fromStored(candidate.question),
         search: candidate.search,
       },
       cell,

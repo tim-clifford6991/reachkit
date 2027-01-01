@@ -29,7 +29,7 @@
 // rather than a delete: the rows are present and hidden, and `dbAdmin()` is the one client that
 // still reaches them.
 import { ERASURE_DAYS } from "@/lib/config/constants";
-import { formatMailDate } from "@/lib/mail/blocks/format";
+import { formatDate } from "@/lib/presentation/format";
 import { oweMail } from "@/lib/mail/unsent";
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -98,7 +98,7 @@ export async function deleteAccount(a: {
     ...(host == null ? {} : { host }),
     ...((await store.freeReportStays(a.siteId)) ? { freeReport: true as const } : {}),
     stillLive: stillLive.reduce((sum, row) => sum + row.liveUrls.length, 0),
-    erasedBy: formatMailDate(purgeDueAt, read.site.timezone),
+    erasedBy: formatDate(purgeDueAt, read.site.timezone),
   };
   const unsent = await sendGoodbye(userId, facts);
   if (unsent !== null) await oweMail({ mail: "goodbye", id: userId, facts }, unsent, a.siteId);

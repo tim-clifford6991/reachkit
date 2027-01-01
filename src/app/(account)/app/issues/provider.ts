@@ -1,4 +1,4 @@
-// The one read the Technical issues view makes.
+// What *Site Fixes* reads.
 //
 // The checks waiting on the customer, from the report Overview's needs-you
 // reads them from (`readWaitingIssues`), so an item there and this view hold

@@ -7,15 +7,8 @@
 // verb is one that does not change with number: it reads right whether the name is one tradesman,
 // several, or a service.
 import type { BusinessKind } from "@/lib/market/kinds";
+import { clean, lowerFirst } from "../text";
 import type { PromptWording } from "../types";
-
-function clean(text: string): string {
-  return text.replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "");
-}
-
-function lowerFirst(text: string): string {
-  return /^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
-}
 
 const buyerHead = (buyer: string): string => lowerFirst(clean(buyer).split(/\s+(?:whose|who|seeking|that|looking|needing|wanting|requiring)\s+/)[0] ?? "");
 

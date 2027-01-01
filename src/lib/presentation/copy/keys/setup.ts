@@ -233,7 +233,6 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.send.failed": "We couldn’t send it just now. Try again in a minute.",
 
   // The press and its answer on this screen.
-  "setup.connect.check": "Check Connection Now",
   "setup.connect.connected": "Connected. Your first page goes live by itself, with nothing more to do.",
   "setup.connect.connected.first": "Connected: “{title}” goes live {at}. Edit or stop it until then.",
 

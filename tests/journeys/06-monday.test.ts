@@ -380,7 +380,7 @@ function answerQuery(query: DbQuery): unknown[] | typeof UNIQUE_VIOLATION | null
 
 const { CAPS, TRACKED_QUESTIONS_MAX } = await import("../../src/lib/config/constants");
 const weekly = await import("../../src/lib/scan/weekly");
-const { isWeeklyDue } = await import("../../src/lib/scan/weekly/week");
+const { isWeeklyDue, weekKey } = await import("../../src/lib/scan/weekly/week");
 const { supabaseBillingStore } = await import("../../src/lib/account/billing");
 const { payingStore } = await import("../account/billing/memory-store");
 const verdicts = await import("../../src/lib/opportunities/verdicts");
@@ -776,12 +776,12 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     // The idempotency key the partial unique index makes unrepresentable
     // twice is `(site, week start)`, and the week start is the site's own.
     expect(
-      weekly.weekKey({
+      weekKey({
         siteId: SITE_ID,
         weekStart: weekly.weekStartFor({ at: ACROSS_THE_LINE, zone: FAR_ZONE }),
       })
     ).not.toBe(
-      weekly.weekKey({
+      weekKey({
         siteId: SITE_ID,
         weekStart: weekly.weekStartFor({ at: ACROSS_THE_LINE, zone: ZONE }),
       })

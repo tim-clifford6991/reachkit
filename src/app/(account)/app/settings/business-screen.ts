@@ -7,7 +7,7 @@ import { cutAtWord } from "@/lib/presentation/cut";
 import type { BusinessItem, BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
 import { COUNTRIES, localeFromKey } from "@/lib/locale/locales";
 import { shownPlace } from "@/lib/locale/place";
-import { formatShortDay, SHELL_LOCALE } from "../_shell/format";
+import { formatShortDay, LOCALE } from "@/lib/presentation/format";
 import type { Half, MarketFigures } from "./market-figures";
 import type { SettingsModel } from "./model";
 import { WRITING_VOICE_OPTIONS } from "./voice-state";
@@ -55,8 +55,6 @@ export interface BusinessScreen {
   voice: { lines: Line[] } | null;
   competitors: {
     count: string;
-    taken: number;
-    full: boolean;
     rows: CompetitorRow[];
     you: { google: string; ai: string; line: string };
     /** What one weekly check reads and when the next one is; the date alone where a figure could not be read. */
@@ -168,13 +166,11 @@ function competitorsCard(input: BusinessScreenInput): BusinessScreen["competitor
   // The one next check every dated line on the card names: the product's own weekly pass, in the site's zone.
   const nextAt = nextDueAfter({ at: input.now, zone: input.timeZone });
   const nextDay = formatShortDay(nextAt, input.timeZone);
-  const day = new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: input.timeZone, weekday: "long" }).format(nextAt);
+  const day = new Intl.DateTimeFormat(LOCALE, { timeZone: input.timeZone, weekday: "long" }).format(nextAt);
   const { concluded, competitors } = market.settings;
   const taken = competitors.length;
   return {
     count: copy("settings.competitors.count", { taken: String(taken), max: String(BATTERY.COMPETITORS_MAX) }),
-    taken,
-    full: taken >= BATTERY.COMPETITORS_MAX,
     rows: competitors.map((domain) => {
       const figures = market.figures.cards[domain] ?? null;
       const pending = figures === null ? copy("settings.competitors.measured-from", { date: nextDay }) : null;

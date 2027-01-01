@@ -7,7 +7,7 @@ import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { StoredMarket } from "@/lib/market/infer/types";
 import { requireSetUpAccount } from "../_session/account";
 import { inDemo, spare } from "../_session/demo";
-import { formatShortDay } from "../_shell/format";
+import { formatShortDay } from "@/lib/presentation/format";
 import { readOnboarding, readReleaseNotice } from "../_shell/onboarding";
 import { readNextDueOn } from "../_shell/provider";
 import { MARKET_TOO_SMALL } from "../_shell/remeasure";

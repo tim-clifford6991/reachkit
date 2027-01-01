@@ -10,13 +10,13 @@
 // The readings are also written as a visually hidden list, which is what a
 // screen reader and a server render both get.
 import type React from "react";
+import { formatCount } from "@/lib/presentation/format";
 import { Area, AreaChart, ReferenceDot, Tooltip, XAxis, YAxis } from "recharts";
 import { SERIES_DRAW } from "@/ui/motion";
 
 /** Theme paint and Recharts keys, named: values, never copy. */
 const PAINT = { you: "var(--chart-you)", surface: "var(--color-base-100)" } as const;
 const KEY = { name: "name", value: "value", top: "top" } as const;
-const COUNT = new Intl.NumberFormat("en-US");
 
 export interface GrowthWeek {
   readonly name: string;
@@ -37,7 +37,7 @@ export function GrowthLine(
     bare?: boolean;
   }
 ): React.JSX.Element {
-  const rows = p.weeks.map((week): Row => ({ ...week, tip: `${week.name} · ${week.unread ?? COUNT.format(week.value)}` }));
+  const rows = p.weeks.map((week): Row => ({ ...week, tip: `${week.name} · ${week.unread ?? formatCount(week.value)}` }));
   const last = p.weeks.at(-1);
 
   return (
@@ -83,7 +83,7 @@ export function GrowthLine(
             fill={PAINT.you}
             stroke={PAINT.surface}
             strokeWidth={2}
-            label={p.bare ? undefined : { value: COUNT.format(last.value), position: KEY.top, fill: PAINT.you, className: "num", fontSize: 12 }}
+            label={p.bare ? undefined : { value: formatCount(last.value), position: KEY.top, fill: PAINT.you, className: "num", fontSize: 12 }}
           />
         ) : null}
       </AreaChart>

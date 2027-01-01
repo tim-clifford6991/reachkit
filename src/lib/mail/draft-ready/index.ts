@@ -7,6 +7,7 @@
 // that key. A first page is told once: no setting moves it. It refuses a draft not `in_review`, since a mail at the wrong moment is a false
 // statement the caller is least able to see. It lives here, not in the veto leaf, so publishing
 // does not import the mail seam for one occasion.
+import { formatDateTime } from "@/lib/presentation/format";
 import { dbAdmin } from "@/lib/db";
 import { newsToJoin, sendOnboardingMails } from "../onboarding";
 import { readRecordedFact } from "@/lib/generate/fact";
@@ -25,7 +26,6 @@ import {
   toldCurrentPair,
   vetoLinkPath,
 } from "@/lib/publish/publishable";
-import { formatMailMoment } from "../blocks/format";
 import { customerAddress } from "../recipient";
 import { appHref } from "../retention/mail";
 import { sendEmail, type SendResult } from "../send";
@@ -102,7 +102,7 @@ export async function sendDraftReadyMail(a: {
     readHref: readHref(a.draftId),
     held: await siteHold(draft.siteId),
     untimed: waitsItsTurn(draft.scheduledFor ?? null, await overdueDay(draft.siteId, draft.governing, await neverClaimOf(draft.siteId), at)),
-    publishesAt: formatMailMoment(telling.publishesAt, account.timeZone),
+    publishesAt: formatDateTime(telling.publishesAt, account.timeZone),
     ...(telling.stopAction.token !== ""
       ? { stopHref: stopHref(telling.stopAction.token) }
       : {}),

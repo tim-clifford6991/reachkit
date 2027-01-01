@@ -9,14 +9,6 @@
 // state these four hand back, the fields' wire names and the two refusal
 // maps live in `./market-state`, where the panels can name them too.
 //
-// **One argument, and it is the form.** Not `useActionState`'s
-// `(previous, form)` pair, which `../account-actions.ts` takes: the
-// panel holds that answer itself so that pressing Edit again is a fresh
-// question rather than a form still showing the last one. One argument is
-// also the site-id guarantee stated as a signature — there is one
-// parameter, it is a `FormData`, and the only names read out of it are the
-// three wire names below.
-//
 // **Which account.** The session's, through `_session/account.ts` — never a
 // value the browser sent. A Server Function is an addressable endpoint: a
 // site id in the request would let any signed-in customer rewrite another
@@ -47,6 +39,7 @@ import { copy } from "@/lib/presentation/copy";
 import type { RivalSet } from "@/lib/market/setup/rivals";
 import { DESTINATION_HREF } from "../_shell/destinations";
 import { VOICE_FIELD, WRITING_VOICE_FIELD } from "./voice-state";
+import { typed } from "./form-fields";
 import { afterSave, readAgainRefusal, readingAgain } from "../_shell/written";
 import {
   DOMAIN_REFUSAL_KEY,
@@ -74,14 +67,6 @@ async function site(): Promise<{ siteId: string; domain: string; timeZone: strin
   return { siteId: id, domain, timeZone };
 }
 
-/** The one field each form carries, as a string. A missing or file-valued
- *  field reads as the empty string and is refused by the engine like any
- *  other value that is not a domain — never guessed at. */
-function typed(form: FormData, field: string): string {
-  const raw = form.get(field);
-  return typeof raw === "string" ? raw : "";
-}
-
 /** A changed answer is measured at once, one change a week; a refused start says the change is saved and what to do next. The screen re-reads the stored answers either way. */
 async function measureNow(account: { siteId: string; domain: string; timeZone: string | null }, moved = false): Promise<MarketChangeState> {
   revalidatePath(DESTINATION_HREF.settings);
@@ -100,7 +85,7 @@ export async function saveDomainAction(form: FormData): Promise<MarketChangeStat
   const { declaredAnswers, saveDomain } = await import("@/lib/market/changes");
   const account = await site();
   const result = await saveDomain({ siteId: account.siteId, domain: value });
-  if (!result.ok) return { answer: "refused", lineKey: DOMAIN_REFUSAL_KEY[result.because], value };
+  if (!result.ok) return { answer: "refused", lineKey: DOMAIN_REFUSAL_KEY[result.because] };
   if (!result.changed) return { answer: "saved", note: "unchanged" };
   return measureNow({ ...account, domain: (await declaredAnswers(account.siteId)).domain }, result.moved);
 }
@@ -123,8 +108,8 @@ export async function saveWhereAction(form: FormData): Promise<MarketChangeState
   const pair = typed(form, MARKET_LOCALE_FIELD);
   const place = form.has(MARKET_PLACE_FIELD) ? typed(form, MARKET_PLACE_FIELD) : null;
   const locale = localeFromKey(pair);
-  if (locale === null) return { answer: "refused", lineKey: "settings.locale.refused", value: pair };
-  if (place !== null && namesNoPlace(place)) return { answer: "refused", lineKey: "settings.market.place.refused", value: place };
+  if (locale === null) return { answer: "refused", lineKey: "settings.locale.refused" };
+  if (place !== null && namesNoPlace(place)) return { answer: "refused", lineKey: "settings.market.place.refused" };
   const moved = await saveLocale({ siteId: account.siteId, locale });
   const placed = await savePlace({ siteId: account.siteId, place });
   return moved.changed || placed.changed ? measureNow(account) : { answer: "saved", note: "unchanged" };
@@ -210,7 +195,7 @@ export async function addRivalAction(form: FormData): Promise<MarketChangeState>
     ownDomain: registrableDomain(answers.domain),
     resolves: domain === null ? false : await websiteResolves(domain),
   });
-  if (!added.ok) return { answer: "refused", lineKey: RIVAL_REFUSAL_KEY[added.because], value };
+  if (!added.ok) return { answer: "refused", lineKey: RIVAL_REFUSAL_KEY[added.because] };
 
   await saveRivals({ siteId: site, rivals: added.set });
   revalidatePath(DESTINATION_HREF.settings);

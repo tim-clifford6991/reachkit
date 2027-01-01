@@ -8,23 +8,10 @@
 // `min-w-0` at every level, so a long address or a wide table moves its own box and never the screen.
 import type React from "react";
 import { Clock, Lock } from "lucide-react";
+import { hostAndPath } from "@/lib/host";
 import { labelledIn, parseMarkdown, type Block } from "@/lib/publish/render/markdown";
 import { wholeFaq, withFaq, type FaqEntry } from "@/lib/publish/render/faq";
 import type { DraftWords } from "./words";
-
-/** The page's own address, as a browser bar shows it: the host and the path,
- *  with the scheme dropped. **The whole of it**, so the customer reads what
- *  a reader will read — `.num` keeps it in the mono face, and where it does
- *  not fit the bar the box scrolls (below) rather than the value being cut
- *  or broken. */
-function addressOf(url: string): string {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.host}${parsed.pathname === "/" ? "" : parsed.pathname}`;
-  } catch {
-    return url;
-  }
-}
 
 /** The frame's address bar: the lock, then the page's address. The editor's
  *  preview draws the same bar. */
@@ -53,20 +40,22 @@ export function AddressBar(p: { url: string }): React.JSX.Element {
           data-testid="published-view-address"
           tabIndex={0}
         >
-          {addressOf(p.url)}
+          {hostAndPath(p.url)}
         </span>
       </span>
     </div>
   );
 }
 
-/** The body with its buyer questions where the hosted page draws them; the editor's preview draws the same. */
+/** The body with its buyer questions where the hosted page draws them: the editor's preview and the copied HTML. */
 export function pageBlocks(bodyMd: string, faq: readonly FaqEntry[], words: DraftWords): Block[] {
+  return withFaq(labelledIn(parseMarkdown(bodyMd), (key) => words[key]), wholeFaq(faq), faqWords(words)).blocks;
+}
+
+/** What the questions' section is called, and which heading it stands above. */
+export function faqWords(words: DraftWords): Parameters<typeof withFaq>[2] {
   const sources = words["body.sources.heading"].toLowerCase();
-  return withFaq(labelledIn(parseMarkdown(bodyMd), (key) => words[key]), wholeFaq(faq), {
-    heading: words["body.faq.heading"],
-    isSources: (heading) => heading.trim().toLowerCase() === sources,
-  }).blocks;
+  return { heading: words["body.faq.heading"], isSources: (heading) => heading.trim().toLowerCase() === sources };
 }
 
 /** The customer is at work here, so a link of the page opens beside it; one to a place on the page moves within it. */

@@ -1,234 +1,57 @@
-// BUILD §4.6 — "when opportunities run out, future days are empty and the
-// empty state says so — the calendar is never padded."
+// SPEC §7 — why a date holds no page: one account per date, from a closed set of causes in one fixed order.
 //
-// **"Nothing worth publishing" is a proven arm, never the fallback.** A day says ReachKit stopped
-// only where a stop is recorded for it (SPEC §7), and a day nobody can account for has its own
-// words. Collapsing the last two arms into one `else` that says the market offered nothing
-// is the obvious cleanup, and it makes the product tell a customer their market is empty on a day
-// it merely broke.
-//
-// One arbiter, a closed cause union, a fixed precedence, first match. The precedence is data, not
-// the order of a chain of `if`s that a later editor can re-sort without noticing. It agrees with
-// `SITE_HOLDS`: ReachKit's own stop outranks every cause that is also true.
+// **"Nothing worth publishing" is a proven arm, never the fallback.** A day nobody can account for has its own words:
+// folding it into the supply arm would tell a customer their market is empty on a day the product merely broke.
 import type { CopyKey } from "@/lib/presentation/copy";
-import type { SiteCheck } from "@/lib/site-issues/types";
-import type { SiteHold, WorkStop } from "@/lib/presentation/stopped";
+import type { SiteHold } from "@/lib/presentation/stopped";
 
-/** One account per date, resolved in one fixed order, total. */
+/** One account per date, total. */
 export type EmptyAccount =
-  | { cause: "instruction"; check: SiteCheck }
-  | { cause: "reachkit_stopped" }
   | { cause: "page_cannot_go_live"; state: "skipped" | "unpublished" }
   | { cause: "customer_change_holds_pages"; setting: SiteHold }
   | { cause: "page_held" }
-  /** Supply is zero because there was never a market to use up — the current scan derived no
-   * questions, or the site has never held an opportunity. Not `supply_exhausted`: "used up" is
-   * false here. */
+  /** Supply is zero because there was never a market to use up: "used up" is false here. */
   | { cause: "supply_unmeasured" }
   | { cause: "supply_exhausted" }
   | { cause: "unattributed" };
 
 export type EmptyCause = EmptyAccount["cause"];
+type SupplyCause = "supply_unmeasured" | "supply_exhausted";
+/** The causes a card or a pane words on the day itself. */
+export type DayCause = Exclude<EmptyCause, SupplyCause>;
 
-/** `instruction` outranks everything; `reachkit_stopped` outranks the customer's own causes;
- * `supply_exhausted` is second to last and proven only; and `unattributed` is the last arm, never a
- * widened one.
- *
- * **`page_held` is directly above `supply_exhausted` and nowhere else.** Below the three
- * attributed causes, because each of them says *why* the page did not go out and this one says
- * only that it did not: where ReachKit's own stop, a page that can no longer go live, or a change
- * the customer saved is true of the date, that is the account, and putting the weaker fact above
- * any of them would lose the actionable one. Above `supply_exhausted`, because a date a page was
- * planned for is exactly the date whose supply was *not* exhausted — "there was nothing worth
- * publishing" is a false statement about a market that produced a page. */
-export const EMPTY_PRECEDENCE: readonly EmptyCause[] = Object.freeze([
-  "instruction",
-  "reachkit_stopped",
-  "page_cannot_go_live",
-  "customer_change_holds_pages",
-  "page_held",
-  "supply_unmeasured",
-  "supply_exhausted",
-  "unattributed",
-] as const);
-
-/**
- * What is known about one empty date, before it is an account. Every member
- * is required: a cause that was not established is stated `false` or `null`,
- * never an absent field that reads the same as "no".
- */
+/** What is known about one empty date. Every member is required: a cause not established is stated `false` or `null`. */
 export interface EmptyFacts {
-  /** The site check's outstanding instruction against this date, or `null`. */
-  instruction: { check: SiteCheck } | null;
-  /** The kill switch or the day's spend ceiling (a pass that ended degraded or failed is not a
-   * stop). */
-  reachkitStopped: boolean;
-  /** A draft on this date in a state that occupies no date (`STAGE_OF` maps
-   *  both to `null`), or `null` where there is no such draft. */
+  /** A draft on this date in a state that occupies no date (`STAGE_OF` maps both to `null`), or `null`. */
   pageCannotGoLive: "skipped" | "unpublished" | null;
-  /** A change the customer saved that holds pages back, or `null`. */
+  /** What holds every page of the site, or `null`. */
   customerChangeHoldsPages: SiteHold | null;
-  /**
-   * A page was planned for this date and did not go live on it, because it was held — the
-   * publishing machine refused every route into an attempt and took no transition, so the page is
-   * still there, in the state it was in, waiting its turn.
-   *
-   * It is not `pageCannotGoLive`. That arm is for a page that can no longer
-   * go live at all — `skipped` or `unpublished`, both terminal — and a held
-   * page is the opposite: it still publishes, on a later date. Telling a
-   * customer their page can no longer go live while it is queued to go out
-   * is a false statement, which is why this is its own arm and its own
-   * sentence.
-   */
+  /** A page was planned for this date and was held, so it still goes live on a later one: never `pageCannotGoLive`. */
   pageHeld: boolean;
-  /**
-   * `0` where no ready row is left — **read** — or `null` where that is not proven. The
-   * exhausted-supply arm fires only when this is read *and is zero*. `null` is not zero and must
-   * never be treated as it: a depth nobody could read is exactly the case the fallback exists for.
-   */
+  /** `0` where no ready row is left, **read**; `null` where that is not proven, which fires no supply arm. */
   unusedSupply: number | null;
-  /**
-   * `supplyMeasured()` — whether the zero above is a market used up (`true`) or one never measured
-   * (`false`), **read**; `null` where it was not or could not be read. The two supply arms each
-   * fire only on their own proven value, so an unreadable answer states neither and falls to
-   * `unattributed`, as an unreadable depth does.
-   */
+  /** Whether that zero is a market used up (`true`) or one never measured (`false`); `null` fires neither. */
   supplyMeasured: boolean | null;
 }
 
-/** The two supply arms are a fact about the site's market, not about one date. The calendar states
- * supply once, at its top (`readSupplyNotice`), and no cell or day panel repeats it. */
-export function isSupplyCause(cause: EmptyCause): cause is "supply_unmeasured" | "supply_exhausted" {
+/** A fact about the site's market, not about one date: the calendar states it once, at its top. */
+export function isSupplyCause(cause: EmptyCause): cause is SupplyCause {
   return cause === "supply_unmeasured" || cause === "supply_exhausted";
 }
 
-export type CalendarOwnCause = Exclude<EmptyCause, "reachkit_stopped">;
-
-/** The calendar's own causes that speak one line whatever they carry. The
- *  held-by-setting cause is not one: each setting has its own line. */
-export type OneLineCause = Exclude<CalendarOwnCause, "customer_change_holds_pages">;
-
-export function isLawCause(cause: EmptyCause): cause is "reachkit_stopped" {
-  return cause === "reachkit_stopped";
-}
-
-/** The line each cause the **calendar** speaks is spoken from **in a grid
- *  cell**. The law cause is absent by type, so this file cannot name its
- *  key again: adding it back is a compile error, not a review comment. */
-export const EMPTY_COPY_KEY: Record<OneLineCause, CopyKey> = {
-  instruction: "calendar.empty.instruction",
+/** The pane's line for each cause with one; a held site's line is its setting's own. */
+export const EMPTY_COPY_KEY: Readonly<Record<Exclude<DayCause, "customer_change_holds_pages">, CopyKey>> = {
   page_cannot_go_live: "calendar.empty.page-cannot-go-live",
   page_held: "calendar.empty.page-held",
-  supply_unmeasured: "calendar.empty.supply-unmeasured",
-  supply_exhausted: "cause.supply-exhausted",
   unattributed: "calendar.empty.unexplained",
 };
 
-/**
- * The same causes as the **day panel** speaks them: the whole account,
- * where the cell states its first line alone.
- *
- * The grid cell states the first line alone, the panel all three. S14's cell reads `nothing worth
- * publishing`; S15's `empty` panel reads the whole of it: "Nothing worth publishing on this date —
- * the supply of opportunities in your market is used up until Monday's re-measure finds more."
- *
- * **Total over the causes, and mostly the same map.** Only
- * `supply_exhausted` has a fuller form drawn for it; every other cause has
- * one sentence and states it in both places, so it names the same key
- * twice rather than gaining a second, unwritten one. A cause that grows a
- * panel form later changes one row here and nothing else — and a cause
- * added to the union fails both maps on the day it is added, which is what
- * `Record<OneLineCause, …>` is for.
- */
-export const EMPTY_ACCOUNT_COPY_KEY: Record<OneLineCause, CopyKey> = {
-  ...EMPTY_COPY_KEY,
-  supply_exhausted: "calendar.empty.supply-exhausted",
-};
-
-/**
- * The stop a law-caused empty day states, as `stoppedWorkStatement` needs
- * it.
- *
- * The site's own stop, read once by `_shell/stop.ts` and carried on the
- * facts. Where that read found no stop, or could not be made at all —
- * `calendar/store.ts` catches it to `null`, because a read that threw is
- * not a claim that nothing stopped — the day's own stop is stated with the
- * two **true** statements about it: nothing is known to be needed from the
- * customer, and no resumption is promised.
- *
- * `partial` is false: a partial pass is a *page produced anyway*, and every day reaching here
- * produced none.
- */
-export function stopForEmptyDay(a: {
-  stop: WorkStop | null;
-  /** The date itself, as the moment the day's own stop is dated from. */
-  since: Date;
-}): WorkStop {
-  if (a.stop !== null) return a.stop;
-  return {
-    since: a.since,
-    resumes: { promised: false },
-    needs: { kind: "nothing" },
-    partial: false,
-  };
-}
-
-/**
- * First match over `EMPTY_PRECEDENCE`, total. Returns exactly one account
- * for every date, whatever the facts say — including facts that say nothing
- * at all, which is `unattributed`.
- *
- * Pure: facts in, account out. Reading the facts is the provider's; keeping the resolution pure is
- * what lets every case be decided by a test with no database.
- */
+/** The first cause that holds. A cause that says why the page did not go out outranks one that says only that it did not. */
 export function accountFor(facts: EmptyFacts): EmptyAccount {
-  for (const cause of EMPTY_PRECEDENCE) {
-    switch (cause) {
-      case "instruction":
-        if (facts.instruction !== null) {
-          return { cause: "instruction", check: facts.instruction.check };
-        }
-        break;
-      case "reachkit_stopped":
-        if (facts.reachkitStopped) return { cause: "reachkit_stopped" };
-        break;
-      case "page_cannot_go_live":
-        if (facts.pageCannotGoLive === "skipped" || facts.pageCannotGoLive === "unpublished") {
-          return { cause: "page_cannot_go_live", state: facts.pageCannotGoLive };
-        }
-        break;
-      case "customer_change_holds_pages":
-        if (facts.customerChangeHoldsPages !== null) {
-          return {
-            cause: "customer_change_holds_pages",
-            setting: facts.customerChangeHoldsPages,
-          };
-        }
-        break;
-      case "page_held":
-        if (facts.pageHeld) return { cause: "page_held" };
-        break;
-      case "supply_exhausted":
-        // The one mutation this file is most likely to suffer: `=== 0`, never `!facts.unusedSupply`
-        // and never a fall-through. `null` — a depth that could not be read — does not fire this
-        // arm.
-        if (facts.unusedSupply === 0 && facts.supplyMeasured === true) {
-          return { cause: "supply_exhausted" };
-        }
-        break;
-      case "supply_unmeasured":
-        // The same proven zero, over a market that was never there to use up. Both arms need their
-        // own read value; `null` fires neither.
-        if (facts.unusedSupply === 0 && facts.supplyMeasured === false) {
-          return { cause: "supply_unmeasured" };
-        }
-        break;
-      case "unattributed":
-        return { cause: "unattributed" };
-    }
-  }
-  // Unreachable: `unattributed` is the last member of the precedence and
-  // returns unconditionally. Stated rather than left to a compiler that
-  // cannot see it through the loop.
+  if (facts.pageCannotGoLive !== null) return { cause: "page_cannot_go_live", state: facts.pageCannotGoLive };
+  if (facts.customerChangeHoldsPages !== null) return { cause: "customer_change_holds_pages", setting: facts.customerChangeHoldsPages };
+  if (facts.pageHeld) return { cause: "page_held" };
+  // `null` is not zero: a depth nobody could read falls to the last arm.
+  if (facts.unusedSupply === 0 && facts.supplyMeasured !== null) return { cause: facts.supplyMeasured ? "supply_exhausted" : "supply_unmeasured" };
   return { cause: "unattributed" };
 }

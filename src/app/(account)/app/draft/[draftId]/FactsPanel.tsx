@@ -27,6 +27,7 @@
 
 import type React from "react";
 import { Quote } from "lucide-react";
+import { pathOrHost } from "@/lib/host";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { QuotableFact } from "@/lib/site-profile/business/types";
 import { switchFactOffAction, switchFactOnAction } from "../../settings/business-actions";
@@ -34,19 +35,6 @@ import { BUSINESS_FACT_FIELD } from "../../settings/panel-state";
 import { SAVED_BADGE_CLASS, useSetting } from "../../settings/panels/useSetting";
 import { useWritable } from "../../_shell/writable";
 import type { FactsWords } from "./words";
-
-/** The page an address belongs to, as a reader reads it: the path, or the
- *  host where the path is the root. Not a second copy of the URL — the
- *  address itself is the link's text; this is only what a long one is cut
- *  to when it has to be. */
-function shortAddress(url: string): string {
-  try {
-    const parsed = new URL(url);
-    return parsed.pathname === "/" ? parsed.host : parsed.pathname;
-  } catch {
-    return url;
-  }
-}
 
 function Fact(p: {
   fact: QuotableFact;
@@ -78,7 +66,7 @@ function Fact(p: {
             target="_blank"
             rel="noreferrer"
           >
-            {shortAddress(fact.url)}
+            {pathOrHost(fact.url)}
           </a>
           {fact.on ? null : (
             <span className="badge badge-ghost badge-sm">

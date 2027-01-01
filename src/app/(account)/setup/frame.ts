@@ -58,11 +58,3 @@ export const PRIMARY = "btn btn-primary h-11 min-w-50 text-(length:--t-body)";
 
 /** The quiet ink of a line that explains. */
 export const QUIET = "text-(length:--t-sm) text-base-content/70";
-
-/** The regions the layout gate measures twice — on the first paint and once the step has arrived —
- * at 390 and 1280 (`tests/ui/layout/skeletons.test.ts`). */
-export const REGION = {
-  steps: "setup-steps",
-  columns: "setup-columns",
-  bar: "setup-bar",
-} as const;

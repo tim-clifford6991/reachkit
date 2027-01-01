@@ -5,7 +5,7 @@
 //    or the earlier of `VENDOR.stdQueueDeadlineMin` and the caller's `untilMs`, since no between-calls check reaches this wait.
 // 3. The seam mapping: every call runs inside `CostContext.recordFetch` (BUILD §6.5) and never throws. A failure is a row,
 //    never a `null`, because `fetches.payload` is `not null`. A failure and `[]` are both "empty payload", never served from
-//    cache (BUILD §6.4: "an empty payload is always a miss; no negative cache"), except `[]` for a paid pass's ranked rows (`emptyHolds`). Cap-skipped → `unmeasured / not_attempted`,
+//    cache (BUILD §6.4: "an empty payload is always a miss; no negative cache"), except `[]` for an `emptyHolds` call. Cap-skipped → `unmeasured / not_attempted`,
 //    failure → `unmeasured / undeterminable`, rows → `measured`, `[]` → `zero`, billed (§6.6); an empty `ranked_keywords` is `NOT_IN_DATABASE`.
 // 4. What a failure costs: an `http_<n>` or `task_<code>` refusal of a live call or of a `task_post` ran nothing and is
 //    ledgered at 0. Anything else may have been charged (§6.5: "money already spent is always ledgered"), so it is ledgered
@@ -363,6 +363,8 @@ export async function ledgered<T>(
     onFailure?: OnVendorFailure;
     onReused?: OnReusedAnswer;
     unusable?: (payload: unknown) => boolean;
+    /** A stored `[]` is served, as `recordFetch` has it. */
+    emptyHolds?: true;
     /** A queued endpoint's free read of a task an earlier ask posted, until the caller's `untilMs`. */
     adopt?: { read: (taskId: string, untilMs: number) => Promise<VendorOutcome>; untilMs?: number };
   }
@@ -398,6 +400,7 @@ export async function ledgered<T>(
     ...(settle ? { settleCents: (p: T[] | VendorFailure) => settle(isVendorFailure(p) ? null : p) } : {}),
     billedCents: () => vendorCents,
     ...(call.unusable ? { unusable: call.unusable } : {}),
+    ...(call.emptyHolds ? { emptyHolds: call.emptyHolds } : {}),
     run: async () => {
       const out = await call.fetch();
       vendorCents = out.vendorCents;
@@ -405,7 +408,7 @@ export async function ledgered<T>(
         reason = out.reason;
         return failureRow(call.source, out);
       }
-      // Billed, so settled at the reservation, and never cached (§6.4), so the next pass asks again.
+      // Billed, so settled at the reservation, and served again only to an `emptyHolds` call (§6.4).
       if (out.noResults === true) return [];
       const rows = call.parse(out.result);
       if (rows === undefined) {

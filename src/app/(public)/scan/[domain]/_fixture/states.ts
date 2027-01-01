@@ -89,7 +89,7 @@ function rivalCells(offset: number): readonly AnswerCell[] {
 
 const QUESTIONS: readonly StoredQuestion[] = QUESTION_WORDING.map((wording, index) => ({
   n: index + 1,
-  wording: fromStored("questions.wording", wording),
+  wording: fromStored(wording),
   search: SEARCHES[index]!,
   namedBrands: index >= 9 ? [] : [RIVALS[0], RIVALS[1]],
 }));
@@ -277,10 +277,9 @@ export const FIXTURE_REPORT: StoredReport = {
   freePage: {
     opportunityId: "fixture-opportunity-1",
     title: fromStored(
-      "opportunities.proposed_title",
       "Six product analytics tools that work without a data warehouse"
     ),
-    slug: fromStored("opportunities.proposed_slug", "analytics-without-a-data-warehouse"),
+    slug: fromStored("analytics-without-a-data-warehouse"),
     target: { keyword: SEARCHES[3], volume: 2900 },
     beats: RIVALS[2],
     format: "comparison_page",
@@ -354,7 +353,7 @@ const COLD_SEARCHES = [
  * the template form, which is the other of the two shapes the product actually stores. */
 const COLD_QUESTIONS: readonly StoredQuestion[] = COLD_SEARCHES.map((search, index) => ({
   n: index + 1,
-  wording: fromStored("questions.wording", `What's the best ${search}?`),
+  wording: fromStored(`What's the best ${search}?`),
   search,
 }));
 

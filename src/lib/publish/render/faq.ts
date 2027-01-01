@@ -2,7 +2,7 @@
 // destinations; the writer never writes them into the body.
 // The data restates only what is drawn: each pair is the text of the blocks `markdown.ts` renders, so `FAQPage` cannot
 // state a sentence the page does not show. A question already asked as a heading is that heading and its paragraph.
-import { inlineText, parseInline, type Block } from "./markdown";
+import { inlineText, parseInline, parseMarkdown, type Block } from "./markdown";
 
 /** One question-and-answer pair, as `drafts.meta.faq` holds it. */
 export interface FaqEntry {
@@ -42,6 +42,16 @@ function shown(children: Parameters<typeof inlineText>[0]): string {
   return inlineText(children).replace(/\s+/g, " ").trim();
 }
 
+/** The section's level: beside the sources list at its level, else the body's top level. */
+function sectionLevel(blocks: readonly Block[], sources: number): 1 | 2 | 3 | 4 | 5 {
+  const beside = blocks[sources];
+  const top =
+    beside?.kind === "heading"
+      ? beside.level
+      : blocks.reduce<number>((least, block) => (block.kind === "heading" ? Math.min(least, block.level) : least), 2);
+  return Math.min(top, 5) as 1 | 2 | 3 | 4 | 5;
+}
+
 /** The body with its questions drawn, and the pairs it shows. The rest form a section at the sources list's level (else
  *  the top level), each question one level under, above the sources list or else last. The caller says the section's
  *  heading and which heading is the sources list, so the editor's preview draws it without the copy registry. */
@@ -68,17 +78,26 @@ export function withFaq(
   if (section.length === 0) return { blocks: [...blocks], faq: pairs };
 
   const sources = blocks.findIndex((block) => block.kind === "heading" && say.isSources(inlineText(block.children)));
-  // Beside the sources list at its level, else the body's top level.
-  const beside = blocks[sources];
-  const top =
-    beside?.kind === "heading"
-      ? beside.level
-      : blocks.reduce<number>((least, block) => (block.kind === "heading" ? Math.min(least, block.level) : least), 2);
-  const level = Math.min(top, 5) as 1 | 2 | 3 | 4 | 5;
+  const level = sectionLevel(blocks, sources);
   const drawn: Block[] = [
     { kind: "heading", level, children: [{ kind: "text", text: say.heading }] },
     ...section.map((block) => (block.kind === "heading" ? { ...block, level: (level + 1) as 2 | 3 | 4 | 5 | 6 } : block)),
   ];
   const at = sources < 0 ? blocks.length : sources;
   return { blocks: [...blocks.slice(0, at), ...drawn, ...blocks.slice(at)], faq: pairs };
+}
+
+const HEADING_LINE = /^ {0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$/;
+
+/** The same page as Markdown: the body verbatim, with the section `withFaq` draws written in at the same place. */
+export function markdownWithFaq(bodyMd: string, faq: readonly FaqEntry[], say: Parameters<typeof withFaq>[2]): string {
+  const blocks = parseMarkdown(bodyMd);
+  const asked = wholeFaq(faq).filter((entry) => askedAt(blocks, entry.question) < 0);
+  if (asked.length === 0) return bodyMd;
+  const level = sectionLevel(blocks, blocks.findIndex((block) => block.kind === "heading" && say.isSources(inlineText(block.children))));
+  const mark = "#".repeat(level);
+  const section = [`${mark} ${say.heading}`, ...asked.flatMap((entry) => [`${mark}# ${entry.question.trim()}`, entry.answer.trim()])].join("\n\n");
+  const lines = bodyMd.split("\n");
+  const at = lines.findIndex((line) => say.isSources(HEADING_LINE.exec(line)?.[1] ?? ""));
+  return at < 0 ? `${bodyMd.trimEnd()}\n\n${section}\n` : [...lines.slice(0, at), section, "", ...lines.slice(at)].join("\n");
 }

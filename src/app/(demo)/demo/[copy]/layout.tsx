@@ -8,7 +8,7 @@ import { SCAN_LOOK } from "@/app/(public)/_landing/sections";
 import ReachKitDocument from "@/app/_root/document";
 import { Frame } from "@/app/(account)/app/_shell/Frame";
 import { readingShell } from "@/app/(account)/app/_shell/slots";
-import { formatCount, formatShortDay } from "@/app/(account)/app/_shell/format";
+import { formatCount, formatShortDay } from "@/lib/presentation/format";
 import { ReadOnly } from "@/app/(account)/app/_shell/writable";
 import { enterDemo, requireSetUpAccount } from "@/app/(account)/app/_session/account";
 import { readTiles } from "@/app/(account)/app/_overview/tiles-provider";

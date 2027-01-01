@@ -8,6 +8,7 @@ import type React from "react";
 import { CircleAlert } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { LOCALE } from "@/lib/presentation/format";
 import type { ScoreFactorName } from "@/lib/measure/score";
 import { COUNTRIES, isCountry, isLanguage, measuredLocale } from "@/lib/locale/locales";
 import { countryOfDomain } from "@/lib/locale/read";
@@ -40,7 +41,6 @@ import { categoryOf, marketStands, trainingOptOutOf } from "@/lib/scan/sections"
 /** The report is read in English, whatever it was measured in (SPEC §6), so the names of countries
  * and languages are written in that one locale; its dates read as every public page writes one,
  * "19 Oct 2026". */
-const REPORT_TAG = "en-US";
 
 /** The factor's own name, for the notice line that lists what was not
  *  measured. The same three keys the verdict strip's own missing-factor
@@ -141,7 +141,7 @@ function MeasuredInLine(p: { report: StoredReport }): React.JSX.Element | null {
   const guessed = guessedLocale(p.report);
   if (fellBack === undefined && !guessed) return null;
   const measured = measuredLocale(p.report);
-  const tag = REPORT_TAG;
+  const tag = LOCALE;
   const countries = new Intl.DisplayNames(tag, { type: "region" });
   const languages = new Intl.DisplayNames(tag, { type: "language" });
   const named = (code: string, names: Intl.DisplayNames): string => {
@@ -208,7 +208,7 @@ function AlsoServesLine(p: { report: StoredReport }): React.JSX.Element | null {
 function measurementLine(report: StoredReport): string | null {
   if (report.locale === undefined) return null;
   const measured = measuredLocale(report);
-  const tag = REPORT_TAG;
+  const tag = LOCALE;
   const place = report.locale.place?.name;
   if (place !== undefined && place !== "") {
     return copy("report.measurement.place", {
@@ -242,8 +242,8 @@ function readAsOf(report: StoredReport, understanding: BusinessUnderstanding | n
   const where = understanding === null ? null : whereLine(words, understanding.where);
   const measured = measuredLocale(report);
   const locale = copy("report.read.as.locale", {
-    language: new Intl.DisplayNames(REPORT_TAG, { type: "language" }).of(measured.language) ?? measured.language,
-    country: new Intl.DisplayNames(REPORT_TAG, { type: "region" }).of(measured.country) ?? measured.country,
+    language: new Intl.DisplayNames(LOCALE, { type: "language" }).of(measured.language) ?? measured.language,
+    country: new Intl.DisplayNames(LOCALE, { type: "region" }).of(measured.country) ?? measured.country,
   });
   return [
     ...(what === null ? [] : [{ kind: "what" as const, text: what }]),

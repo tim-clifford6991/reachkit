@@ -83,9 +83,6 @@ export function SidebarNav(p: {
   const current = destinationOf(usePathname());
   const rail = p.rail === true;
 
-  // Any arrival closes it — the panel's *Waiting for you* card and the
-  // screen's own links navigate too. The press handler below covers the one
-  // case with no arrival: a tap on the destination already on screen.
   return (
     <nav
       className="min-w-0"

@@ -109,13 +109,12 @@ export function TopBarSkeleton(): React.JSX.Element {
 export function CardSkeleton(p: {
   testId: string;
   rows?: number;
-  head?: boolean;
 }): React.JSX.Element {
   const rows = p.rows ?? 3;
   return (
     <Waiting className="card card-border bg-base-100 min-w-0" testId={p.testId}>
       <div className="card-body min-w-0 gap-3">
-        {p.head === false ? null : <Box className="h-4 w-40" />}
+        <Box className="h-4 w-40" />
         {Array.from({ length: rows }, (_, at) => (
           <Box key={at} className="h-4 w-full" />
         ))}

@@ -7,6 +7,7 @@
 import type React from "react";
 import { Check, Info, LoaderCircle, Minus, X } from "lucide-react";
 import { WARNING_RULES } from "@/lib/generate/rules/types";
+import { hostAndPath } from "@/lib/host";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { CheckList, CheckRow, CheckStatus } from "./checks";
 import { pageLinksEmpty, type LinkGroup, type LinkLive, type PageLink, type PageLinks } from "./links-panel";
@@ -19,42 +20,8 @@ export const NOTE = Object.freeze({
   inner: "flex min-w-0 flex-col gap-3",
 });
 
-/**
- * An address as a reader reads it: the host and the path, with the scheme
- * dropped — the same spelling a search result's own address line uses and
- * the same one the page frame's bar draws.
- *
- * **The host is kept.** It was the path alone for a while, which read as
- * `/pricing/crm` and so said nothing about whose page it was.
- * Nothing is shortened, because the whole of it is the value.
- */
-function readableAddress(url: string): string {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.host}${parsed.pathname === "/" ? "" : parsed.pathname}`;
-  } catch {
-    return url;
-  }
-}
-
-/**
- * How the page appears in a search result.
- *
- * The three things a result is made of and nothing else: the address, the
- * title, the description. Drawn in a result's own order — address above,
- * title as the link, description under it — so the customer reads the thing
- * a searcher will read rather than three form fields.
- *
- * **A tab of its own**, on a quiet ground the way a result sits on a
- * results page. The description is drawn whole
- * rather than clamped to two lines as the board draws it: the layout
- * sweep's check 5 does not admit a clamp on this card.
- *
- * **It is a rendering of their own text, not a judgement of it.** No length
- * warning, no score, no "too long": the editor is where a length count
- * belongs (SPEC §7's editor line), and a verdict here would be this
- * product's opinion dressed as a preview.
- */
+/** How the page appears in a search result, in a result's own order: address, title, description. A rendering of their own
+ *  text, never a judgement of it. */
 export function SearchResult(p: {
   title: string;
   description: string;
@@ -65,7 +32,7 @@ export function SearchResult(p: {
     <section className="flex min-w-0 flex-col gap-2" data-testid="draft-search-result">
       <div className="rounded-box bg-base-200 flex min-w-0 flex-col gap-1 p-4">
         <span className="min-w-0 font-mono break-all text-xs text-base-content/70">
-          {readableAddress(p.publisher.url)}
+          {hostAndPath(p.publisher.url)}
         </span>
         {/* The title as a result draws it: the one blue line. Not a link —
             there is nowhere to send a reviewer, and a dead link in a
@@ -199,7 +166,7 @@ export function LinksCard(p: { links: PageLinks; words: DraftWords }): React.JSX
                     <span className="list-col-wrap flex min-w-0 flex-col items-start gap-1">
                       <span className="min-w-0 max-w-full">
                         <a className="link link-hover font-mono break-all text-xs" href={link.url} target="_blank" rel="noreferrer">
-                          {readableAddress(link.url)}
+                          {hostAndPath(link.url)}
                         </a>
                       </span>
                       <span className="min-w-0 text-xs text-base-content/70 wrap-anywhere">{linkReason(link, p.words)}</span>
@@ -223,7 +190,7 @@ export function LinksCard(p: { links: PageLinks; words: DraftWords }): React.JSX
                   <span className="list-col-grow min-w-0 text-sm wrap-anywhere">{link.text}</span>
                   <span className="list-col-wrap flex min-w-0 flex-col items-start gap-1">
                     <span className="min-w-0 max-w-full font-mono break-all text-xs text-base-content/70">
-                      {readableAddress(link.url)}
+                      {hostAndPath(link.url)}
                     </span>
                     <span className="min-w-0 text-xs text-base-content/70 wrap-anywhere">
                       {p.words[link.kind === "source" ? "draft.links.removed.source" : "draft.links.removed.site"]}

@@ -159,7 +159,7 @@ export const REGION_CODES: Readonly<Record<string, string>> = Object.freeze(
 
 /** The spellings a search names the place by: its name, and a German name
  *  with its umlauts written out ("duesseldorf"). */
-function forms(place: Place): string[] {
+export function forms(place: Place): string[] {
   const written = folded(place.name.replace(/ä/gi, "ae").replace(/ö/gi, "oe").replace(/ü/gi, "ue"));
   return [...new Set([folded(place.name), written])].filter((form) => form.length >= 2);
 }

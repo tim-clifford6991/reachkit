@@ -320,6 +320,8 @@ export const CACHE_WINDOWS_D = Object.freeze({
   /** Google sent scrapers false organic results until the vendor repaired them: a first page stored before this is not
    *  served. It refuses nothing once `serp` days have passed. */
   serpRepairedFrom: Date.UTC(2026, 11, 22),
+  /** How long an empty first page is a draft's answer: the day's run and its re-send, and over before the next date's run. */
+  serpEmpty: 22 / 24,
   /** The paid AI battery — AI Mode and the ChatGPT scraper — deliberately
    *  not 7. Weekly runs fire hourly on each site's own local Monday, so two
    *  runs are 168 hours apart or slightly less (a DST shift moves the local

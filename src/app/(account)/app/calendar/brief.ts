@@ -4,7 +4,7 @@ import { hostOf } from "@/lib/host";
 import { copy } from "@/lib/presentation/copy";
 import type { Evidence, PlanReason } from "@/lib/opportunities/types";
 import { whyOf } from "@/lib/opportunities/why";
-import { formatCount } from "../_shell/format";
+import { formatCount } from "@/lib/presentation/format";
 
 /** One sentence; `link` is a passage inside it that opens its source, with the words that follow it. */
 export interface ReasonRow {

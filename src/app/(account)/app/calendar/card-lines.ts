@@ -1,73 +1,38 @@
-// SPEC §7 — "a day with no page says why in at most two words; the day panel carries the full
-// reason": a decision about words, so it is made here rather than in the card's JSX.
-//
-// **The short form is not a truncated long form.** `empty.ts` already
-// decides *which* cause a date has (`accountFor`, one fixed precedence,
-// total); what is new is that each cause now has two written forms — the
-// two-word hint a card has room for, and the account the panel states. Two
-// words cannot be a sentence cut in half, so they are two keys, and the map
-// below is total over the cause union: a cause added to `EmptyAccount`
-// fails to compile here rather than drawing a blank word on a card.
+// SPEC §7 — the words a card says for its day, read on the server. A day with no page says why in at most two words, which
+// are their own keys: two words cannot be a sentence cut in half.
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { SITE_CHECK_TITLE } from "@/lib/presentation/site-issues";
 import { pageTypeWord } from "@/lib/presentation/page-type";
 import type { ContentType } from "@/lib/opportunities/content-type";
-import { writtenLine } from "../_shell/written";
 import { dayNumber, weekdayShort, type DayKey } from "./dates";
-import type { EmptyCause } from "./empty";
+import { isSupplyCause, type DayCause } from "./empty";
 import type { DayCell, PageOnDay } from "./month";
 
-/**
- * The ≤2-word form of every cause, total over the union.
- *
- * `unattributed` has its own key (SPEC §7): a day says ReachKit stopped only where a stop is
- * recorded for it.
- *
- * The three held-by-setting arms share one too. The long forms differ
- * because each names the setting and where to change it; at two words they
- * would all be "Held back", so they are one key rather than three copies of
- * one string.
- */
-export const EMPTY_SHORT_COPY_KEY: Readonly<Record<EmptyCause, CopyKey>> = Object.freeze({
-  instruction: "calendar.empty.short.instruction",
-  reachkit_stopped: "calendar.empty.short.reachkit-stopped",
+/** The ≤2-word form of every cause a card states; supply is stated once, at the top of the screen. */
+const EMPTY_SHORT_COPY_KEY: Readonly<Record<DayCause, CopyKey>> = Object.freeze({
   page_cannot_go_live: "calendar.empty.short.page-cannot-go-live",
   customer_change_holds_pages: "calendar.empty.short.customer-change-holds-pages",
   page_held: "calendar.empty.short.page-held",
-  supply_unmeasured: "calendar.empty.short.supply-unmeasured",
-  supply_exhausted: "calendar.empty.short.supply-exhausted",
   unattributed: "calendar.empty.short.unexplained",
 });
 
-/**
- * The two words a card states for a date with no page, or `null` where it
- * states none.
- *
- * It states none in two cases, and each is a rule from somewhere else: the cell was not given the
- * line at all (`statesLine`, supply is stated once at the top of the screen and a law cause on the
- * first empty date in the plan only); or the date is past the plan horizon and carries the quiet
- * marker instead.
- */
-export function shortCauseFor(cell: DayCell): string | null {
+/** The two words a card states for a date with no page, or `null`: supply, a later day like the first, and a date past the
+ *  horizon state none (`statesLine`). */
+function shortCauseFor(cell: DayCell): string | null {
   if (cell.page !== null || cell.empty === null || !cell.statesLine) return null;
-  return writtenLine(EMPTY_SHORT_COPY_KEY[cell.empty.cause]);
+  const { cause } = cell.empty;
+  return isSupplyCause(cause) ? null : copy(EMPTY_SHORT_COPY_KEY[cause]);
 }
 
 /** The quiet marker, in the room a card has: the first date past the horizon that holds no page.
  * The panel states the full line. */
-export function horizonShortFor(cell: DayCell): string | null {
-  return cell.horizonMarker ? writtenLine("calendar.horizon.short") : null;
+function horizonShortFor(cell: DayCell): string | null {
+  return cell.horizonMarker ? copy("calendar.horizon.short") : null;
 }
 
-/** The two words a card draws under the filter that is on, or `null`. Both
- *  are withheld while a stage narrows the grid, for `pageShownBy`'s
- *  reason. */
+/** The two words a card draws, or `null`. */
 export function cardLineFor(cell: DayCell): string | null {
   if (cell.page !== null) return null;
-  const short = shortCauseFor(cell);
-  // A day waiting on the customer's own fix names that fix, in place of its two words.
-  if (short !== null && cell.empty?.cause === "instruction") return copy("calendar.day.held-for-fix", { fix: copy(SITE_CHECK_TITLE[cell.empty.check]) });
-  return short ?? horizonShortFor(cell);
+  return shortCauseFor(cell) ?? horizonShortFor(cell);
 }
 
 /** The type a page's chip says; `new` where none is stored. */

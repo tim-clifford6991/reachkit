@@ -2,7 +2,7 @@
 import { copy } from "@/lib/presentation/copy";
 import { weeksBefore, type TileWeek } from "@/lib/measure/results";
 import type { GrowthWeek } from "@/ui/charts/GrowthLine";
-import { formatShortDay } from "../_shell/format";
+import { formatShortDay } from "@/lib/presentation/format";
 
 /** The weeks are days, not instants: noon UTC names the same day in every zone. */
 export function trendWeeks(series: readonly TileWeek[], week: string): readonly [GrowthWeek, ...GrowthWeek[]] {

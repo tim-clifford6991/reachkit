@@ -174,7 +174,7 @@ export async function withCostContext<T>(
     /** Cents of the cap this context may not spend, so a later context on the same row still has them. */
     holdBackCents?: number;
     /** The ledger activity of a context that writes no roll-up and is not a draft's. */
-    activity?: "topup" | "weekly";
+    activity?: "weekly";
   },
   body: (cost: CostContext) => Promise<T>
 ): Promise<T> {
@@ -450,7 +450,7 @@ async function readScanRow(
  *  week's steps keyed to it. An unreadable ledger holds the step, since unknown spend is not room. */
 async function weekSpentCents(scanId: string, row: { costCents: number | null; tier: string | null }): Promise<number> {
   if (row.tier === "weekly") return row.costCents ?? CAPS.WEEK_C;
-  const { data, error } = await dbAdmin().from("fetches").select("cost_cents").eq("scan_id", scanId).in("activity", ["weekly", "topup"]);
+  const { data, error } = await dbAdmin().from("fetches").select("cost_cents").eq("scan_id", scanId).eq("activity", "weekly");
   if (error) {
     console.warn(JSON.stringify({ event: "week_ledger_unreadable", scanId, reason: error.message }));
     return CAPS.WEEK_C;

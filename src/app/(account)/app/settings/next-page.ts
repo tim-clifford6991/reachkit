@@ -1,5 +1,5 @@
 // The page in flight, as Publishing's timeline and Billing's first-week line state it: read off the shell, never a second drafts read.
-import { formatShortDay, formatTime } from "../_shell/format";
+import { formatShortDay, formatTime } from "@/lib/presentation/format";
 import type { WaitingPage } from "../_shell/model";
 
 /** Written moments in the site's zone; `null` where nothing is scheduled. */

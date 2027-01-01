@@ -51,12 +51,13 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import type { ActionOutcome } from "./actions";
-import { NEW_EMAIL_FIELD, type EmailChangeState } from "./account-state";
+import { NEW_EMAIL_FIELD, type EmailChangeRefusal } from "./account-state";
+import { SETTINGS_TAB_HREF } from "./tabs";
 
-/** The screen these three write to. Revalidated after a change so the card
+/** The tab these write to. Revalidated after a change so the card
  *  re-reads `accountCard()` and shows what actually happened, rather than a
  *  client-side guess at it. */
-const SETTINGS_PATH = "/app/settings";
+const SETTINGS_PATH = SETTINGS_TAB_HREF.account;
 
 /** Where a signed-out customer lands: the sign-in screen, on a full
  *  navigation. One rule for the whole of Settings — every action here that
@@ -88,7 +89,7 @@ export async function signOutAction(): Promise<ActionOutcome> {
 }
 
 /**
- * Hands the typed address to `beginEmailChange` and reports the key it answered with.
+ * Hands the typed address to `beginEmailChange` and answers its refusal's key, or `null` where the link went out.
  *
  * The seam is not caught and its answer is not second-guessed. A `try` here
  * that fell back to "sent" would tell a customer a link is in their inbox
@@ -96,10 +97,7 @@ export async function signOutAction(): Promise<ActionOutcome> {
  * give — so a failure below the seam surfaces as a failure. The three
  * refusals are values, not throws, and each carries its own line.
  */
-export async function beginEmailChangeAction(
-  _previous: EmailChangeState,
-  form: FormData
-): Promise<EmailChangeState> {
+export async function beginEmailChangeAction(form: FormData): Promise<EmailChangeRefusal | null> {
   const raw = form.get(NEW_EMAIL_FIELD);
   const value = typeof raw === "string" ? raw : "";
 
@@ -108,19 +106,17 @@ export async function beginEmailChangeAction(
   // The session ended between the render and the press. Nothing is
   // attempted for an account nobody can name, and the customer goes where
   // every other signed-out request on this screen goes rather than reading
-  // a line about an address that was never the problem. `redirect` and not
-  // a fifth arm on `EmailChangeState`: this is a form action, so the
-  // framework's own mechanism is the one that navigates.
+  // a line about an address that was never the problem.
   if (session === null) redirect(SIGNIN_PATH);
 
   const begun = await beginEmailChange(session.userId, value);
-  if (!begun.ok) return { answer: "refused", lineKey: begun.lineKey, value };
+  if (!begun.ok) return begun.lineKey;
 
   const { pendingCookieFor } = await import("@/lib/account/signin-pending");
   const pending = pendingCookieFor("email_change");
   (await cookies()).set(pending.name, pending.value, pending.options);
   revalidatePath(SETTINGS_PATH);
-  return { answer: "sent" };
+  return null;
 }
 
 /**

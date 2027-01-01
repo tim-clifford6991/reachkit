@@ -13,7 +13,7 @@
 // cannot unsubscribe from being told their live pages are coming down —
 // and `sendEmail` consults no suppression store for it.
 import { sendEmail } from "@/lib/mail/send";
-import { formatMailDate } from "@/lib/mail/blocks/format";
+import { formatDate } from "@/lib/presentation/format";
 import { mailWaits, noteUnsent } from "@/lib/mail/unsent";
 import { buildHostingEnd } from "@/lib/mail/templates/account";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -66,7 +66,7 @@ export async function sendHostingEndNotice(siteId: string): Promise<HostingNotic
   }
   const mail = buildHostingEnd({
     occasion: which,
-    stopsOn: formatMailDate(stopsOn, site.timezone),
+    stopsOn: formatDate(stopsOn, site.timezone),
     ...(which === "seven_days" ? { daysLeft: Math.max(1, Math.ceil((stopsOn.getTime() - Date.now()) / DAY_MS)) } : {}),
     unpaid,
   });

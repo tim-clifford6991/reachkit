@@ -1,23 +1,5 @@
-// The one read of the business Your Business and Settings › Market make.
-//
-// The shape `./provider.ts` sets for the rest of Settings: resolve the
-// signed-in account, then read live. The
-// quotable passages are a second read, `readBusinessQuotable`, drawn in
-// their own boundary.
-//
-// **A read of its own, not a member of `readSettings`.** Every one of the
-// seven tabs calls `readSettings`, and this read is the expensive one — the
-// site profile, the newest deep report's market section, the customer's
-// corrections, and the grounding passages of every measured page. Folding
-// it into the shared model would make Billing pay for it. `cache()` still
-// makes it one read per request for the tab that does want it.
-//
-// **It reaches no language model.** The grounding passages are read from
-// stored page text; the market reading is taken off the stored report blob.
-// `MarketReading` is declared in `@/lib/site-profile/business/confirm`
-// rather than imported from `@/lib/market/questions/profile` for exactly
-// that reason — see that file's note, and the guard in
-// `tests/app/overview/page.test.tsx` that the Overview was once broken by.
+// The one read of the business Your Business and Settings › Market make; the quotable passages are a second one, drawn in
+// their own boundary. Not a member of `readSettings`: it is the expensive read, and the other tabs would pay for it.
 import { cache } from "react";
 import { requireSetUpAccount } from "../_session/account";
 import { confirmedProfile, quotableFacts } from "@/lib/site-profile/business/confirm";
@@ -30,8 +12,8 @@ export type BusinessModel = BusinessRecord;
 export const readBusiness = cache(async function readBusiness(): Promise<BusinessModel> {
   const account = await requireSetUpAccount();
 
-  const { readBusinessFacts } = await import("./business-store");
-  const facts = await readBusinessFacts(account);
+  const { readConfirmedBusiness } = await import("@/lib/site-profile/business/confirmed");
+  const facts = await readConfirmedBusiness({ siteId: account.siteId, domain: account.domain });
   // What a pass concluded of it is not on its homepage, so it is not here.
   if (account.homepage !== undefined) return savedRecord(facts.edits);
   const profile = confirmedProfile({

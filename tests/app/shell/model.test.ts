@@ -17,10 +17,7 @@ const BASE: ShellFacts = {
   domain: "example.com",
   hasLogo: false,
   timeZone: "America/New_York",
-  weeks: [
-    { domain: "example.com", weekStart: MONDAY(7), measured: true },
-    { domain: "example.com", weekStart: MONDAY(14), measured: true },
-  ],
+  lastWeek: "2026-09-14",
   week: 3,
   firstDueOn: MONDAY(7),
   pass: null,
@@ -29,7 +26,7 @@ const BASE: ShellFacts = {
   blog: null,
   next: { at: new Date(Date.UTC(2026, 8, 16, 13, 0, 0)), title: "How to choose a road bike" },
   coming: [],
-  stopped: null,
+  stopped: false,
   hold: null,
 };
 
@@ -39,11 +36,11 @@ describe("REQ-040 c6/c7 — the model carries the domain and its measured weeks"
   it("states the domain being measured and the counted weeks", () => {
     const shell = assembleShell(BASE);
     expect(shell.domain).toBe("example.com");
-    expect(shell.weeks).toEqual({ kind: "counted", week: 3, lastMeasuredOn: MONDAY(14) });
+    expect(shell.weeks).toEqual({ kind: "counted", week: 3, lastMeasuredOn: new Date("2026-09-14T00:00:00Z") });
   });
 
   it("a never-measured domain carries no count and the date its first measurement is due", () => {
-    const shell = assembleShell(facts({ weeks: [], firstDueOn: MONDAY(21) }));
+    const shell = assembleShell(facts({ lastWeek: null, firstDueOn: MONDAY(21) }));
     expect(shell.weeks).toEqual({ kind: "none", firstDueOn: MONDAY(21) });
   });
 
@@ -106,20 +103,9 @@ describe("REQ-040 c4 — no publish scheduled carries exactly one resolved reaso
 
 // ── REQ-092 c3 and c7 (issue #20) ───────────────────────────────────────
 describe("REQ-092 — a stop is carried, and no publish is scheduled while it stands", () => {
-  const STOP = {
-    since: MONDAY(14),
-    resumes: { promised: false },
-    needs: { kind: "nothing" },
-    partial: false,
-  } as const;
-
   it("the model carries the stop, so every app screen can state it (c3)", () => {
-    const shell = assembleShell(facts({ stopped: STOP }));
-    expect(shell.stopped).toEqual(STOP);
-  });
-
-  it("with no stop the field is null — that is the whole of 'it stops stating it' (c3)", () => {
-    expect(assembleShell(BASE).stopped).toBeNull();
+    expect(assembleShell(facts({ stopped: true })).stopped).toBe(true);
+    expect(assembleShell(BASE).stopped).toBe(false);
   });
 
   it("a stop outranks a time still on the row: no publish is scheduled (c7)", () => {

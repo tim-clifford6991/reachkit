@@ -8,7 +8,7 @@ import { Check } from "lucide-react";
 import { Brand } from "@/app/_brand/Brand";
 import type { Words } from "@/lib/presentation/copy/fill";
 import { SETTINGS_TAB_COPY_KEY, SETTINGS_TAB_HREF } from "../app/settings/tabs";
-import { BRAND_ROW, HEADER, HEADER_INNER, QUIET, REGION, STEP, STEPS } from "./frame";
+import { BRAND_ROW, HEADER, HEADER_INNER, QUIET, STEP, STEPS } from "./frame";
 import { SETUP_STEPS, type SetupStepId } from "./steps";
 
 const LABEL = {
@@ -31,7 +31,7 @@ export function SetupHeader(p: { step?: SetupStepId | null; words: HeaderWords; 
             {p.words[SETTINGS_TAB_COPY_KEY.account]} <span className="sr-only">{p.words["draft.live.new-tab"]}</span>
           </a>
         </div>
-        {p.step === undefined ? null : <ol className={STEPS} data-testid="setup-steps" data-current={p.step ?? undefined} data-frame={REGION.steps}>
+        {p.step === undefined ? null : <ol className={STEPS} data-testid="setup-steps" data-current={p.step ?? undefined}>
           {SETUP_STEPS.map((id, index) => {
             const done = index < at;
             const current = index === at;

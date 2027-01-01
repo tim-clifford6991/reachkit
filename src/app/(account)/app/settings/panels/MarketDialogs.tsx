@@ -4,10 +4,10 @@
 
 import type React from "react";
 import { useState } from "react";
+import { LocaleOptions } from "@/app/_business/LocaleOptions";
 import { PlaceField } from "@/app/_business/PlaceField";
 import { AlsoServesNote } from "@/app/_business/WhatWeRead";
-import { COUNTRIES, LANGUAGES, localeFromKey } from "@/lib/locale/locales";
-import { fill } from "@/lib/presentation/copy/fill";
+import { localeFromKey } from "@/lib/locale/locales";
 import { Held } from "../../../setup/Refused";
 import { saveDomainAction, saveMarketAction, saveWhereAction } from "../change-actions";
 import { EditDialog, TextField, type DialogAnswer } from "../EditDialog";
@@ -52,14 +52,7 @@ function WhereFields(p: { place: string | null; locale: SettingsModel["locale"];
             setPlace(event.target.value === p.locale.current ? p.place : null);
           }}
         >
-          {p.locale.options.map((key) => {
-            const pair = localeFromKey(key);
-            return pair === null ? null : (
-              <option key={key} value={key}>
-                {fill(w["setup.locale.option"], { country: COUNTRIES[pair.country].location, language: LANGUAGES[pair.language].name })}
-              </option>
-            );
-          })}
+          <LocaleOptions keys={p.locale.options} words={w} />
         </select>
       </label>
       <PlaceField
@@ -118,8 +111,6 @@ export function WhereDialog(p: {
   place: string | null;
   locale: SettingsModel["locale"];
   unplaced: string | null;
-  /** How many other markets the site declares. */
-  alsoServes: number | undefined;
   words: BusinessWords;
 }): React.JSX.Element {
   const w = p.words;
@@ -132,7 +123,7 @@ export function WhereDialog(p: {
       words={w}
     >
       <WhereFields place={p.place} locale={p.locale} unplaced={p.unplaced} words={w} />
-      <AlsoServesNote n={p.alsoServes} words={w} />
+      <AlsoServesNote n={p.locale.alsoServes} words={w} />
       <p className={CARD_LEAD}>{w["settings.market.where.results"]}</p>
     </EditDialog>
   );

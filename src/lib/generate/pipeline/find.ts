@@ -35,10 +35,11 @@ export interface FoundSources {
   enough: boolean;
 }
 
-/** Still to come, so nothing is judged yet; `lost`, a call gave no answer and is out on no queue. */
+/** Still to come, so nothing is judged yet; `lost`, a call gave no answer and is out on no queue, or with none `waiting`, its
+ *  question's own results page is empty and asking again today says the same. */
 export type Finding = FoundSources | Unfinished;
 interface Unfinished { waiting: number; lost?: true }
-const LOST: Unfinished = { waiting: 1, lost: true };
+const LOST: Unfinished = { waiting: 1, lost: true }, EMPTY: Unfinished = { waiting: 0, lost: true };
 
 export interface SourceAsk {
   siteId: string;
@@ -138,6 +139,7 @@ export async function findSources(c: CostContext, a: SourceAsk): Promise<Finding
       let queued = 0;
       const reads = researchSerps({ siteId: a.siteId, locale: a.locale, target: question, look: plan }, Math.max(0, a.waitMs - (Date.now() - startedAt)));
       const serps = await Promise.all(reads.map((read) => serpOrganic(c, { ...read, onFailure: (failed: { taskId?: string }) => void (queued += failed.taskId === undefined ? 0 : 1) })));
+      if (serps[0]!.kind === "zero") return EMPTY;
       // A search not read says nothing of what it would have found, so no round is judged without it.
       const unread = serps.filter((serp) => serp.kind === "unmeasured").length;
       if (unread > 0) return { waiting: unread, ...(unread > queued ? { lost: true as const } : {}) };

@@ -129,7 +129,7 @@ export const readOnboarding = cache(async function readOnboarding(): Promise<Onb
   const progress = await readPass();
   if (progress.running) return onboardingPanel({ progress, notice: null, weekZero: true });
 
-  const weekZero = (await readWeeks()).kind !== "counted";
+  const weekZero = (await readWeeks()).kind === "none";
   const state = weekZero
     ? onboardingPanel({ progress, notice: await readReleaseNotice(), weekZero })
     : ({ kind: "none" } as const);

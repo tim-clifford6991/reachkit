@@ -52,8 +52,8 @@ export const readNextDueOn = cache(() => fact((store, site) => store.readDueOn(s
 
 export const readWeeks = cache(() =>
   fact(async (store, site): Promise<WeekCount> => {
-    const [weeks, firstDueOn] = await Promise.all([store.readMeasuredWeeks(site), store.readDueOn(site)]);
-    return weeksMeasured({ domain: site.domain, weeks, week: store.weekOfService(site), firstDueOn });
+    const [lastWeek, firstDueOn] = await Promise.all([store.readLastWeek(site), store.readDueOn(site)]);
+    return weeksMeasured({ lastWeek, week: store.weekOfService(site), firstDueOn });
   })
 );
 
