@@ -29,7 +29,7 @@
 //
 // It prints the page's path, each check's result and the cost, and writes
 // the page as Markdown and its pack as JSON under `--out`.
-import { DEFAULT_LOCALE, localeOf, type Language } from "@/lib/locale/locales";
+import { DEFAULT_LOCALE, localeOf, type Language, type Locale } from "@/lib/locale/locales";
 import { slugify } from "@/lib/opportunities/derive/candidate";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -42,6 +42,8 @@ import { buildPack, type ContextPack } from "@/lib/generate/pipeline/pack";
 import { newsReads, researchMarket, researchSerps, storedAsk, type MarketResearch } from "@/lib/generate/pipeline/research";
 import { serpNews, serpOrganic } from "@/lib/vendors/dataforseo";
 import { readRecordedRules, readRecordedVerdict } from "@/lib/generate/record";
+import { pairedRival } from "@/lib/generate/pipeline/source-tier";
+import { namedRivals } from "@/lib/generate/rules/rivals";
 import { HARD_RULES } from "@/lib/generate/rules/types";
 import { storeScope, type DraftInsert, type DraftPatch, type DraftRow, type GenerateStore } from "@/lib/generate/store";
 import { sourcesNeed, TEMPLATES } from "@/lib/generate/templates";
@@ -50,6 +52,7 @@ import { promptProfile } from "@/lib/generate/voice/profile-block";
 import { parseStoredMarket } from "@/lib/market/infer/stored";
 import { measured } from "@/lib/measure/measured";
 import { CONTENT_TYPES, type WrittenType } from "@/lib/opportunities/content-type";
+import { pageTypeOf } from "@/lib/opportunities/page-type";
 import type { Opportunity, OpportunityType } from "@/lib/opportunities/types";
 import { readStoredReport } from "@/lib/scan/report";
 import { confirmedProfile } from "@/lib/site-profile/business/confirm";
@@ -58,7 +61,7 @@ import { knowledgeBase, knowledgeIsEmpty } from "@/lib/site-profile/knowledge/me
 import type { FounderAnswers, StoredKnowledge } from "@/lib/site-profile/knowledge/types";
 import { inventoryOf, type Snapshot } from "../eval-content/snapshot";
 import { cents } from "../lib/money.mjs";
-import { proofLedger } from "./ledger";
+import { proofLedger, type ProofLedger } from "./ledger";
 import { servePages } from "./measured-text";
 
 export interface Options {
@@ -73,6 +76,12 @@ export interface Options {
   packOnly: boolean;
   outDir: string;
   capCents: number;
+  /** Another export than the committed one. */
+  snapshotFile?: string;
+  /** The title the row was planned with; absent, the topic. */
+  title?: string;
+  /** The money of a run this page is one part of. */
+  ledger?: Pick<ProofLedger, "rows" | "spentCents" | "contextFor">;
 }
 
 /** A site's production rows, as `npm run page` reads them. */
@@ -93,7 +102,7 @@ function reviveResearch(cached: CachedResearch): CachedResearch {
 
 const COLLECT_MS = RESEARCH_COLLECT.rounds * RESEARCH_COLLECT.stepMs;
 const SITE_ID = "00000000-0000-4000-8000-000000000001";
-const slugOf = (text: string): string => slugify(text).slice(0, 60);
+export const slugOf = (text: string): string => slugify(text).slice(0, 60);
 
 /** Each type's topic where `--topic` names none, in the site's language. */
 const DEFAULT_TOPIC: Readonly<Record<Language, (category: string) => Record<WrittenType, string>>> = {
@@ -193,7 +202,7 @@ export async function main(opts: Options): Promise<number> {
   const asked = opts.type.replace(/-/g, "_").replace(/^current_/, "");
   const type = CONTENT_TYPES.find((known) => known === asked);
   if (type === undefined) throw new Error(`--type must be one of ${CONTENT_TYPES.join(", ")}.`);
-  const file = path.join(opts.root, "scripts/page/snapshot", `${opts.site}.json`);
+  const file = opts.snapshotFile ?? path.join(opts.root, "scripts/page/snapshot", `${opts.site}.json`);
   if (!existsSync(file)) throw new Error(`No production export for ${opts.site} at ${file}. scripts/page/run.ts says how one is taken.`);
   const snapshot = JSON.parse(readFileSync(file, "utf8")) as PageSnapshot;
   const report = readStoredReport(snapshot.report);
@@ -225,7 +234,8 @@ export async function main(opts: Options): Promise<number> {
   const businessName = profile.brandTokens[0] ?? snapshot.siteProfile?.siteName ?? opts.site;
 
   // D66: the site's own country and language, as the export carried them.
-  const locale = localeOf(snapshot.site?.country, snapshot.site?.language) ?? DEFAULT_LOCALE;
+  const place = (snapshot.market === undefined ? undefined : parseStoredMarket(snapshot.market).area?.place) ?? (report.locale as { place?: Locale["place"] } | undefined)?.place;
+  const locale: Locale = { ...(localeOf(snapshot.site?.country, snapshot.site?.language) ?? DEFAULT_LOCALE), ...(place == null ? {} : { place }) };
 
   // 1. Decide.
   const topic =
@@ -242,7 +252,7 @@ export async function main(opts: Options): Promise<number> {
     family: type === "listicle" ? "earn" : "write",
     targetQuery: topic,
     targetRef: slugOf(topic),
-    title: topic,
+    title: opts.title ?? topic,
     volume,
     evidence: { family: "write", query: topic, volume, ...(type === "offering" ? { shape: "offering" } : {}) },
     acceptance: { form: "top20", query: topic },
@@ -255,6 +265,8 @@ export async function main(opts: Options): Promise<number> {
     createdAt: at,
   } as unknown as Opportunity;
 
+  // A live page on this very question is the page being tested, not one to link to or leave questions to.
+  const others = (snapshot.written ?? []).filter((page) => page.question?.toLowerCase() !== topic.toLowerCase());
   const inventory = inventoryOf(snapshot);
   const pages = snapshot.pages.map((page) => ({ url: page.url, text: page.text, measuredAt: new Date(page.readAt) }));
   const site = { businessName, domain: opts.site, doNotClaim: snapshot.site?.doNotClaim ?? [], rivals };
@@ -263,15 +275,16 @@ export async function main(opts: Options): Promise<number> {
   servePages({ siteId: SITE_ID, domain: opts.site, pages, country: locale.country, language: locale.language });
 
   // The run is refused past `--cap-cents`; the product's own `CAPS.DRAFT_C` still bounds the page.
-  const ledger = proofLedger(opts.capCents, 0, "page");
+  const ledger = opts.ledger ?? proofLedger(opts.capCents, 0, "page");
   const cost = ledger.contextFor(1);
   const started = Date.now();
   try {
     const facts = allowedFacts(await readAllFacts({ siteId: SITE_ID, target: topic }), []);
     const chosen = siteLinkTargets({ domain: opts.site, inventory, query: topic, selfUrl: null });
-    const known = (snapshot.written ?? []).map((page) => ({ source: "reachkit" as const, ref: page.url, url: page.url, title: page.title, headings: [], live: true, publishedAt: null }));
+    const known = others.map((page) => ({ source: "reachkit" as const, ref: page.url, url: page.url, title: page.title, headings: [], live: true, publishedAt: null }));
     const links = [...chosen, ...knownLinkTargets(known, { domain: opts.site, query: topic, already: chosen })];
 
+    const paired = type === "listicle" ? pairedRival(targetSearches(opportunity)[0] ?? "", { domain: opts.site, name: businessName }, namedRivals(rivals, writingFor.market)) : null;
     // 2. The context pack.
     const packOf = (research: MarketResearch): ContextPack =>
       buildPack({
@@ -306,9 +319,11 @@ export async function main(opts: Options): Promise<number> {
         facts,
         research,
         report,
-        sitePages: (snapshot.written ?? [])
+        sitePages: others
           .map((page) => ({ title: page.title, question: page.question, url: page.url, kind: null, status: "published" as const })),
         links,
+        pageType: pageTypeOf(opportunity),
+        livePages: others.map(({ url, markdown }) => ({ url, markdown })),
         now: new Date(),
         locale,
       });
@@ -331,6 +346,11 @@ export async function main(opts: Options): Promise<number> {
             searches: targetSearches(opportunity),
             report,
             rivals,
+            // As `researchFor` asks it: a list reads every competitor's own pages and the products its results name.
+            rivalNames: namedRivals(rivals, writingFor.market),
+            options: type === "listicle" && paired === null,
+            paired,
+            marketWords: [category, ...writingFor.synonyms],
             today: new Date(),
             // Issue 1390: every page that is researched reads what buyers
             // ask beside its target, for its headings.
