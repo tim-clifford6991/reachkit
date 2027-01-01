@@ -149,10 +149,9 @@ export const PAGE_BLOCKS = Object.freeze({
 } as const);                                                   // §7
 
 /** SPEC §7 — the page's voice (`src/lib/generate/voice/register.ts`). The
- *  short answer's length is the owner's; a simple question's longest is
- *  drafted. */
+ *  short answer's length is the owner's. */
 export const VOICE = Object.freeze({
-  short: { words: { floor: 600, ceiling: 900 }, questionWords: 10 },
+  short: { words: { floor: 600, ceiling: 900 } },
 } as const);                                                   // §7
 
 /** SPEC §7 — what a planned title is held to, and the length a meta description is fitted to. The first three words of a

@@ -82,7 +82,7 @@ export function batteryBasis(a: {
   const held = rangeOf(false);
   const fitted = rangeOf(true);
   /** What `cites_market` holds the page to, as the writer is told it. */
-  const citesMin = sourcesNeed(pack.type, pack.own);
+  const citesMin = pack.ofOwn === true ? 0 : sourcesNeed(pack.type, pack.own);
   // The words its outside claims support; a page that cites none stands on the business's own pages.
   const supported = citesMin === 0 ? Infinity : Math.max(CLAIM_WORDS.least, CLAIM_WORDS.each * pack.claims.length);
   // No room: the sections the pack fills, or its claims, leave a ceiling under the type's floor, or none above it, and the page is then never told that floor.

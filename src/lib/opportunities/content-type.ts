@@ -4,15 +4,16 @@ import { RISING_QUARTERLY_PCT } from "@/lib/config/constants";
 import { SHAPES } from "@/lib/locale/language";
 import { ASSET_KIND_OF, isRetarget, type Opportunity, type OpportunityType } from "./types";
 
+/** `documentation` is a stored page's only: no topic takes it. */
 export type ContentType = "listicle" | "how_to" | "documentation" | "research" | "qa" | "insights" | "update" | "offering";
 
-/** The types a page is written as: a live page is never written again. */
+/** The types a page is stored as: a live page is never written again. */
 export type WrittenType = Exclude<ContentType, "update">;
 
+/** The types a page is written as. */
 export const CONTENT_TYPES: readonly WrittenType[] = Object.freeze([
   "listicle",
   "how_to",
-  "documentation",
   "research",
   "qa",
   "insights",
@@ -23,7 +24,6 @@ export const CONTENT_TYPES: readonly WrittenType[] = Object.freeze([
 const LISTICLE_SHAPES = SHAPES.listicle;
 const HOW_TO_SHAPES = SHAPES.guide;
 const INSIGHTS_SHAPES = SHAPES.insights;
-const DOCUMENTATION_SHAPES = SHAPES.documentation;
 
 /** The new pages whose results page may make them offering pages. */
 export const SHAPED: ReadonlySet<OpportunityType> = new Set(["keyword_page", "answer_page", "listed_page"]);
@@ -49,13 +49,11 @@ const wordsOf = (query: string | null | undefined): string => (query ?? "").toLo
 const OTHER_SHAPES = [LISTICLE_SHAPES, HOW_TO_SHAPES, INSIGHTS_SHAPES];
 
 /** A search about ideas, not products: two set against each other, a method by name ("strategies for", "ways to"), or what
- *  a thing of the market is. Its topic is explained from the sources that own the facts, whatever type its row stores;
- *  documentation is left for a search that names the site's or a rival's own product (`sourceOf`). */
+ *  a thing is. Its topic is explained from the sources that own the facts, whatever type or source its row stores. */
 export function explainsTopic(o: Parameters<typeof comparesIdeas>[0]): boolean {
   const text = wordsOf(o.targetQuery);
   if (comparesIdeas(o) || (SHAPES.methods.test(text) && !SHAPES.comparison.test(text) && !SHAPES.howTo.test(text))) return true;
-  // A price alone makes a row's source `product`: what a thing costs is the market's, not the site's documentation.
-  return DOCUMENTATION_SHAPES.test(text) && !OTHER_SHAPES.some((shape) => shape.test(text)) && (o.source !== "product" || SHAPES.price.test(text));
+  return SHAPES.documentation.test(text) && !OTHER_SHAPES.some((shape) => shape.test(text));
 }
 
 /** A search up by `RISING_QUARTERLY_PCT` or more on the quarter, or a question first seen this week. Stored jsonb: a
@@ -83,6 +81,5 @@ export function contentTypeOf(
   if (LISTICLE_SHAPES.test(text) && !SHAPES.task.test(text)) return "listicle";
   if (HOW_TO_SHAPES.test(text)) return "how_to";
   if (INSIGHTS_SHAPES.test(text) || isRising(o.evidence)) return "insights";
-  if (DOCUMENTATION_SHAPES.test(text)) return "documentation";
   return TYPE_BY_OPPORTUNITY[o.type] ?? "qa";
 }

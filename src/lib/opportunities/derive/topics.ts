@@ -294,6 +294,10 @@ export function namesOwnOnly(query: string, a: { own: readonly string[]; rivals:
   return names(text, a.own) && !(SHAPES.versus.test(text) && names(text, a.rivals));
 }
 
+/** Whether `query` asks about the business itself, by its name and beside no other: its own pages own the answer. */
+export const asksOfOwn = (query: string, report: StoredReport): boolean =>
+  names(normalise(query), brandsOf({ report, market: null }).own) && !SHAPES.comparison.test(normalise(query));
+
 /** Whether a question buyers were seen asking may be a topic: not the business's own name, and never a rival's name
  * asked about as a word. */
 export function askedOnMarket(
