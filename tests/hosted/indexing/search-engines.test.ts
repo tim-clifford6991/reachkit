@@ -324,6 +324,7 @@ describe("a founder's own Google connection", () => {
     const finish = (siteId: string) => engine.finishConnect({ siteId, domain: DOMAIN, query, now: NOW, send: founders(answers) });
     return { href, query, finish, said: await finish(by) };
   }
+  const choose = (engine: Engine, id = `sc-domain:${DOMAIN}`, answers: Answers = {}) => engine.chooseEntry({ siteId: "s1", kind: answers.profiles ? "business_profile" : "search_console", domain: DOMAIN, id, now: NOW, send: founders(answers) });
   const monday = (engine: Engine, answers: Answers = {}, days = 7) => engine.readConnection({ siteId: "s1", domain: DOMAIN, now: new Date(NOW.getTime() + days * 86_400_000), send: founders(answers) });
 
   beforeEach(() => {
@@ -359,7 +360,7 @@ describe("a founder's own Google connection", () => {
     expect(other.href.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/webmasters.readonly");
     expect(other.href.searchParams.get("redirect_uri")).toMatch(/\/api\/google\/callback$/);
     expect(await other.finish("s1")).toEqual({ from: "setup", kind: "search_console", answer: "connected" });
-    expect(row()).toMatchObject({ state: "connected", properties: [`sc-domain:${DOMAIN}`] });
+    expect(row()).toMatchObject({ state: "connected", properties: [] });
     expect(JSON.stringify(db.rows("google_connections"))).not.toContain(TOKEN);
     expect((await other.finish("s1")).answer).toBe("failed");
     const late = await engine.startConnect({ siteId: "s1", kind: "search_console", from: "settings", now: new Date(NOW.getTime() - 3_600_000) });
@@ -382,12 +383,40 @@ describe("a founder's own Google connection", () => {
     await monday(engine);
     expect(sent).toEqual([]);
     await back(engine);
+    sent = [];
+    await monday(engine);
+    expect([(await engine.standingOf("s1", "search_console")).state, sent]).toEqual(["choose", []]);
+    await choose(engine);
     await monday(engine);
     expect(await engine.shownSearches("s1")).toEqual([{ query: "brunch cafe", impressions: 90, position: 14 }]);
     await monday(engine, { analytics: ok({}, 503) }, 14);
     expect([row().state, await engine.shownSearches("s1")]).toEqual(["connected", []]);
     await monday(engine, { token: ok({ error: "invalid_grant" }, 400) }, 21);
     expect(row()).toMatchObject({ state: "ended", sealed: null, reading: null });
+  });
+
+  const property = (siteUrl: string) => ({ siteUrl, permissionLevel: "siteOwner" });
+
+  it("reads only the one property chosen of several, and refuses another website's and one Google does not list", async () => {
+    const engine = await load(), [http, https] = [`http://${DOMAIN}/`, `https://${DOMAIN}/`];
+    const several = { sites: ok({ siteEntry: ["sc-domain:other.example", http, https, `${https}blog/`].map(property) }) };
+    await back(engine, several);
+    expect(await engine.entriesToChoose({ siteId: "s1", kind: "search_console", domain: DOMAIN, now: NOW, send: founders(several) })).toMatchObject({ best: https, list: [{ id: https }, { id: http }, { why: "other" }, { why: "part" }] });
+    for (const id of ["sc-domain:other.example", `${https}blog/`, `sc-domain:${DOMAIN}`]) expect(await choose(engine, id, several)).toBe(false);
+    expect([row().properties, await choose(engine, http, several), row().properties]).toEqual([[], true, [http]]);
+    sent = [];
+    await monday(engine, several);
+    expect(sent.filter((request) => request.url.endsWith("/query")).map((request) => request.url)).toEqual([expect.stringContaining(`/${encodeURIComponent(http)}/`)]);
+  });
+
+  it("asks again where the chosen property is gone, and takes no other", async () => {
+    const engine = await load();
+    await back(engine);
+    await choose(engine);
+    await monday(engine);
+    sent = [];
+    await monday(engine, { sites: ok({ siteEntry: [property(`https://${DOMAIN}/`)] }) }, 14);
+    expect([(await engine.standingOf("s1", "search_console")).state, row().properties, await engine.shownSearches("s1"), sent.some((request) => request.url.endsWith("/query"))]).toEqual(["choose", [], [], false]);
   });
 
   it("disconnects by deleting the access, and ends the grant only where no other connection could rest on it", async () => {
@@ -420,28 +449,29 @@ describe("a founder's own Google connection", () => {
     expect([asked.length, new Set(asked.map((request) => request.opts.method))]).toEqual([3, new Set(["GET"])]);
   });
 
-  it("takes the one profile that shows the website, reads it live, and keeps nothing it says", async () => {
+  it("reads the chosen profile live, keeps nothing it says, and asks again where it is gone", async () => {
     const engine = await load();
     const { href, said } = await back(engine, OURS);
-    expect([href.searchParams.get("scope"), said.kind, said.answer, row("s1", "business_profile").properties]).toEqual([MANAGE, "business_profile", "connected", ["locations/1"]]);
+    expect([href.searchParams.get("scope"), said.kind, said.answer, row("s1", "business_profile").properties]).toEqual([MANAGE, "business_profile", "connected", []]);
+    expect(await choose(engine, "locations/1", OURS)).toBe(true);
     expect(await opening({ profile: PROFILE })).toMatchObject({ hours: "Monday open 24 hours\nFriday 18:00–1:30", area: "Leeds, York", services: ["Cakes to order", "Brunch"] });
     const towns = Array.from({ length: 20 }, (_, n) => `Long Town Name ${n}`);
     const long = (await opening({ profile: ok({ serviceArea: { places: { placeInfos: towns.map((placeName) => ({ placeName })) } } }) })) as { area: string };
     expect([long.area.length <= 200, long.area]).toEqual([true, towns.slice(0, long.area.split(", ").length).join(", ")]);
     expect(JSON.stringify(db.rows("google_connections"))).not.toMatch(/Aroma|Leeds|Brunch|18:00/);
     expect([await opening({ profile: ok({}, 503) }), row("s1", "business_profile").state]).toEqual(["unread", "connected"]);
-    expect([await opening({ profile: ok({}, 404) }), row("s1", "business_profile")]).toMatchObject([null, { state: "ended", sealed: null }]);
+    expect([await opening({ profile: ok({}, 404) }), row("s1", "business_profile")]).toMatchObject([null, { state: "connected", properties: [] }]);
+    await choose(engine, "locations/1", OURS);
+    expect([await opening({ token: ok({ error: "invalid_grant" }, 400) }), row("s1", "business_profile")]).toMatchObject([null, { state: "ended", sealed: null }]);
   });
 
-  it("asks which profile where none or several show the website, and keeps only one the account holds", async () => {
+  it("asks which profile by the same choice, and keeps only one the account holds", async () => {
     const engine = await load();
     expect((await back(engine, { profiles: ok({}) })).said.answer).toBe("empty");
     const several = { profiles: ok({ locations: [shop("1"), shop("2")] }) };
     await back(engine, several);
     expect([(await engine.standingOf("s1", "business_profile")).state, await opening({ profile: PROFILE })]).toEqual(["choose", null]);
-    const { chooseProfile } = await import("@/lib/google/profile");
-    const choose = (id: string) => chooseProfile({ siteId: "s1", id, now: NOW, send: founders(several) });
-    expect([await choose("locations/9"), await choose("locations/2"), row("s1", "business_profile").properties]).toEqual([false, true, ["locations/2"]]);
+    expect([await choose(engine, "locations/9", several), await choose(engine, "locations/2", several), row("s1", "business_profile").properties]).toEqual([false, true, ["locations/2"]]);
   });
 
   it("keeps both kinds of access through two root changes while closed, still shown, and ends them", async () => {
@@ -451,7 +481,7 @@ describe("a founder's own Google connection", () => {
     await (await load({ ...closed, IP_HASH_SALT: second, IP_HASH_SALT_PREVIOUS: first })).resealAll();
     sent = [];
     const engine = await load({ ...closed, IP_HASH_SALT: third, IP_HASH_SALT_PREVIOUS: second });
-    expect([(await engine.standingOf("s1", "search_console")).state, (await engine.standingOf("s1", "business_profile")).state, sent]).toEqual(["connected", "connected", []]);
+    expect([(await engine.standingOf("s1", "search_console")).state, (await engine.standingOf("s1", "business_profile")).state, sent]).toEqual(["choose", "choose", []]);
     // Ending the grant at Google takes the token itself, so it shows the access still opens.
     expect([await engine.disconnect("s1", "all", founders()), revoked()]).toEqual([true, true]);
   });

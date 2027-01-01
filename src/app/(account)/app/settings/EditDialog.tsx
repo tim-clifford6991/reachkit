@@ -91,14 +91,19 @@ export function EditDialog(p: {
   openerClass?: string;
   /** A press outside leaves it open, so typed words are not lost. */
   keep?: boolean;
+  /** Open as the screen is drawn, where the step before led straight here. */
+  startOpen?: boolean;
   words: DialogWords;
   children: React.ReactNode;
 }): React.JSX.Element | null {
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const [opened, setOpened] = useState(0);
+  const [opened, setOpened] = useState(p.startOpen === true ? 1 : 0);
   const title = useId();
   const writable = useWritable();
+  useEffect(() => {
+    if (p.startOpen === true && dialog.current?.open === false) dialog.current.showModal();
+  }, [p.startOpen]);
   // A read-only list still opens; a dialog that changes something is not drawn where nothing may be written.
   if (p.show !== true && !writable) return null;
 

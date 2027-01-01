@@ -7,11 +7,11 @@ import { redirect } from "next/navigation";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import type { ConnectionKind, ConnectPlace } from "@/lib/google/connection";
 
-async function asking(): Promise<{ siteId: string; email: string }> {
+async function asking(): Promise<{ siteId: string; domain: string; email: string }> {
   const { currentAccount } = await import("@/lib/account/identity");
   const account = await currentAccount();
   if (account?.site == null || account.site.user_id !== account.userId) redirect(SIGNIN_PATH);
-  return { siteId: account.site.id, email: account.email };
+  return { siteId: account.site.id, domain: account.site.domain ?? "", email: account.email };
 }
 
 /** The kind a press named, as one of the two there are. */
@@ -28,10 +28,10 @@ export async function connectGoogle(kind: ConnectionKind, from: ConnectPlace): P
   return openFor(email, kindOf(kind)) ? startConnect({ siteId, kind: kindOf(kind), from: from === "setup" ? "setup" : "settings", now: new Date() }) : null;
 }
 
-/** Which profile is this business, where Google's answer left more than one. */
-export async function chooseGoogleProfile(id: string): Promise<boolean> {
-  const { siteId } = await asking();
-  const kept = await (await import("@/lib/google/profile")).chooseProfile({ siteId, id: String(id), now: new Date() });
+/** The one property or profile we read, held against Google's own list before it is kept. */
+export async function chooseGoogle(kind: ConnectionKind, id: string): Promise<boolean> {
+  const { siteId, domain } = await asking();
+  const kept = await (await import("@/lib/google/connection")).chooseEntry({ siteId, domain, kind: kindOf(kind), id: String(id), now: new Date() });
   if (kept) redrawn();
   return kept;
 }

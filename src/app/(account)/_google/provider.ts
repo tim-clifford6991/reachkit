@@ -4,7 +4,7 @@ import { copy } from "@/lib/presentation/copy";
 import { formatShortDay } from "@/lib/presentation/format";
 import { nextDueAfter, siteZone } from "@/lib/scan/weekly/week";
 import type { ConnectionKind, ConnectionStanding, ConnectPlace } from "@/lib/google/connection";
-import type { ProfileName } from "@/lib/vendors/gbp";
+import type { NotOurs } from "@/lib/google/entries";
 import { appAccount, isDemoAccount, type AppAccount } from "../app/_session/account";
 
 export interface GoogleModel {
@@ -22,9 +22,25 @@ export interface GoogleModel {
   line: string | null;
   /** While connected, what was last read, or what comes first. */
   read: string;
-  /** The profiles to choose from, still being asked of Google; absent where there is nothing to choose. */
-  profiles?: Promise<readonly ProfileName[] | null>;
+  /** The choice's own words, by kind. */
+  choose: { open: string; label: string; save: string };
+  /** What the account holds, still being asked of Google; absent where no access is held or the kind is closed. */
+  choice?: Promise<GoogleChoice | null>;
+  /** The chosen one's name, where there is one. A profile's is kept nowhere, so it too is still being asked. */
+  chosen?: Promise<string | null>;
 }
+
+interface GoogleChoice {
+  list: readonly { id: string; name: string; why: string | null }[];
+  /** The one already selected. */
+  picked: string | null;
+  /** Said where nothing in the list can be chosen. */
+  none: string | null;
+  /** Said where two entries fit equally: how to tell which is theirs. */
+  tied: string | null;
+}
+
+const WHY = { other: "settings.google.choose.other", part: "settings.google.choose.part", unverified: "settings.google.choose.unverified" } as const satisfies Record<NotOurs, string>;
 
 /** A local business knows its profile better than Search Console, so setup names it first. */
 const ORDER: Record<ConnectPlace, readonly ConnectionKind[]> = { setup: ["business_profile", "search_console"], settings: ["search_console", "business_profile"] };
@@ -48,18 +64,37 @@ export const readGoogle = cache(async function readGoogle(place: ConnectPlace): 
     ORDER[place].map(async (kind) => {
       const standing = await standingOf(account.siteId, kind), held = standing.state === "connected" || standing.state === "choose";
       if (!openFor(email, kind)) return held ? [closedModel(modelOf(kind, account, { ...standing, state: "connected" }))] : [];
-      return held || (await offered(kind, place, account)) ? [modelOf(kind, account, standing)] : [];
+      return held || (await offered(kind, place, account)) ? [withChoice(modelOf(kind, account, standing), account, standing.chosen)] : [];
     })
   );
   return models.flat();
 });
 
+/** The same choice for both kinds: made once connected, and open to change after. */
+function withChoice(model: GoogleModel, { siteId, domain }: AppAccount, chosen: string | null): GoogleModel {
+  const { kind, state } = model;
+  if (state !== "connected" && state !== "choose") return model;
+  const choice = import("@/lib/google/connection")
+    .then((google) => google.entriesToChoose({ siteId, domain, kind, now: new Date() }))
+    .then((found): GoogleChoice | null => {
+      if (found === null) return null;
+      const list = found.list.map(({ id, name, why }) => ({ id, name, why: why === undefined ? null : copy(WHY[why]) }));
+      const none = list.length === 0 ? model.empty : list.every((entry) => entry.why !== null) ? copy("settings.google.no-match", { domain }) : null;
+      return { list, picked: chosen ?? found.best, none, tied: found.tied ? copy("settings.google.choose.www") : null };
+    });
+  if (chosen === null) return { ...model, choice };
+  const named = kind === "search_console" ? import("@/lib/google/entries").then(({ propertyName }) => propertyName(chosen)) : choice.then((found) => found?.list.find((entry) => entry.id === chosen)?.name ?? null);
+  return { ...model, choice, chosen: named };
+}
+
 /** Access held while its kind is closed: nothing is read or left to choose, so it promises no check and only disconnects. */
 const closedModel = (model: GoogleModel): GoogleModel => ({ ...model, line: null, read: copy("settings.google.state.connected") });
 
-function modelOf(kind: ConnectionKind, account: AppAccount, { state, checked_at, read_at }: ConnectionStanding): GoogleModel {
-  const { siteId, domain } = account, zone = siteZone(account.timeZone), now = new Date();
+function modelOf(kind: ConnectionKind, account: AppAccount, { state, checked_at, read_at }: Omit<ConnectionStanding, "chosen">): GoogleModel {
+  const { domain } = account, zone = siteZone(account.timeZone), now = new Date();
   const day = (at: string | null): string => (at === null ? "" : formatShortDay(new Date(at), zone));
+  // A choice still to be made has been checked only where the one before it was lost.
+  const unchosen = (first: "settings.google.choose" | "settings.profile.choose"): string => copy(checked_at === null ? first : "settings.google.choose.gone");
   const date = day(checked_at), ended = state === "ended" ? copy("settings.google.ended", { date }) : null;
   if (kind === "business_profile") {
     const held = state === "connected" || state === "choose";
@@ -71,9 +106,9 @@ function modelOf(kind: ConnectionKind, account: AppAccount, { state, checked_at,
       access: [...(held ? [] : [copy("settings.profile.access")]), copy("settings.profile.access.ours")],
       leaving: copy("settings.profile.disconnect.line"),
       empty: copy("settings.profile.empty"),
-      line: state === "choose" ? copy("settings.profile.choose") : ended,
+      line: state === "choose" ? unchosen("settings.profile.choose") : ended,
       read: read_at === null ? copy("settings.profile.connected") : copy("settings.profile.read", { date: day(read_at) }),
-      ...(state === "choose" ? { profiles: import("@/lib/google/profile").then((m) => m.profilesToChoose({ siteId, now })) } : {}),
+      choose: { open: copy("settings.profile.choose.open"), label: copy("settings.profile.choose.label"), save: copy("settings.profile.choose.save") },
     };
   }
   const next = formatShortDay(nextDueAfter({ at: now, zone }), zone);
@@ -86,7 +121,8 @@ function modelOf(kind: ConnectionKind, account: AppAccount, { state, checked_at,
     access: [copy("settings.google.access", { domain })],
     leaving: copy("settings.google.disconnect.line"),
     empty: copy("settings.google.empty"),
-    line: state === "no_match" ? copy("settings.google.no-match", { domain }) : unread ? copy("settings.google.unread", { date, next }) : ended,
+    line: state === "choose" ? unchosen("settings.google.choose") : state === "no_match" ? copy("settings.google.no-match", { domain }) : unread ? copy("settings.google.unread", { date, next }) : ended,
     read: read_at === null ? copy("settings.google.connected", { date: next }) : copy("settings.google.read", { date: day(read_at), next }),
+    choose: { open: copy("settings.google.choose.open"), label: copy("settings.google.choose.label"), save: copy("settings.google.choose.save") },
   };
 }
