@@ -126,9 +126,10 @@ it.each([
   found.real = true;
   createMock.mockReset().mockImplementation(async (request: { tools: { name: string }[] }) => toolUseMessage(/search/.test(request.tools[0]!.name) ? { searches: [{ fact: "a price", owner: "Globex", search: "site: globex.example price" }] } : { pages: [], wider: null }));
   const failing = { ...cost, recordFetch: async (call: { source: string; run: () => Promise<unknown> }) => ({ payload: /serp/.test(call.source) ? { vendorFailure, endpoint: call.source, billed: false, ...(taskId === undefined ? {} : { taskId }) } : await call.run(), fresh: true, costCents: 0, storedAt: null }) } as unknown as CostContext;
-  const research = await researchFor(failing, { siteId: SITE_ID, site: { domain: "example.com", category: "plan pricing", rivals: [] } as never, report: report(), publishDate: "2026-11-22", o: opportunity({ targetQuery: "what does plan pricing cost" }), type: "qa", as: "qa", locale: { country: "US", language: "en" }, writingFor: { category: "plan pricing", synonyms: [], market: null } as never }).finally(() => void (found.real = false));
+  const research = await researchFor(failing, { siteId: SITE_ID, site: { domain: "example.com", category: "plan pricing", rivals: [], market: { brief: { industry: [{ name: "Food Standards Agency", domain: "food.gov.uk", sets: "allergen rules" }] } } } as never, report: report(), publishDate: "2026-11-22", o: opportunity({ targetQuery: "what does plan pricing cost" }), type: "qa", as: "qa", locale: { country: "US", language: "en" }, writingFor: { category: "plan pricing", synonyms: [], market: null } as never }).finally(() => void (found.real = false));
   expect(research).toMatchObject(ends);
   expect(research.unsupported).toBeUndefined();
+  expect(createMock.mock.calls[0]![0].messages[0].content).toContain("food.gov.uk");
   // Only the searches were named: nothing was judged and no wider question was asked for.
   expect(createMock).toHaveBeenCalledTimes(1);
 });

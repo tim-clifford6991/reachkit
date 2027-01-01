@@ -323,7 +323,7 @@ export async function main(opts: Options): Promise<number> {
       let found: Finding = { waiting: 1 };
       for (let round = 0; template.research && "waiting" in found && round < RESEARCH_COLLECT.rounds; round++) {
         found = await findSources(cost, {
-          siteId: SITE_ID, topic: slugOf(topic), question: topic, locale, market: writingFor, own: opts.site, rivals, capped: new Set(), waitMs: COLLECT_MS,
+          siteId: SITE_ID, topic: slugOf(topic), question: topic, locale, market: writingFor, industry: parseStoredMarket(snapshot.market).brief?.industry ?? [], own: opts.site, rivals, capped: new Set(), waitMs: COLLECT_MS,
           need: ownersNeeded({ target: topic, options: type === "listicle" }),
           taken: async () => (snapshot.written ?? []).map((page) => page.title), free: async () => true,
         });

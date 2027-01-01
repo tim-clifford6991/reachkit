@@ -24,6 +24,11 @@ export interface ReachProfile {
   kind?: unknown;
 }
 
+/** A business the profile reads as selling beyond one town, or as a kind bought from anywhere. */
+function sellsBeyondTown({ reach, kind }: ReachProfile): boolean {
+  return (reach !== undefined && reach !== "local") || (isBusinessKind(kind) && !BUSINESS_KINDS[kind].placed);
+}
+
 /**
  * The town a profile read, where it is the business's market: none for a business the profile reads
  * as selling across a country or beyond, or as software or teaching, which are bought from
@@ -32,10 +37,7 @@ export interface ReachProfile {
  */
 export function profileTown(profile: ReachProfile): string | undefined {
   if (profile.town === undefined) return undefined;
-  const town = profile.town.trim();
-  if (profile.reach !== undefined && profile.reach !== "local") return "";
-  if (isBusinessKind(profile.kind) && !BUSINESS_KINDS[profile.kind].placed) return "";
-  return town;
+  return sellsBeyondTown(profile) ? "" : profile.town.trim();
 }
 
 function inPersonType(type: string | undefined): boolean {
@@ -58,7 +60,7 @@ export function townHolds(a: {
   home: ServingPage | null;
 }): boolean {
   const { profile } = a;
-  if (profileTown({ ...profile, town: a.place.name }) === "") return false;
+  if (sellsBeyondTown(profile)) return false;
   const service = [profile.category ?? "", ...(profile.offerings ?? []).map((o) => o.category)].filter((name) => name.trim() !== "");
   const inPerson = !isBusinessKind(profile.kind) || BUSINESS_KINDS[profile.kind].inPerson || inPersonType(a.stated?.type);
   return (
@@ -101,11 +103,12 @@ const IN_PERSON_OFFERING = new RegExp(
  *    (`profileTown`), or structured data of a business carried out in
  *    person: local.
  * 2. A profile that read no town: national, whatever the map shows.
- * 3. A report stored before the profile asked for a town: local only where
+ * 3. A profile never asked for a town, as the brief's is not: what it reads of the business's reach.
+ * 4. A report stored before the profile read either: local only where
  *    the profile reads the business as one carried out or sold in person,
  *    and a map on its searches bears that out. The map is corroboration,
  *    never the reason on its own.
- * 4. No profile at all: national.
+ * 5. No profile at all: national.
  */
 export function readsLocal(a: {
   /** The pass measured in a town (`locale.place`). */
@@ -120,6 +123,7 @@ export function readsLocal(a: {
   if (town !== undefined && town !== "") return true;
   if (a.schemaTypes.some((type) => inPersonType(type))) return true;
   if (a.profile === null || town !== undefined) return false;
+  if (a.profile.reach !== undefined) return !sellsBeyondTown(a.profile);
   const offering = `${a.profile.offeringType ?? ""} ${a.profile.category ?? ""}`;
   if (ONLINE_OFFERING.test(offering) || !IN_PERSON_OFFERING.test(offering)) return false;
   return a.serps.some((serp) => (serp.localPack?.length ?? 0) > 0);
