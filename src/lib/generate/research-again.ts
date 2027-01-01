@@ -1,0 +1,67 @@
+// SPEC §7 *A live page changes five ways only*: a live article whose research predates the present source rules
+// (`SOURCE_RULES_FROM`) is researched and written again, once, on its own topic and at its own address. Only one Google
+// does not hold and has not shown, so there is nothing to lose, the oldest research first. Closed unless
+// `RESEARCH_AGAIN_SITES` names the site.
+import { env } from "@/lib/config/env";
+import { CAPS, DAILY_PRODUCT_CEILING, MAX_AUTOMATIC_ATTEMPTS, SOURCE_RULES_FROM } from "@/lib/config/constants";
+import { readDayCeilingCents, readDaySpendCents, readSiteDaySpendCents } from "@/lib/costs/daily";
+import { setsHeld } from "@/lib/fact-changes/store";
+import { googleRead } from "@/lib/measure/page-reading";
+import { opportunityById } from "@/lib/opportunities";
+import { isNewPage } from "@/lib/opportunities/derive/same-question";
+import type { OwnLivePage } from "@/lib/opportunities/refresh";
+import { opportunityStore } from "@/lib/opportunities/store";
+import { opsEvents, replaceOpsEvent } from "@/lib/ops/events";
+import { isTestCustomer } from "@/lib/test-customer/mark";
+import { DAY_PAGE_C } from "./cost";
+import { waitingVersion } from "./edit-live";
+import { readPack } from "./pipeline/pack";
+import type { LiveArticle } from "./research-queue";
+import { generateStore } from "./store";
+import { waitingFrom } from "./unlink-gone";
+
+export interface Picked { live: LiveArticle; day: string; tries: number }
+
+/** Whether any site is open to it, asked before anything is read. */
+export const researchAgainOpen = (): boolean => env.RESEARCH_AGAIN_SITES !== undefined;
+
+/** Read as not in Google's index, and no impression read, wherever it is published: an unread page may have something to lose. */
+const nothingToLose = ({ reading }: OwnLivePage): boolean => reading?.google?.indexed === false && (googleRead(reading.google)?.impressions ?? 0) === 0;
+
+/** Room for this article with a new page's still left after it: in the site's day, and in the product's for every paying
+ *  site. A day that cannot be read has none. */
+async function room(siteId: string, now: Date): Promise<boolean> {
+  const [site, day, ceiling] = await Promise.all([readSiteDaySpendCents(siteId, now), readDaySpendCents(now), readDayCeilingCents(now)]);
+  return site !== null && day !== null && site + 2 * DAY_PAGE_C <= CAPS.DAILY_SITE_C && day + DAY_PAGE_C + Math.max(CAPS.DRAFT_C, ceiling - DAILY_PRODUCT_CEILING.baseC) <= ceiling;
+}
+
+/** The site's next article to research again, marked as tried today before anything is bought, or `null`. */
+export async function nextArticle(siteId: string, now: Date, open: readonly string[] = env.RESEARCH_AGAIN_SITES ?? []): Promise<Picked | null> {
+  const store = generateStore(), domain = (await store.siteFacts(siteId))?.domain ?? "";
+  if (isTestCustomer(domain) || !(open.includes("all") || open.includes(domain.toLowerCase()))) return null;
+  const day = now.toISOString().slice(0, 10), tried = await opsEvents("article_researched", { siteId }, { whole: true });
+  if (tried.some((row) => row.read?.day === day) || !(await room(siteId, now))) return null;
+  const before = new Map(tried.map((row) => [row.code, row.read?.ended === true ? MAX_AUTOMATIC_ATTEMPTS : (row.read?.tries ?? 0)]));
+  const [pages, versioned] = await Promise.all([opportunityStore().refreshPages(siteId), waitingFrom(siteId)]);
+  const due = pages
+    .filter((page) => page.held === null && nothingToLose(page) && (page.researchedAt ?? "") < SOURCE_RULES_FROM && (before.get(page.topicId ?? "") ?? 0) < MAX_AUTOMATIC_ATTEMPTS)
+    .sort((x, y) => (x.researchedAt ?? "").localeCompare(y.researchedAt ?? ""));
+  for (const { url, topicId } of due) {
+    const [topic, version] = await Promise.all([topicId === undefined ? null : opportunityById(topicId), store.liveVersionAt(siteId, url)]);
+    if (topic === null || version === null || !isNewPage(topic) || topic.status === "dismissed") continue;
+    const { draft } = version;
+    // Another version of it still on its way goes first.
+    if (versioned.has(draft.id) || (await waitingVersion(siteId, draft.id)) !== null || (await setsHeld(siteId, draft.opportunity_id)).open) continue;
+    const type = readPack(draft.meta)?.type, tries = (before.get(topic.id) ?? 0) + 1;
+    await replaceOpsEvent("article_researched", siteId, topic.id, { url, day, tries, outcome: "started" });
+    return { live: { opportunityId: topic.id, url, from: draft.id, title: draft.title, ...(type === undefined ? {} : { type }) }, day, tries };
+  }
+  return null;
+}
+
+/** Keeps how it ended. Once a page was written from it, strong sources were not found, or the customer stopped it, it is never tried again; an
+ *  answer that did not come leaves it one more try. */
+export async function settleArticle(siteId: string, { live, day, tries }: Picked, why: string, draftId: string | null): Promise<void> {
+  const weak = why === "step_failed:pack", ended = weak || draftId !== null || why === "customer_stop";
+  await replaceOpsEvent("article_researched", siteId, live.opportunityId, { url: live.url, day, tries, outcome: weak ? "no_strong_sources" : why, ...(draftId === null ? {} : { draftId }), ...(ended ? { ended: true as const } : {}) });
+}

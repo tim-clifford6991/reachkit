@@ -231,3 +231,32 @@ it("a new site whose first judgement gave no answer has its topics judged before
   expect([asked, chosen]).toMatchObject([["topics"], { ok: true, opportunityId: "t0" }]);
   expect(steps.slice(0, 3)).toEqual(["first-draft-day", "first-draft-topics", "first-draft-topics-store"]);
 });
+
+it("one live article on old research that Google does not hold is researched again a day, oldest first, twice at most, and a stop keeps its topic", async () => {
+  const { state, store, at } = await dayBesideLive([]), { nextArticle, settleArticle } = await import("../../src/lib/generate/research-again");
+  const live = state.livePages![0]!, url = (id: string) => `https://acme.example/${id}`, day = (n: number) => new Date(at.getTime() + n * 86_400_000);
+  const ids = ["newer", "older", "indexed", "shown", "unread", "edited", "fresh"];
+  state.rows = ids.map((id) => ({ ...(live.row as object), id, site_id: SITE_ID, scan_id: "scan", family: "write", type: "keyword_page", target_query: id, target_ref: id, title: id, evidence: { family: "write", query: id }, acceptance: { form: "top20", query: id }, status: "queued", absorbed_queries: [], created_at: at.toISOString() }) as never);
+  state.livePages = ids.map((id) => ({ ...live, url: url(id), topicId: id, held: id === "edited" ? "edited" as const : null, researchedAt: id === "fresh" ? "2027-01-02T00:00:00.000Z" : id === "newer" ? "2026-12-03T00:00:00.000Z" : "2026-11-01T00:00:00.000Z", ...(id === "unread" ? {} : { reading: { google: { impressions: id === "shown" ? 3 : 0, indexed: id === "indexed" } } as never }) }));
+  db.seed("drafts", ids.map((id) => ({ id: `d-${id}`, site_id: SITE_ID, opportunity_id: id, state: "published", title: `The ${id} page`, body_md: "x", meta: {}, transitions: [] })));
+  db.seed("publications", ids.map((id) => ({ id: `p-${id}`, site_id: SITE_ID, draft_id: `d-${id}`, live_url: url(id), published_at: at.toISOString(), unpublished_at: null })));
+  const next = (n: number, open = ["acme.example"]) => nextArticle(SITE_ID, day(n), open);
+  expect([await next(0, []), await next(0, ["bakery.example"]), db.rows("ops_events")]).toEqual([null, null, []]);
+  const first = await next(0);
+  expect([first, await next(0)]).toEqual([{ live: { opportunityId: "older", url: url("older"), from: "d-older", title: "The older page" }, day: "2026-12-14", tries: 1 }, null]);
+  // Cut off, it has one more try; then the next oldest, which a written page or weak sources ends for good.
+  expect([(await next(1))?.tries, (await next(2, ["all"]))?.live.opportunityId]).toEqual([2, "newer"]);
+  await settleArticle(SITE_ID, { live: { ...first!.live, opportunityId: "newer", url: url("newer") }, day: "2026-12-16", tries: 1 }, "step_failed:pack", null);
+  expect(await next(3)).toBeNull();
+  expect(db.rows("ops_events").map((row) => JSON.parse(row.read as string).outcome)).toEqual(["started", "no_strong_sources"]);
+  // A day without room for a new page after it begins none.
+  db.rows("ops_events").length = 0;
+  db.seed("fetches", [{ id: "f", scan_id: SCAN_ID, cost_cents: 100, created_at: day(4).toISOString() }]);
+  expect(await next(4)).toBeNull();
+  // The customer's stop of the new version leaves the live page's topic as it was.
+  const { transition } = await import("../../src/lib/publish/machine");
+  db.seed("drafts", [{ id: "again", site_id: SITE_ID, opportunity_id: "older", state: "in_review", scheduled_for: null, meta: { correction: { at: url("older"), from: "d-older", research: true } }, transitions: [] }]);
+  expect([await transition("again", "skipped", { kind: "customer", userId: "u1" }), (await store.byId("older"))?.status]).toEqual([{ ok: true, state: "skipped" }, "queued"]);
+  setOpportunityStore(null);
+  setBillingStore(null);
+});

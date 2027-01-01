@@ -61,6 +61,37 @@ export async function alertSiteDay(a: {
 /** The endings every topic would meet the same, so they end the attempt; any other ends its topic alone. */
 const ENDS_ATTEMPT = /^generate:(?:no_site|no_scan|vendor_funds|research_pending)\b/;
 
+/** Asks a topic's research in its own steps until it is in, or the last round; how much is still out. */
+async function sourcesLeft(topic: Omit<Parameters<typeof import("@/lib/generate/research-queue").askDayResearch>[0], "waitMs" | "last">, step: StepRunner, named: (name: string) => string, waits = true): Promise<number> {
+  const { askDayResearch } = await import("@/lib/generate/research-queue");
+  let left = await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs, last: !waits }));
+  for (let round = 1; waits && left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.stepMs, last: round === RESEARCH_COLLECT.rounds }));
+  return left;
+}
+
+/** SPEC §7: after the day's new page, one live article on old research is researched and written again, and enters the
+ *  customer's review as any page does. Never throws: the day is already kept. */
+export async function researchLiveArticle(siteId: string, step: StepRunner = (_name, body) => body()): Promise<void> {
+  const again = await import("@/lib/generate/research-again");
+  if (!again.researchAgainOpen()) return;
+  const named = (name: string) => `again-${name}`;
+  try {
+    const picked = await step(named("select"), () => again.nextArticle(siteId, new Date()));
+    if (picked === null) return;
+    const { rewriteLivePage, stopPage } = await import("@/lib/generate"), { live } = picked;
+    const left = await sourcesLeft({ siteId, opportunityId: live.opportunityId, publishDate: null, live }, step, named);
+    const outcome: DayPageOutcome = left > 0 ? { ok: false, because: "research_pending" } : await step(named("write"), () => rewriteLivePage({ siteId, live }));
+    const reviewed = await step(named("review"), () => reviewWritten(outcome, { now: new Date() }));
+    await step(named("end"), async () => {
+      const now = new Date(), draftId = "draftId" in outcome ? outcome.draftId : null;
+      const why = "degraded" in reviewed ? reviewed.degraded.replace(/^generate:/, "") : "written";
+      await again.settleArticle(siteId, picked, draftId === null || why === "written" ? why : await stopPage(draftId, why, now), draftId);
+    });
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "article_not_researched", siteId, error: error instanceof Error ? error.message : String(error) }));
+  }
+}
+
 /** SPEC §7 *Every day has a new page*: the date's topic, then the next spare, then the next ranked new topic, each in its own steps. */
 export async function generateDraft(a: {
   readonly siteId: string;
@@ -72,7 +103,7 @@ export async function generateDraft(a: {
   readonly waits?: boolean;
 }): Promise<EngineResult> {
   const step: StepRunner = a.step ?? ((_name, body) => body());
-  const [{ decideDayPage, generateDayPage, stopPage }, { askDayResearch }, { startDay }] = await Promise.all([import("@/lib/generate"), import("@/lib/generate/research-queue"), import("@/lib/publish/daily")]);
+  const [{ decideDayPage, generateDayPage, stopPage }, { startDay }] = await Promise.all([import("@/lib/generate"), import("@/lib/publish/daily")]);
   // Before the plan is read: deciding a day's page writes the week's plan.
   const held = await step("hold", () => startDay(a.siteId, a.publishDate));
   if (held !== null) return { degraded: held };
@@ -89,8 +120,7 @@ export async function generateDraft(a: {
     if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
     // Research SERPs are queued before the write, which reads them at 0¢; a page already written needs none.
     const topic = { ...day, opportunityId: decided.opportunityId };
-    let left = decided.stored === true ? 0 : await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs, last: a.waits === false }));
-    for (let round = 1; a.waits !== false && left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.stepMs, last: round === RESEARCH_COLLECT.rounds }));
+    const left = decided.stored === true ? 0 : await sourcesLeft(topic, step, named, a.waits !== false);
     // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
     if (left > 0) return ended("generate:research_pending", `;topic:${topic.opportunityId}`);
     // Last before the write, once a run: a page kept as written needs no facts.

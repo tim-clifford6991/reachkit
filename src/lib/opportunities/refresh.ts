@@ -1,4 +1,4 @@
-// SPEC §7 *A live page changes four ways only*: ReachKit's own live pages, and the refresh of one. A page is ReachKit's
+// SPEC §7 *A live page changes five ways only*: ReachKit's own live pages, and the refresh of one. A page is ReachKit's
 // own where a publication's row planned a new page; its refresh is a `refresh_page` at the same address for the same
 // search, carrying that row's volume, band, fit and acceptance test. Causes:
 //   link    another live page is near and not linked (`generate/link-plan.ts`);
@@ -17,6 +17,9 @@ export { addressKey };
 
 /** One live page ReachKit wrote, as its current version stands. */
 export interface OwnLivePage {
+  /** The topic that made the page ours, and when the research it stands on was done; "" where that is not stored. */
+  topicId?: string;
+  researchedAt?: string;
   /** The address a refresh is published to. */
   url: string;
   /** When the current version went live. */
@@ -113,14 +116,14 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
 
   const holdAt = await holdsOf(siteId);
   const pages = new Map<string, OwnLivePage>();
-  const ours = new Set<string>();
+  const ours = new Map<string, string>();
   // Oldest first, so an address ends on its newest version.
   for (const publication of live.reverse()) {
     const opportunity = publication.drafts?.opportunities ?? null;
     if (publication.live_url === null || publication.published_at === null || opportunity === null) continue;
     if (typeof opportunity.family !== "string" || typeof opportunity.id !== "string") continue;
     const url = publication.live_url;
-    if (isOurs(opportunity)) ours.add(url);
+    if (isOurs(opportunity)) ours.set(url, opportunity.id);
     // A fix of a page's metadata is not a version of its content.
     if (opportunity.family === "fix") continue;
     const meta = publication.drafts?.meta ?? {};
@@ -128,8 +131,10 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
     const shown = publication.destination === "hosted" ? googleRead(reading?.google) : null;
     // A version that says nothing new is dated as the one it replaced, so it does not look newer than its words.
     const dated = typeof meta.datedAs === "string" ? new Date(meta.datedAs) : null;
+    const builtAt = (meta.pack as { builtAt?: unknown } | null | undefined)?.builtAt;
     pages.set(url, {
       url,
+      researchedAt: typeof builtAt === "string" ? builtAt : "",
       publishedAt: dated !== null && !Number.isNaN(dated.getTime()) ? dated : new Date(publication.published_at),
       row: readOpportunity(opportunity),
       title: (publication.drafts?.title ?? "").trim(),
@@ -145,7 +150,7 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
     (urls) =>
       dbAdmin()
         .from("publications")
-        .select("id, live_url, drafts(opportunities(family, evidence))")
+        .select("id, live_url, drafts(opportunities(id, family, evidence))")
         .eq("site_id", siteId)
         .eq("unpublish_outcome", REPLACED)
         .in("live_url", [...urls])
@@ -153,6 +158,6 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
     [...pages.keys()].filter((url) => !ours.has(url))
   );
   if (replaced.error) throw new Error(`refresh: reading replaced versions for ${siteId}: ${replaced.error.message}`);
-  for (const { live_url: url, drafts } of replaced.data) if (url !== null && drafts?.opportunities != null && isOurs(drafts.opportunities)) ours.add(url);
-  return [...pages.values()].filter((page) => ours.has(page.url));
+  for (const { live_url: url, drafts } of replaced.data) if (url !== null && drafts?.opportunities != null && isOurs(drafts.opportunities)) ours.set(url, drafts.opportunities.id);
+  return [...pages.values()].flatMap((page) => (ours.has(page.url) ? [{ ...page, topicId: ours.get(page.url)! }] : []));
 }

@@ -127,8 +127,8 @@ export async function transition<To extends State>(
   }
 
   log({ draftId, from, to, actor: by.kind, outcome: "moved" });
-  // Only the customer's skip settles a topic, and never a fact's correction: that topic's live page stays.
-  if ((to === "skipped" && by.kind === "customer" && draft.outside !== "correction") || (from === "needs_attention" && to === "in_review")) {
+  // Only the customer's skip settles a topic, and never a fact's correction or new research: that topic's live page stays.
+  if ((to === "skipped" && by.kind === "customer" && draft.outside !== "correction" && draft.outside !== "research") || (from === "needs_attention" && to === "in_review")) {
     await settleOpportunityOf(draftId, from, to, at);
   }
   return { ok: true, state: to };

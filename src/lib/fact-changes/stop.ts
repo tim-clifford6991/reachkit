@@ -206,6 +206,20 @@ export async function editWins(siteId: string, liveDraftId: string, by: Actor, a
   await stopVersions(siteId, versions, by, "left:edited", at);
 }
 
+/** A changed fact goes before new research on its page, which may have been written from the old one: that version is ended
+ *  while in review. `false` where it is already on its way out, so the page is left to it. */
+export async function researchGivesWay(siteId: string, liveDraftId: string, at: Date): Promise<boolean> {
+  const { data, error } = await dbAdmin().from("drafts").select("id, state, correction:meta->correction").eq("site_id", siteId).in("state", ["in_review", "approved", "publishing", "failed"]);
+  if (error) throw new Error(`fact-changes: could not read the page's new research: ${error.message}`);
+  const { transition } = await import("@/lib/publish/machine");
+  for (const row of data ?? []) {
+    const made = row.correction as { from?: unknown; research?: unknown } | null;
+    if (made?.research !== true || made.from !== liveDraftId) continue;
+    if (!(await transition(row.id, "skipped", { kind: "system", job: "weekly/facts" }, { at, reason: "fact_changed" })).ok) return false;
+  }
+  return true;
+}
+
 async function stopVersions(siteId: string, versions: readonly Version[], by: Actor, outcome: "left:stopped" | "left:edited", at = new Date(), pressed?: string): Promise<void> {
   const { transition } = await import("@/lib/publish/machine");
   const left = new Map<string, Version>();

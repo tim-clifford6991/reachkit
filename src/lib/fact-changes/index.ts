@@ -21,7 +21,7 @@ import { asEndedOffer, askedChanges, changedPages, lastTwoReads, oneAnOffer, sam
 import { mentionsOn, statesOn, unclearOn, type LiveWords, type Mention, type Whose } from "./match";
 import { correctRivalFacts, type LivePage } from "./rival";
 import { standingSettings } from "./settings";
-import { setAsideUnconfirmed } from "./stop";
+import { researchGivesWay, setAsideUnconfirmed } from "./stop";
 import { tellEnding } from "./tell";
 import { callsBought, citedFacts, claimSets, datedPrices, endingPrices, lastJudged, LEFT_UNCLEAR, pageRow, priceSets, setPages, setsHeld, spentOn, storeJudged, storePages, type SetPage } from "./store";
 
@@ -165,6 +165,7 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
         record({ draftId: null, outcome: `left:${why}`, cents: 0, live: live.draft.id });
         continue;
       }
+      if (linking.has(live.draft.id) && !(await researchGivesWay(a.siteId, live.draft.id, opened))) continue;
       const done = await correctedAt({ url, live, words, locale: written }, touched, mentionsOn(words, touched, whose, own), Math.max(0, ...touched.map((change) => tried(change)?.cents ?? 0)));
       record(done);
       if (done.outcome === "corrected" || done.outcome === "left:unchanged") unready.delete(url);

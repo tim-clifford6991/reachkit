@@ -45,11 +45,16 @@ import { generateStore, type SiteFacts } from "./store";
 import { TEMPLATES } from "./templates";
 import { siteWritingMarket, type WritingMarket } from "./voice/market";
 
+/** A live page to research and write again: its topic, its address, the version live there, and the title and type it keeps. */
+export interface LiveArticle { opportunityId: string; url: string; from: string; title: string | null; type?: WrittenType }
+/** The topic of a live page, held to the title and the type it is live as. */
+export const asLive = (o: Opportunity, live: LiveArticle | undefined): Opportunity => (live === undefined ? o : { ...o, title: live.title ?? o.title, ...(live.type === undefined ? {} : { writeAs: live.type }) });
+
 /** Asks for the day's research reads inside the day's draft cap, each waiting `waitMs`. Returns how much is still to
  *  come; a type that reads no research has none. An answer lost is asked again like one still out, but on the `last` ask:
  *  the write then ends the topic as lost, never as one no source supports. */
-export async function askDayResearch(a: { siteId: string; opportunityId: string; publishDate: string | null; waitMs: number; last?: boolean }): Promise<number> {
-  const [o, report, site] = await Promise.all([opportunityById(a.opportunityId), generateStore().latestReport(a.siteId), generateStore().siteFacts(a.siteId)]);
+export async function askDayResearch(a: { siteId: string; opportunityId: string; publishDate: string | null; waitMs: number; last?: boolean; live?: LiveArticle }): Promise<number> {
+  const [o, report, site] = await Promise.all([opportunityById(a.opportunityId).then((topic) => topic && asLive(topic, a.live)), generateStore().latestReport(a.siteId), generateStore().siteFacts(a.siteId)]);
   const { type, own } = o === null ? { type: null, own: undefined } : await dayTypes(a.siteId, o);
   const target = o === null ? undefined : targetSearches(o)[0];
   if (report === null) return 0;
@@ -60,13 +65,13 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
   const news = as !== "insights" || writingFor === null || a.waitMs !== RESEARCH_COLLECT.askMs ? [] : newsReads({ siteId: a.siteId, locale, recent: { searches: recentTerms(o!, writingFor) } });
   if (o === null || site === null || writingFor === null || as === null || !TEMPLATES[as].research || target === undefined) return 0;
   return openDayCost({ scanId: report.scanId, siteId: a.siteId, publishDate: a.publishDate }, async (cost) => {
-    const [found] = await Promise.all([topicSources(cost, { siteId: a.siteId, site, o, as, locale, writingFor, day: a.publishDate, waitMs: a.waitMs }), ...news.map((read) => serpNews(cost, read))]);
+    const [found] = await Promise.all([topicSources(cost, { siteId: a.siteId, site, o, as, locale, writingFor, day: a.publishDate, waitMs: a.waitMs, fixed: a.live !== undefined }), ...news.map((read) => serpNews(cost, read))]);
     return "waiting" in found && (found.lost !== true || a.last !== true || cost.capHit()) ? found.waiting : 0;
   });
 }
 
 /** One topic's sources, as far as they are found: every answer already bought is read from the ledger. */
-async function topicSources(cost: CostContext, a: { siteId: string; site: SiteFacts; o: Pick<Opportunity, "id" | "targetQuery" | "absorbedQueries" | "title">; as: WrittenType; locale: Locale; writingFor: WritingMarket; day: string | null; waitMs: number }): Promise<Finding> {
+async function topicSources(cost: CostContext, a: { siteId: string; site: SiteFacts; o: Pick<Opportunity, "id" | "targetQuery" | "absorbedQueries" | "title">; as: WrittenType; locale: Locale; writingFor: WritingMarket; day: string | null; waitMs: number; fixed?: boolean }): Promise<Finding> {
   const target = targetSearches(a.o)[0]!, day = a.day ?? new Date().toISOString().slice(0, 10), store = opportunityStore();
   const paired = a.as === "listicle" ? pairedRival(target, { domain: a.site.domain }, namedRivals(a.site.rivals, a.writingFor.market)) : null;
   const capped = await cappedSites(a.siteId, a.site.domain, day);
@@ -82,7 +87,7 @@ async function topicSources(cost: CostContext, a: { siteId: string; site: SiteFa
   };
   return findSources(cost, {
     siteId: a.siteId, topic: a.o.id, question: target, title: a.o.title, locale: a.locale, market: a.writingFor, industry: a.site.market?.brief?.industry ?? [],
-    own: a.site.domain, rivals: a.site.rivals, capped, waitMs: a.waitMs,
+    own: a.site.domain, rivals: a.site.rivals, capped, waitMs: a.waitMs, fixed: a.fixed === true,
     need: ownersNeeded({ target, options: a.as === "listicle" && paired === null }),
     taken: async () => { const { live, week } = await (read ??= known()); return [...(live ?? []).map((page) => page.title || (page.row.targetQuery ?? "")), ...week]; },
     // The one check for a page we already have, asked of the wider question; an unread list of live pages frees nothing.
@@ -127,7 +132,7 @@ const recentTerms = (o: Opportunity, writingFor: Pick<WritingMarket, "category" 
 
 /** A day's page type, its stored one else the one its cached research fills, and its query's own type where the ladder
  *  fell from it. A stored type never stands over a search whose topic is explained. A stored type reads no research: at most its cached results page, for that own type, and none where it is its shape's own.
- *  A live page's row has none: it is never written again. An offering is never fallen to, so one whose cached results page is not held keeps no other type's needs. */
+ *  An update's row has none: a live page is written again as its first topic's type. An offering is never fallen to, so one whose cached results page is not held keeps no other type's needs. */
 export async function dayTypes(siteId: string, o: Opportunity, cost?: CostContext): Promise<{ type: WrittenType | null; own?: WrittenType }> {
   const read = o.writeAs === undefined ? ((await researchHeld(siteId, [{ id: o.id, target_query: o.targetQuery }], cost)).get(o.id) ?? null) : null;
   const serp = o.writeAs === undefined || o.writeAs === contentTypeOf(o) || o.targetQuery === null ? null : await cachedSerp(researchSerps({ siteId, locale: await writingLocale(siteId), target: o.targetQuery }, 0)[0]!, DRAFT_POLICY_VERSION);
@@ -140,7 +145,7 @@ export async function dayTypes(siteId: string, o: Opportunity, cost?: CostContex
  * does not read is left out; every claims call lost is `pending`, never a subject with no sources. */
 export async function researchFor(
   cost: CostContext,
-  a: { siteId: string; site: SiteFacts; report: StoredReport; publishDate: string | null; o: Opportunity; type: WrittenType; as: WrittenType; own?: WrittenType; locale: Locale; writingFor: WritingMarket }
+  a: { siteId: string; site: SiteFacts; report: StoredReport; publishDate: string | null; o: Opportunity; type: WrittenType; as: WrittenType; own?: WrittenType; locale: Locale; writingFor: WritingMarket; live?: LiveArticle | undefined }
 ): Promise<MarketResearch> {
   const { site, report, o, type, as, locale, writingFor } = a;
   const category = writingFor.category;
@@ -148,7 +153,7 @@ export async function researchFor(
   const paired = as === "listicle" ? pairedRival(targetSearches(o)[0] ?? "", own, namedRivals(site.rivals, writingFor.market)) : null;
   const line = { site: a.siteId, opportunity: o.id, type };
   const buy = async (): Promise<MarketResearch> => {
-    const found = await topicSources(cost, { siteId: a.siteId, site, o, as, locale, writingFor, day: a.publishDate, waitMs: 0 });
+    const found = await topicSources(cost, { siteId: a.siteId, site, o, as, locale, writingFor, day: a.publishDate, waitMs: 0, fixed: a.live !== undefined });
     if ("waiting" in found) return { ...NO_RESEARCH, ...(found.lost === true && !cost.capHit() ? { lost: true } : { pending: true }) };
     const searches = found.broadened === true ? [found.question, ...targetSearches(o)] : targetSearches(o);
     const wider = found.broadened === true && found.title !== undefined ? { wider: { question: found.question, title: found.title } } : {};

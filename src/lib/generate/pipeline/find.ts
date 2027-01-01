@@ -63,6 +63,8 @@ export interface SourceAsk {
   /** What the site's live and planned pages answer. */
   taken: () => Promise<readonly string[]>;
   waitMs: number;
+  /** The question is a live page's own, never widened. */
+  fixed?: boolean;
 }
 
 const PLAN = z.strictObject({ searches: z.array(z.strictObject({ fact: z.string(), owner: z.string(), search: z.string() })) });
@@ -162,7 +164,7 @@ export async function findSources(c: CostContext, a: SourceAsk): Promise<Finding
   const own = await ask(a.question);
   if ("waiting" in own) return own;
   const kept = { question: a.question, sources: own.slice(0, SOURCES.kept), enough: own.length >= a.need };
-  if (kept.enough) return logged(a, kept);
+  if (kept.enough || a.fixed === true) return logged(a, kept);
   const wider = await once(c, `wider:${a.siteId}:${a.topic}:${a.question}`, async () => {
     const answer = await llm(c, {
       site: "generate.source_wider",
