@@ -18,6 +18,7 @@
 import { hasReportOrScan, isDomainRemoved } from "@/lib/scan/removal";
 import { taggedForLogo } from "@/lib/scan/report-cache";
 import { readSiteLogo } from "@/lib/site-profile/store";
+import { logoResponse } from "@/lib/site-profile/logo-response";
 
 export const dynamic = "force-static";
 /** `CACHE_CEILING_S`, as a literal because Next reads it from source. */
@@ -41,13 +42,5 @@ export async function GET(
   // A failed read throws: an error is never cached, where a 404 would be kept.
   const [removed, served, logo] = await Promise.all([isDomainRemoved(domain), hasReportOrScan(domain), readSiteLogo(domain, kind === "full")]);
   if (removed || !served || logo === null) return NOT_FOUND();
-  return new Response(new Uint8Array(logo.bytes), {
-    status: 200,
-    headers: {
-      "Content-Type": logo.type,
-      "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy":
-        "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-    },
-  });
+  return logoResponse(logo);
 }

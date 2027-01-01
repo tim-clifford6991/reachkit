@@ -1,60 +1,15 @@
-// SPEC §7 — the page as it publishes.
+// SPEC §7 — the frame a page is read in on the customer's own screen: the browser bar and, in it, the article its readers get.
 //
-// "The review screen shows the whole page **exactly as readers and search
-// engines receive it**, in the customer's own page frame."
+// **The frame carries their name and their address and no mark of ours**. daisyUI `mockup-browser`, which `docs/DESIGN.md`
+// admits by name. What stands inside it is the hosted page's own article (`FramedArticle`); the editor's preview draws the
+// text as it is typed, through the same serialiser (`pageBlocks`).
 //
-// **One serialiser, and this file is the proof of it.** The body here is
-// built by the same three calls the hosted route makes, with the same class
-// map and inside the same `prose`:
-//
-//     parseMarkdown(bodyMd) → withFaq(…) → markPassage(…) → toHtml(…, HOSTED_BODY_CLASSES)
-//
-// `HOSTED_BODY_CLASSES` is imported from the hosted page's own module rather
-// than copied, so there is no second table to keep in step; and the classes
-// it does not set are `prose`'s, in this theme's colours, exactly as they
-// are on the customer's domain. A reviewer looking at this screen is looking
-// at the bytes a reader will get — the table that scrolls inside its own
-// box, the short-answer box, the marked passage. A second renderer here is
-// what `markdown.ts`'s own header forbids, and it is also what would make
-// this screen a promise rather than a preview.
-//
-// It is also why SPEC §7's related guides need nothing here: `guidesBlock()`
-// mints that block in code and nothing on `main` calls it yet, so no body
-// serves one on either surface today — and the day the writer does, this
-// screen draws it because it is the same call.
-//
-// **`DRAFT_BODY_CLASSES` is deliberately not used.** That map is the dense,
-// explicit one the editor's preview needs, where the body sits inside a card
-// among other cards and a `prose` measure would fight it. Here the body is
-// the *page*, so the page's own dressing is the right one.
-//
-// **The frame carries their name and their address and no mark of ours**. daisyUI `mockup-browser`,
-// which `docs/DESIGN.md` admits by name — the address bar is the page's own address, and inside it
-// the publisher line, the category, the headline and the date the hosted page draws, in the same
-// order. Nothing of ReachKit's appears inside the frame: a mark of ours on a page about to go on a
-// stranger's domain is the one thing the frame exists to show is absent.
-//
-// **It is read-only.** No control, no field, no action — the actions are the screen's chrome around
-// it (`DecidePanel`). SPEC §7's own switch, which labels each section with its role, is not here
-// and cannot be: a section's `SectionRole` is the outline's, and the outline is not stored on the
-// draft.
-//
-// **Nothing here scrolls the document sideways.** The two boxes that scroll — a table and a fence —
-// scroll inside themselves, which is the serialiser's own doing (it gives both `tabindex`, `role`
-// and an `aria-label`, so each is reachable from a keyboard). The frame is `min-w-0` at every level
-// so a long address or a wide table moves its own box and never the screen.
+// **Nothing here scrolls the document sideways.** A table and a fence scroll inside their own boxes, and the frame is
+// `min-w-0` at every level, so a long address or a wide table moves its own box and never the screen.
 import type React from "react";
-import { HOSTED_BODY_CLASSES } from "@/app/(hosted)/hosted-page/body-classes";
 import { Clock, Lock } from "lucide-react";
-import {
-  labelledIn,
-  markPassage,
-  parseMarkdown,
-  toHtml,
-  type Block,
-} from "@/lib/publish/render/markdown";
+import { labelledIn, parseMarkdown, type Block } from "@/lib/publish/render/markdown";
 import { wholeFaq, withFaq, type FaqEntry } from "@/lib/publish/render/faq";
-import type { Grounded, Publisher } from "./model";
 import type { DraftWords } from "./words";
 
 /** The page's own address, as a browser bar shows it: the host and the path,
@@ -114,44 +69,21 @@ export function pageBlocks(bodyMd: string, faq: readonly FaqEntry[], words: Draf
   }).blocks;
 }
 
-export function PublishedPageView(p: {
-  title: string;
-  bodyMd: string;
-  faq: readonly FaqEntry[];
-  /** Only the two members the mark is placed from. The address and the date
-   *  the fact was read are the *source line*'s (below), which the caller
-   *  passes as a node — so this component cannot draw a citation of its
-   *  own and cannot need one to render the body. */
-  grounded: Pick<Grounded, "present" | "passage">;
-  publisher: Publisher;
-  /** The source line — the address the fact was read from and the date it was read — placed
-   * **inside the article, at its foot**, which is where the hosted route puts its own (`page.tsx`:
-   * the same node after the same body). It is the page's citation of its source, so a reader gets
-   * it too; it is not ours, and the one line that is ours (the generated-content label) stays
-   * outside the frame.
-   *
-   * The article a reviewer approves is the article a reader gets. See this PR's body. */
-  source?: React.ReactNode;
-  /** The line above the frame: what the frame is, and when it goes live.
-   *  A live page has none. */
-  caption?: string;
-  words: DraftWords;
-}): React.JSX.Element {
-  // The one Markdown renderer, which escapes every text node on the way out
-  // — so this string is safe to set as HTML by construction rather than by a
-  // sanitiser somebody has to remember to call.
-  const blocks = pageBlocks(p.bodyMd, p.faq, p.words);
-  // `markPassage` is the same call the hosted page makes, so the fact the
-  // customer approved and the one a visitor reads are marked alike. A
-  // passage no longer in the text marks nothing rather than the nearest
-  // thing to it.
-  const body = toHtml(
-    p.grounded.present && p.grounded.passage !== ""
-      ? markPassage(blocks, p.grounded.passage).blocks
-      : blocks,
-    HOSTED_BODY_CLASSES,
-  );
+/** The customer is at work here, so a link of the page opens beside it; one to a place on the page moves within it. */
+function openBeside(event: React.MouseEvent): void {
+  const link = (event.target as Element).closest("a");
+  if (link === null || link.getAttribute("href")?.startsWith("#") === true) return;
+  link.target = "_blank";
+  link.rel = "noopener";
+}
 
+export function PublishedPageView(p: {
+  /** The page's address, which the bar draws. */
+  url: string;
+  /** The line above the frame: what the frame is. A live page has none. */
+  caption?: string;
+  children: React.ReactNode;
+}): React.JSX.Element {
   return (
     <section
       className="flex min-w-0 flex-col gap-2"
@@ -168,56 +100,9 @@ export function PublishedPageView(p: {
       )}
 
       <div className="mockup-browser border-base-300 bg-base-200 min-w-0 border">
-        <AddressBar url={p.publisher.url} />
-
-        <div className="bg-base-100 min-w-0 px-4 py-8 sm:px-8">
-          <article
-            className="mx-auto w-full max-w-2xl min-w-0"
-            data-testid="published-view-article"
-          >
-            {/* The publisher line the hosted page draws: their mark and
-                their name. The dot is a neutral ink, never the product's
-                primary — our colour on their page would be our branding on
-                their domain. */}
-            <span className="text-base-content mb-3 flex min-w-0 items-center gap-2 font-extrabold tracking-tight">
-              <span
-                className="bg-base-content size-4 shrink-0 rounded-full"
-                aria-hidden
-              />
-              <span className="min-w-0 wrap-anywhere">{p.publisher.name}</span>
-            </span>
-
-            <h1 className="text-base-content my-3 text-4xl font-extrabold tracking-tight text-balance">
-              {p.title}
-            </h1>
-
-            {/* **No byline date, and that is the one thing this frame leaves
-                out on purpose.** The hosted line reads "published {date} · by
-                {publisher}" off the `publications` row, and a page in review
-                has no such row: the screen holds the day it was *written* and,
-                under autopilot, the day the veto window closes — neither of
-                which is a publication date. Writing either into that line
-                would put the only invented fact on the page into the frame
-                whose job is to show there is none. The date it will carry is
-                the day it goes out, which the rail states in its own words.
-                See this PR's body. */}
-
-            <hr className="border-base-300 my-6" />
-
-            {/* SPEC §7: `prose` — the article typography `docs/DESIGN.md` admits for exactly this,
-                and the same declaration the hosted route uses. `max-w-none` because the measure is
-                the article's above. */}
-            {/* `draft-body`: the whole page, never truncated, with §8's recorded passage marked
-                where it is still in the text. Every assertion written against that name is about
-                this element now, which is why it keeps it rather than being renamed beside a new
-                one. */}
-            <div
-              className="prose prose-lg min-w-0 max-w-none"
-              data-testid="draft-body"
-              dangerouslySetInnerHTML={{ __html: body }}
-            />
-            {p.source}
-          </article>
+        <AddressBar url={p.url} />
+        <div className="bg-base-100 min-w-0" data-testid="draft-body" onClick={openBeside}>
+          {p.children}
         </div>
       </div>
     </section>

@@ -20,13 +20,13 @@
 //
 // **The screen itself is not a copy of the public 404 — it *is* the public
 // 404.** `(public)/not-found.tsx` is imported and rendered, so S8's line,
-// its scan field and its `Scan it` cannot drift from the group's arm the
-// way a second composition of the same three keys would. What this file
+// its website field and its button cannot drift from the group's arm the
+// way a second composition of the same keys would. What this file
 // adds is the one thing a root file does not inherit.
 //
 // **The header's slot is the default pair.** An address that matches no route is not the landing,
 // not a report and not a token page, so it takes the default arm every other route takes: quiet
-// *Sign in*, the scan, Start solid. the bar reads the address itself rather than being handed an
+// *Sign in*, Start solid. the bar reads the address itself rather than being handed an
 // arm, and `headerActionFor` gives exactly that default for every address this screen can be
 // reached at — `/` and `/scan/{domain}` both match a route, so neither of the other two arms is
 // reachable from here.

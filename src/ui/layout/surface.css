@@ -1,27 +1,12 @@
-/* src/ui/layout/surface.css — BUILD §2.2–§2.3..
+/* src/ui/layout/surface.css — BUILD §2.2–§2.3
  *
  * `src/ui/layout/Surface.tsx` writes `data-surface` and one `data-arm-<band>` per band, with no
- * class and no style; this file is what renders them. Every screen root therefore rendered flush to
- * the top-left with no container, no gutters and no grid — and none of checks 1-4 fails on a page
- * with zero padding, which is how it reached dev. Check 5 (`tests/ui/layout/checks.ts`) is the half
- * that was missing.
+ * class and no style; this file is what renders them, and check 5 (`tests/ui/layout/checks.ts`) holds it.
  *
  * This is the layout module's own sheet, and it is
  * not one of `BUILD.md` §2.2's five custom-CSS surfaces: it styles no
  * component and draws no chrome. It places the screen root, which is the
  * one element §2.2's set does not cover and no daisyUI class names.
- *
- * TOKENS. The spacing scale and the two content measures, as declared values. They are declared on
- * `:root` because this sheet ships on every route and its rules read them there; `src/ui/theme.css`
- * cannot hold them (`tests/ui/tokens.test.ts` refuses any token `BUILD.md` §2.1 does not state) and
- * `shell.css` scopes its own copies to `.rk-shell`, which is the sidebar's subtree and not a screen
- * root. Only the steps this sheet spends are declared; the rest of the seven-step scale keeps its
- * present home until the design system's own order gives the whole scale one.
- */
-
-/* The spacing steps and the two measures this sheet declared moved to `src/ui/theme.css`. The
- * band's gutter and the measure are still chosen here — that is this sheet's own law — but the
- * values they choose between are the document's, declared once.
  */
 
 /* ── The container ────────────────────────────────────────────────────── */
@@ -55,10 +40,9 @@
  * multi-column content column". Which of the two a screen gets is
  * therefore not a new declaration — it is already in the arms, and the
  * question the measure asks is what the **wide** arm resolves to. The
- * three selectors below walk `same-as-below` down exactly as a reader
+ * two selectors below walk `same-as-below` down exactly as a reader
  * does: wide, else medium, else compact. A surface still one column at its
  * widest reads at 704; anything that opens into columns gets 1216. */
-[data-surface][data-arm-wide="columns:1"],
 [data-surface][data-arm-wide="same-as-below"][data-arm-medium="columns:1"],
 [data-surface][data-arm-wide="same-as-below"][data-arm-medium="same-as-below"][data-arm-compact="columns:1"] {
   --rk-measure: var(--w-read);
@@ -91,18 +75,8 @@
   grid-template-columns: repeat(1, minmax(0, 1fr));
 }
 
-[data-surface][data-arm-compact="columns:2"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-/* A surface whose children are one element has no columns to fill: the
- * columns that element names are its own, drawn by its own stylesheet.
- * The `/app` shell is the case that forced the rule — `medium: columns:2`
- * is the sidebar beside the main column (222px and the rest, not two
- * equal tracks), and `shell.css` already draws them; without this the
- * shell would sit in track one at half the width. Stated here, generally,
- * rather than as a rule about `.rk-shell` in a sheet that must not know
- * the shell exists. */
+/* A surface whose children are one element has no columns to fill: the columns that element draws are its own, and in
+ * track one it would sit at half the width. */
 [data-surface] > :only-child {
   grid-column: 1 / -1;
 }
@@ -118,9 +92,7 @@
  * `declared` takes no measure, no inline gutter and no block gutter — the screen inside it is
  * responsible for its own air, which is what declaring it means. The arm is keyed at `compact`
  * because that is the band every screen has; a screen that declares its narrowest layout has
- * declared the whole of it.
- *
- * No screen used `declared` before this one, so nothing else changes. */
+ * declared the whole of it. */
 [data-surface][data-arm-compact^="declared:"] {
   max-width: none;
   padding-inline: 0;
@@ -192,20 +164,6 @@
 @media (min-width: 1280px) {
   [data-surface] {
     --rk-gutter: var(--s-6);
-  }
-
-  [data-surface][data-arm-wide^="columns:"] {
-    display: grid;
-    align-items: start;
-    gap: var(--s-4);
-  }
-
-  [data-surface][data-arm-wide="columns:1"] {
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-  }
-
-  [data-surface][data-arm-wide="columns:2"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

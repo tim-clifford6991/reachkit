@@ -8,7 +8,6 @@ import { move, still } from "@/ui/motion";
 const RISES = "main .rise > :not(ul.grid, ol.grid), main .rise > :is(ul, ol).grid > li, main > article section:not(section section)";
 /** The Start of an ask, which is always a card; the Starts that stand alone stay still. */
 const STARTS = "main .card [data-ask]";
-const SCORE = "[data-score]";
 const SECONDS = "[data-seconds]";
 
 const PULSE = { duration: 1600, iterations: 3 };
@@ -62,10 +61,6 @@ export function Motion(): null {
             below.add(el);
             // Set back while out of view, so nothing jumps as it comes in.
             if (rises) el.style.translate = "0 8px";
-            if (el.matches(SCORE)) {
-              el.classList.add("animate-ring");
-              el.style.animationPlayState = "paused";
-            }
             continue;
           }
           const whole = intersectionRatio >= 0.9;
@@ -79,8 +74,7 @@ export function Motion(): null {
             if (rises) {
               el.style.translate = "";
               move(el, { translate: ["0 8px", "0 0"] }, { duration: 600, delay: Math.min(order++, 6) * 60, fill: "backwards" });
-            } else if (el.matches(SCORE)) el.style.animationPlayState = "";
-            else tick(el);
+            } else tick(el);
           }
         }
       },
@@ -90,7 +84,7 @@ export function Motion(): null {
     let frame = 0;
     const look = (): void => {
       frame = 0;
-      for (const el of document.querySelectorAll([RISES, STARTS, SCORE, SECONDS].join())) {
+      for (const el of document.querySelectorAll([RISES, STARTS, SECONDS].join())) {
         if (found.has(el)) continue;
         found.add(el);
         views.observe(el);

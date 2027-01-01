@@ -5,7 +5,7 @@
 // an arm is `resolve.ts`'s; what a resolved arm looks like on screen is `view.tsx`'s.
 //
 // Totality is the whole point. `view.tsx` switches over `kind` with a
-// `never` default, so a seventh arm added here fails the build until it
+// `never` default, so an arm added here fails the build until it
 // has a rendering — which is what makes "never a blank page, a 404 or an
 // unhandled error" a property rather than a review note.
 import type { DomainProblem, CanonicalDomain } from "@/lib/scan/domain";
@@ -53,16 +53,13 @@ export type AddressNotice =
   | { kind: "market_unread" }
   /** The site read, and neither its pages nor its Google listing say what it sells: no market is guessed. */
   | { kind: "market_not_named" }
-  | { kind: "measurement_failed"; failedAt: Date }
   | { kind: "correction_failed" };
 
 export type AddressState =
   /** One written line names what is wrong, and the landing field is offered. The five lines are the
    * landing page's own. */
   | { kind: "malformed"; problem: DomainProblem; value: string }
-  /** One line, the removal address, and no route back — no form. The status
-   * is `410 Gone` (`REPORT_REMOVED_STATUS`), which a Next `page.tsx` cannot set — see `view.tsx`'s
-   * own note on this arm. */
+  /** The removal line, and one way back to the landing. */
   | { kind: "removed"; domain: CanonicalDomain }
   /** The domain has no report: the free first page is offered. */
   | { kind: "none"; domain: CanonicalDomain }

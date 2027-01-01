@@ -9,6 +9,7 @@ import { daysIn, daysNear } from "@/lib/generate/pipeline/dated";
 import { MONTH_RE, PER_RE, YEAR_RE } from "@/lib/generate/price";
 import { rateOf, resummed, summedIn } from "@/lib/generate/pipeline/sums";
 import { linksOf, renderOf, sourceBlocksOf, splitSentences, withoutReferenceLists } from "@/lib/generate/rules/text";
+import { escapeRegExp } from "@/lib/regexp";
 import { addDays } from "@/lib/scan/weekly/week";
 import { fold, samePeriod, squash, type FactChange } from "./detect";
 
@@ -284,7 +285,7 @@ function besideOf(places: readonly PlaceOf[], out: readonly Mention[], ending: r
 
 /** A text with each sum run again in place of the old one. */
 export const withSums = (text: string, sums: readonly (readonly [string, string])[]): string =>
-  sums.reduce((said, [from, to]) => said.split(new RegExp(`(?<![\\d.,])${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d|[.,]\\d)`, "u")).join(to), text);
+  sums.reduce((said, [from, to]) => said.split(new RegExp(`(?<![\\d.,])${escapeRegExp(from)}(?!\\d|[.,]\\d)`, "u")).join(to), text);
 
 /** Every place of a live version a figure may stand. */
 function placesOf(words: LiveWords, whose: Whose, language: Language): PlaceOf[] {

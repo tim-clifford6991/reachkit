@@ -69,7 +69,7 @@ export default async function DemoLayout({ children }: { children: React.ReactNo
                 <p className="max-sm:hidden">{copy("demo.bar.line", { asOf })}</p>
                 {since.map((line) => <p key={line} data-testid="demo-since">{line}</p>)}
               </div>
-              <a href="/scan" className={`${SCAN_LOOK} whitespace-nowrap in-data-framed:hidden`}>
+              <a href="/first-page" className={`${SCAN_LOOK} whitespace-nowrap in-data-framed:hidden`}>
                 {copy("flow.site.button")}
               </a>
             </div>

@@ -1,4 +1,4 @@
-// SPEC §9 — the technical checks beside the three problem cards.
+// SPEC §9 — the technical checks beside the blocked-readers card.
 //
 // Eight checks, closed, in SPEC §9's order, each with its title and who fixes it. "AI readers
 // blocked" is the ninth and stays the existing `blocked_readers` card.
@@ -7,8 +7,7 @@
 // check the engine did not report is `not_run` — absent with one why-line (SPEC §9), never a zero
 // and never "Nothing to fix". Severity arrives with the count; no threshold is restated here.
 //
-// Copyable lines exist only where the line is fixed text: the viewport meta
-// line and the robots `Sitemap:` line. Neither can block a crawler.
+// Copyable lines exist only where the line is fixed text: the viewport meta line.
 import { measured, measuredZero, type Measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { SITE_CHECK_DOER, SITE_CHECK_TITLE } from "@/lib/presentation/site-issues";
@@ -38,12 +37,10 @@ export const CHECK_ORDER: readonly TechnicalCheck[] = Object.freeze([
   "structured_data",
 ]);
 
-/** What the engine reports for one check. `sitemapUrl` is the address the
- *  site's sitemap is served at, where the engine found one to point to. */
+/** What the engine reports for one check. */
 export interface CheckReading {
   count: Measured<number>;
   severity: Measured<Severity>;
-  sitemapUrl?: string;
 }
 
 export type CheckReadings = Partial<Readonly<Record<TechnicalCheck, CheckReading>>>;
@@ -65,25 +62,15 @@ export interface CheckCard {
   identity?: IdentityReading;
 }
 
-// HTML and robots.txt protocol text, pasted as-is — not sentences a person
-// reads, so not copy keys (the same footing as `unblock.ts`'s directives).
-export const VIEWPORT_LINE = '<meta name="viewport" content="width=device-width, initial-scale=1">';
-const SITEMAP_FIELD = "Sitemap";
-
-function linesFor(check: TechnicalCheck, reading: CheckReading): readonly string[] {
-  if (check === "phone_usability") return [VIEWPORT_LINE];
-  if (check === "sitemap" && reading.sitemapUrl !== undefined) {
-    return [`${SITEMAP_FIELD}: ${reading.sitemapUrl}`];
-  }
-  return [];
-}
+// HTML pasted as-is — not a sentence a person reads, so not a copy key
+// (the same footing as `unblock.ts`'s directives).
+const VIEWPORT_LINE = '<meta name="viewport" content="width=device-width, initial-scale=1">';
 
 function fixFor(check: TechnicalCheck, reading: CheckReading | null): CheckFix {
   if (reading === null) return { kind: "not_run" };
   if (reading.count.kind === "unmeasured") return { kind: "unknown" };
   if (reading.count.kind === "zero") return { kind: "none_needed" };
-  const lines = linesFor(check, reading);
-  return lines.length === 0 ? { kind: "doer_only" } : { kind: "paste", lines };
+  return check === "phone_usability" ? { kind: "paste", lines: [VIEWPORT_LINE] } : { kind: "doer_only" };
 }
 
 /** The report's plain names where it differs from the account's view (Site Fixes keeps "Broken internal links"). */

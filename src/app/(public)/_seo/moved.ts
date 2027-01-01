@@ -22,7 +22,7 @@ export type MovedAnswer =
 const to = (path: string): MovedAnswer => ({ status: 301, to: path });
 const GONE: MovedAnswer = { status: 410 };
 
-/** The free scan, which is what the old scan form and the AI check became. */
+/** The landing, which asks for the free first page: what the old scan form and the AI check became. */
 const SCAN = to("/");
 
 /** One address, one answer. */

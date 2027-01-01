@@ -27,9 +27,9 @@
 // callers are the publish and unpublish paths and `src/lib/` may not import
 // `src/app/` (ARCHITECTURE rule 6).
 import { HOSTED_UNAVAILABLE_INIT } from "@/lib/config/constants";
-import { env } from "@/lib/config/env";
 import { servingStateOf } from "@/lib/account/billing";
 import { hostedAnswerRow, type HostedAnswerRow } from "@/lib/publish/destinations/hosted";
+import { appHost, normaliseHost } from "./host-name";
 
 export type HostDisposition =
   | { kind: "site"; siteId: string; domain: string; host: string }
@@ -41,28 +41,6 @@ export function unavailableResponse(): Response {
   return new Response(null, HOSTED_UNAVAILABLE_INIT);
 }
 
-/** The Host header as a hostname: lower-cased, port removed, trailing dot
- *  removed. A header is whatever a client sent, and every comparison below
- *  is against a normalised name. */
-export function normaliseHost(host: string): string {
-  const trimmed = host.trim().toLowerCase();
-  // An IPv6 literal is never one of ours, but its port is still a port:
-  // `[::1]:3000` is `[::1]`, the same name `src/middleware.ts` compares.
-  const withoutPort = trimmed.startsWith("[")
-    ? trimmed.slice(0, trimmed.indexOf("]") + 1 || trimmed.length)
-    : (trimmed.split(":")[0] ?? "");
-  return withoutPort.endsWith(".") ? withoutPort.slice(0, -1) : withoutPort;
-}
-
-/** This deployment's own address, which is never a customer's host. */
-function appHost(): string {
-  try {
-    return new URL(env.NEXT_PUBLIC_APP_URL).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
-}
-
 /**
  * Whether a Host header names this deployment itself.
  *
@@ -71,14 +49,9 @@ function appHost(): string {
  * ever served from the hosted disposition. It is not the right answer for
  * `/robots.txt` and `/sitemap.xml`, which BUILD §3 lists among the public
  * routes and which the app host must now answer with its own documents.
- * So the distinction `resolveHost` deliberately does not draw is drawn
- * here instead, by the same normalisation and the same `appHost()` — a
- * second reader of `NEXT_PUBLIC_APP_URL` in this file would be a second
- * place the deployment's own name could come from.
+ * So the distinction `resolveHost` deliberately does not draw is drawn here.
  *
- * An unbound or unparseable origin makes `appHost()` the empty string, and
- * an empty name matches nothing: the two documents stay 404 rather than
- * being served on every host at once.
+ * An unbound origin matches nothing: the two documents stay 404 rather than being served on every host at once.
  */
 export function isAppHost(host: string): boolean {
   const name = normaliseHost(host);

@@ -15,6 +15,7 @@ import { ImageResponse } from "next/og";
 import { token } from "@/lib/mail/shell/tokens";
 import { hostedIdentity } from "@/lib/publish/destinations/hosted";
 import { iconWorthy, readSiteLogo } from "@/lib/site-profile";
+import { logoResponse } from "@/lib/site-profile/logo-response";
 import { resolveHost } from "../../resolve-host";
 
 export const dynamic = "force-dynamic";
@@ -31,19 +32,9 @@ export async function GET(request: Request): Promise<Response> {
   if (disposition.kind !== "site") return NOT_FOUND();
 
   const logo = await readSiteLogo(disposition.domain).catch(() => null);
-  if (logo !== null && iconWorthy(logo)) {
-    return new Response(new Uint8Array(logo.bytes), {
-      status: 200,
-      headers: {
-        "Content-Type": logo.type,
-        "Cache-Control": CACHE,
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-      },
-    });
-  }
+  if (logo !== null && iconWorthy(logo)) return logoResponse(logo, { "Cache-Control": CACHE });
 
-  const { name } = await hostedIdentity(disposition);
+  const { name } = await hostedIdentity(disposition).catch(() => ({ name: disposition.domain }));
   return new ImageResponse(
     (
       <div

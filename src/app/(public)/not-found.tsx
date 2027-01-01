@@ -4,7 +4,7 @@
 // header and footer are already around it: the way out of a 404 on a public address is the same
 // chrome every other public page carries, and this file adds none of its own.
 //
-// The ask is the Score Teaser: its own website field, and Start beside it.
+// The ask is the free page's website field, and Start beside it.
 //
 // A Server Component: it reads no session, no cookie and no store.
 import type React from "react";

@@ -1,9 +1,9 @@
 // SPEC §2 Gallery lists every report — the free-scans
 // gallery: the heading with the count → the reports, filtered by kind of
-// business, searched and sorted → the compare rows → the Score Teaser.
+// business, searched and sorted → the compare rows → the free page's ask.
 //
 // **On a phone the first card is on screen on load** (SPEC §2 Gallery board):
-// the sticky toolbar is two rows and the Score Teaser follows the reports.
+// the sticky toolbar is two rows and the free page's ask follows the reports.
 //
 // **Server-rendered and paged, with no client state.** Every control is a
 // link or a GET form over this page's own address — `q`, `kind`, `sort`,

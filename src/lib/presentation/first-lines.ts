@@ -2,10 +2,10 @@
 import { SENTENCE_END_RE } from "@/lib/generate/rules/text";
 import { hostOf } from "@/lib/host";
 import { inlineText, parseMarkdown, type Block, type Inline } from "@/lib/publish/render/markdown";
+import { cutAtWord } from "./cut";
 
 /** How much of the written page's opening is shown: a preview, not the page. */
 const LINES_MAX_CHARS = 220;
-const ELLIPSIS = "…";
 
 export type FirstLine = { kind: "text"; text: string } | { kind: "source"; source: string };
 
@@ -90,9 +90,7 @@ export function firstLinesOf(markdown: string): FirstLine[] {
     if (text.length > room) {
       const whole = wholeSentences(out, text, room);
       if (whole !== null) return whole;
-      const clipped = text.slice(0, room);
-      const lastSpace = clipped.lastIndexOf(" ");
-      out.push({ kind: "text", text: (lastSpace > 0 ? clipped.slice(0, lastSpace) : clipped).trimEnd() + ELLIPSIS });
+      out.push({ kind: "text", text: cutAtWord(text, room) });
       break;
     }
     out.push({ kind: "text", text });
