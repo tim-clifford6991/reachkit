@@ -12,6 +12,7 @@ import { hostedHostIn, readLiveDestinations } from "../store";
 import { liveUrlOnHost } from "./address";
 import { addressOf, REPLACED, slugOf as addressSlug, type AddressRow } from "./moved";
 import { ADDRESS_COLUMNS, toAddressRow } from "./answer";
+import type { OwnPage } from "./home";
 import type { HostedOwnPages } from "./own-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { pageTitle } from "@/lib/presentation/page-title";
@@ -230,6 +231,8 @@ export interface HostedIdentity {
    *  one is stored: the compact block's headline and the "Serves" line.
    *  Absent or `null` where no market was adopted. */
   offer?: { category: string; place: string | null; region?: string | null } | null;
+  /** Present on a business's own homepage and its articles: what it saved, which stands for everything above read of a website. */
+  own?: OwnPage;
 }
 
 export interface IdentityRow {
@@ -252,7 +255,9 @@ function offerOf(market: unknown): HostedIdentity["offer"] {
  * speaks as the business, else what its market says it sells. Never the job, which speaks of the
  * buyer, nor a setup answer (SPEC §7), which is a note for the writer. A failed read draws the
  * domain and a tile, never taking the page down. */
-export async function hostedIdentity(a: { siteId: string; domain: string }): Promise<HostedIdentity> {
+export async function hostedIdentity(a: { siteId: string; domain: string; host?: string }): Promise<HostedIdentity> {
+  // Served on the domain itself, it is the business's own homepage, and nothing of it is read back.
+  if (a.host === a.domain) return (await import("./home")).homeIdentity(a);
   const fallback: HostedIdentity = { name: a.domain, logoType: null, line: null };
   try {
     const { readBusinessEdits } = await import("@/lib/site-profile/business/edits");

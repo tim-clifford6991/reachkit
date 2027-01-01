@@ -20,6 +20,7 @@ const currentFounder = cache(async function currentFounder(): Promise<{
   userId: string;
   siteId: string;
   domain: string;
+  homepage: boolean;
 }> {
   const { currentSession } = await import("@/lib/account/identity");
   const session = await currentSession();
@@ -33,8 +34,12 @@ const currentFounder = cache(async function currentFounder(): Promise<{
     userId: session.userId,
     siteId: address?.siteId ?? "",
     domain: address?.domain ?? "",
+    homepage: address?.homepage === true,
   };
 });
+
+/** Whether setup asks about the business, never about a website: it has none. */
+export const setsUpHomepage = async (): Promise<boolean> => (await currentFounder()).homepage;
 
 /** What Site opens on, and the offer lines beside it. */
 export interface SetupScreenModel {

@@ -97,6 +97,8 @@ async function write(change: (stored: BusinessEdits) => BusinessEdits, answersOv
     return REFUSED;
   }
 
+  // Its articles carry its name and phone, and are cached.
+  if (account.homepage !== undefined) (await import("@/lib/publish/destinations/hosted/cache")).invalidateHosted({ siteId: account.siteId });
   revalidatePath(SETTINGS_TAB_HREF.market);
   revalidatePath(DESTINATION_HREF.business);
   // `now`: the next page ReachKit writes is written from what is on this

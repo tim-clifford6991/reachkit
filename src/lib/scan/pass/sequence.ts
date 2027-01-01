@@ -1,6 +1,7 @@
 // src/lib/scan/pass/sequence.ts — the six stages in order, each caught at its own stage.
 import { promptSiteName } from "@/lib/market/prompts/names";
 import { writeSiteLocale } from "@/lib/locale/site";
+import type { RecordPage } from "@/lib/site-profile/own-record";
 import { measureDomain, withMeasuredPages, type DomainMeasurement } from "@/lib/measure";
 import { enterStage, exitStage, type StageName } from "../stages";
 import { attempt, failed, type StageArgs, summaryAt } from "./sections";
@@ -67,16 +68,23 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
 
   if (bounds.stopNow() !== null) return;
   await enter("reading_your_site");
-  const measurement = await attempt("reading_your_site", () =>
-    measureDomain(cost, {
-      domain,
-      at: a.startedAt,
-      tier: a.tier,
-      ...(a.locale === undefined ? {} : { locale: a.locale }),
-      ...(a.sinceDays === undefined ? {} : { ownWindowDays: a.sinceDays }),
-      ...(a.siteId === undefined ? {} : { listingDecides: true }),
-    })
-  );
+  // A business with no website is read from its own record; one that cannot be read ends the stage, and nothing is fetched in its place.
+  let record: RecordPage | null = null;
+  const measurement = await attempt("reading_your_site", async () => {
+    if (a.siteId !== undefined) record = await (await import("@/lib/site-profile/own-record")).recordAsSite(cost, { siteId: a.siteId, domain });
+    return measureDomain(
+      cost,
+      {
+        domain,
+        at: a.startedAt,
+        tier: a.tier,
+        ...(a.locale === undefined ? {} : { locale: a.locale }),
+        ...(a.sinceDays === undefined ? {} : { ownWindowDays: a.sinceDays }),
+        ...(a.siteId === undefined ? {} : { listingDecides: true }),
+      },
+      (record as RecordPage | null)?.ports
+    );
+  });
   if (!failed(measurement)) sections.measurement = measurement;
   await exit("reading_your_site");
   const siteLocale = failed(measurement) || measurement.homeRefusal !== null ? null : readSiteLocale(measurement);
@@ -132,7 +140,11 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
       );
     }
   };
-  if (bounds.stopNow() === null) crawl.reading = readTheSite();
+  const kept = record as RecordPage | null;
+  if (kept !== null) {
+    sections.siteName = promptSiteName(kept.name, domain);
+    sections.pagesRead = [kept.page];
+  } else if (bounds.stopNow() === null) crawl.reading = readTheSite();
   // The market is concluded from the crawled pages, so it waits for them.
   await crawl.reading;
 

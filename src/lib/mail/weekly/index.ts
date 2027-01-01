@@ -30,6 +30,7 @@ import { fromMail } from "@/lib/publish/reads/count";
 import { firstsIn, readVisits } from "@/lib/publish/reads/visits";
 import { firstWaiting } from "@/lib/publish/publishable/first";
 import { neverClaimOf, overdueDay, siteHold } from "@/lib/publish/publishable/goes-live";
+import { isBareName } from "@/lib/market/homepage";
 import { addressSecuring, lineFor } from "@/lib/publish/destinations/view";
 import { heldPages } from "@/lib/publish/switch";
 import { pauseTokenFor } from "@/lib/publish/switch/pause-link";
@@ -184,7 +185,7 @@ async function addressToConnect(siteId: string): Promise<Connect | undefined> {
   try {
     const { hostedHostFor } = await import("@/lib/publish/destinations/hosted/hostname");
     const host = await hostedHostFor(siteId);
-    if (host === null || (host.state === "live" && host.ok) || host.hostname === "" || addressSecuring(host.state, host.reason)) return undefined;
+    if (host === null || (host.state === "live" && host.ok) || host.hostname === "" || isBareName(host.hostname) || addressSecuring(host.state, host.reason)) return undefined;
     if (host.state === "live") return { host: host.hostname, href: appHref(PAGES_LANDING_PATH), broken: true };
     const text = host.reason === "dns_elsewhere" ? lineFor(host.state, host.reason) : (await firstPageWritten(siteId)) ? undefined : NOT_CONNECTED;
     return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString(), ...(text === undefined ? {} : { text }) };
@@ -204,7 +205,7 @@ async function menuLinkDue(siteId: string, a: { domain: string; connectedAt: str
       readMainSite(a.domain),
       dbAdmin().from("scans").select("id").eq("site_id", siteId).gt("digest_sent_at", a.connectedAt).limit(1),
     ]);
-    if (host?.state !== "live" || mailed.error !== null || (mailed.data ?? []).length > 0) return null;
+    if (host?.state !== "live" || isBareName(host.hostname) || mailed.error !== null || (mailed.data ?? []).length > 0) return null;
     const linked = main?.links.some((link) => link.host === hostOf(host.hostname) && link.state === "linked") === true;
     return linked ? null : host.hostname;
   } catch {

@@ -6,7 +6,7 @@ import { copy, readerTag } from "@/lib/presentation/copy/reader";
 import { Surface } from "@/ui/layout";
 import { hostedHtml, hostedLanguageOf } from "../../document";
 import { normaliseHost } from "../../resolve-host";
-import { AboutCard, Glyph, HostedFooter, HostedHeader, INDEX_PATH, type HostedBusiness } from "./chrome";
+import { AboutCard, Glyph, HostedFooter, HostedHeader, indexPathOf, type HostedBusiness } from "./chrome";
 
 const ROBOTS = "noindex";
 
@@ -30,7 +30,7 @@ export function HostedGoneBody({ business }: { business: HostedBusiness }): Reac
         </h1>
         <p className="text-base-content/70 mt-3">{copy("hosted.gone.line", { publisher: business.name })}</p>
         <p className="mt-6">
-          <a href={INDEX_PATH} className="btn btn-outline min-h-11">
+          <a href={indexPathOf(business)} className="btn btn-outline min-h-11">
             <Glyph name="list" />
             {copy("hosted.gone.index")}
           </a>

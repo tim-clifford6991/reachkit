@@ -31,6 +31,8 @@ import type { NextFetchEvent, NextRequest } from "next/server";
 import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants/publish";
 import { env } from "@/lib/config/env";
 import { isProduction } from "@/lib/config/now";
+import { isBareName } from "@/lib/market/homepage";
+import { GUIDES_PATH } from "@/lib/publish/destinations/hosted/address";
 import { countHostedRequest } from "@/lib/publish/reads/count";
 import { ceilingHour } from "@/lib/scan/report-cache";
 import { testPageTarget } from "@/lib/test-customer/mark";
@@ -225,6 +227,13 @@ function hostedRewrite(
 
   // The root is the hosted index, which the optional catch-all serves at the prefix itself (SPEC §7).
   let area = HOSTED_PAGE_PREFIX;
+  const destination = req.nextUrl.clone();
+  // On a bare name the root is the business's homepage, and that list has its own address.
+  const beside = isBareName(hostnameOf(req)) ? { "/": `${HOSTED_PAGE_PREFIX}/home.html`, [GUIDES_PATH]: HOSTED_PAGE_PREFIX }[pathname] : undefined;
+  if (beside !== undefined) {
+    destination.pathname = beside;
+    return NextResponse.rewrite(destination, { request: { headers: forwarded } });
+  }
   if (/^\/[^/.]+$/.test(pathname)) {
     const host = hostnameOf(req);
     // A click report gets an empty answer, never the page; counting itself runs after the response.
@@ -232,7 +241,6 @@ function hostedRewrite(
     // The hour is in the cached route's key, so no copy outlives it, and none is served stale past it.
     area = `/${HOSTED_LIVE_SEGMENT}/${host}/${ceilingHour()}`;
   }
-  const destination = req.nextUrl.clone();
   destination.pathname = pathname === "/" ? area : `${area}${pathname}`;
   // Read back as the URL resolved it: a customer's host is answered from its own area and nowhere else.
   if (destination.pathname !== area && !destination.pathname.startsWith(`${area}/`)) return new NextResponse(null, { status: 404 });

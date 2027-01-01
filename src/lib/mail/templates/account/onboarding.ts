@@ -105,3 +105,31 @@ export function buildConnected(a: { host: string; firstDay: string | null }): Ac
     ],
   };
 }
+
+const HOME_SUBJECT = "mail.homepage.subject" satisfies CopyKey;
+const HOME_PREHEADER = "mail.homepage.preheader" satisfies CopyKey;
+const HOME_PILL = "mail.homepage.pill" satisfies CopyKey;
+const HOME_HEADING = "mail.homepage.heading" satisfies CopyKey;
+const HOME_BODY = "mail.homepage.body" satisfies CopyKey;
+const HOME_NEXT = "mail.homepage.next" satisfies CopyKey;
+const HOME_NEXT_NO_DAY = "mail.homepage.next.no_day" satisfies CopyKey;
+const HOME_ACTION = "mail.homepage.action" satisfies CopyKey;
+const HOME_CHANGE = "mail.homepage.change" satisfies CopyKey;
+
+/** The same news for a business whose homepage we keep: its page is there to see, and where to change it. */
+export function buildHomepageLive(a: { host: string; firstDay: string | null; businessHref: string }): AccountMail {
+  return {
+    subject: HOME_SUBJECT,
+    preheader: HOME_PREHEADER,
+    preheaderVars: { host: a.host },
+    blocks: [
+      { block: "pill", text: HOME_PILL },
+      { block: "heading", text: HOME_HEADING },
+      { block: "paragraph", text: HOME_BODY, vars: { host: a.host } },
+      a.firstDay === null ? { block: "paragraph", text: HOME_NEXT_NO_DAY } : { block: "paragraph", text: HOME_NEXT, vars: { day: formatMailDay(a.firstDay) } },
+      { block: "action", label: HOME_ACTION, href: `https://${a.host}/` },
+      { block: "action", label: HOME_CHANGE, href: a.businessHref, variant: "secondary" },
+      { block: "notice", text: REACH_A_PERSON },
+    ],
+  };
+}

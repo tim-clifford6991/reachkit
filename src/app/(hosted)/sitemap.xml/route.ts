@@ -31,6 +31,7 @@
 // after a TTL.
 import { env } from "@/lib/config/env";
 import { livePagesForSite } from "@/lib/publish/destinations/hosted";
+import { GUIDES_PATH } from "@/lib/publish/destinations/hosted/address";
 import { appSitemapDocument } from "@/app/(public)/_seo/policies";
 import { isAppHost, resolveHost, unavailableResponse } from "../resolve-host";
 
@@ -76,15 +77,18 @@ export async function GET(request: Request): Promise<Response> {
   const [newest] = pages;
   // The index first (SPEC §7), dated by the newest page on it — and only for a site that has one:
   // an index that says nothing has been published is not a page to send a crawler to.
-  const listed =
-    newest === undefined
-      ? []
-      : [{ liveUrl: `https://${disposition.host}/`, publishedAt: newest.publishedAt }, ...pages];
+  const root = `https://${disposition.host}`, own = disposition.host === disposition.domain;
+  const listed: { liveUrl: string; publishedAt?: Date }[] = [
+    // A homepage stands from its first day, whatever has been published.
+    ...(own ? [{ liveUrl: `${root}/` }] : []),
+    ...(newest === undefined ? [] : [{ liveUrl: `${root}${own ? GUIDES_PATH : "/"}`, publishedAt: newest.publishedAt }]),
+    ...pages,
+  ];
   const entries = listed
     .map(
       (page) =>
         `  <url><loc>${xmlEscape(page.liveUrl)}</loc>` +
-        `<lastmod>${page.publishedAt.toISOString()}</lastmod></url>`
+        `${page.publishedAt === undefined ? "" : `<lastmod>${page.publishedAt.toISOString()}</lastmod>`}</url>`
     )
     .join("\n");
 

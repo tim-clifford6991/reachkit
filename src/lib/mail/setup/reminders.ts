@@ -31,6 +31,8 @@ interface ReminderRow {
   setup_completed_at: string | null;
   setup_reminders_sent: number;
   user_id: string;
+  /** Held by a business whose homepage we keep: we take its next step, so it is never reminded. */
+  homepage?: unknown;
 }
 
 /** Which reminder is due, as an index into `SETUP_REMINDER_OFFSETS_H`, or `null`: the latest offset passed, so missed ones never go out in a row. Pure, and the whole schedule; more than three is refused here too. */
@@ -44,7 +46,7 @@ export function dueReminderIndex(a: {
   return latest >= a.sent ? latest : null;
 }
 
-const ROW_COLUMNS = "id, created_at, setup_completed_at, setup_reminders_sent, user_id";
+const ROW_COLUMNS = "id, created_at, setup_completed_at, setup_reminders_sent, user_id, homepage:market->homepage";
 
 /** Founders whose next reminder is due: the unfinished over the partial `idx_sites_setup_incomplete`, and the stamped inside
  *  their window and not live, filtered by `dueReminderIndex`. `created_at` stands in for the payment (§13). */
@@ -65,6 +67,7 @@ export async function sitesDueSetupReminder(now: Date = new Date()): Promise<rea
   if (error) throw new Error(`sitesDueSetupReminder: ${error.message}`);
 
   const due = (row: ReminderRow) =>
+    row.homepage == null &&
     dueReminderIndex({ paidAt: new Date(row.created_at), sent: row.setup_reminders_sent, now }) !== null;
   const stampedDue: string[] = [];
   for (const row of (stamped.data ?? []).filter(due)) {
@@ -142,7 +145,7 @@ export async function sendSetupReminder(
   now: Date = new Date()
 ): Promise<ReminderOutcome> {
   const row = await readReminderRow(siteId);
-  if (row === null) return { sent: false, reason: "not-due" };
+  if (row === null || row.homepage != null) return { sent: false, reason: "not-due" };
   const index = dueReminderIndex({
     paidAt: new Date(row.created_at),
     sent: row.setup_reminders_sent,

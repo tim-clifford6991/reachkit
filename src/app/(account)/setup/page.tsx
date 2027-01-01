@@ -31,10 +31,11 @@
 import type React from "react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { readSetupScreen } from "./_setup/provider";
+import { BusinessForm } from "./BusinessForm";
+import { readSetupScreen, setsUpHomepage } from "./_setup/provider";
 import { SetupForm } from "./SetupForm";
 import { SetupSkeleton } from "./SetupSkeleton";
-import { setupWords } from "./words";
+import { businessWords, setupWords } from "./words";
 import { copy } from "@/lib/presentation/copy";
 
 /** /setup's own `<title>`. Without it this screen announced nothing at all — the `(account)`
@@ -42,6 +43,7 @@ import { copy } from "@/lib/presentation/copy";
 export const metadata: Metadata = { title: copy("meta.app.setup.title") };
 
 export default async function SetupPage(): Promise<React.JSX.Element> {
+  if (await setsUpHomepage()) return <BusinessForm words={businessWords()} />;
   const model = await readSetupScreen();
 
   return (

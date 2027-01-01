@@ -211,6 +211,8 @@ function unconcluded(site: SiteMarket, area: ServingArea | undefined): SiteMarke
 /** Puts the website on the site and takes a waiting address along. One that has another customer, or no free address, leaves the site as it was. */
 async function claimWebsite(siteId: string, site: SiteMarket, domain: string): Promise<"held" | "moved" | "stands" | "none_free"> {
   const [{ accountStore }, { keepsWebsite, putWebsiteBack, tellHeld }, { heldHost, moveWaitingHost }] = await Promise.all([import("@/lib/account/store"), import("@/lib/account/website"), import("@/lib/publish/setup/free-host")]);
+  // The name of a homepage we keep is changed by us, never here.
+  if (site.stored.homepage !== undefined) return "held";
   const { data, error } = await dbAdmin().from("sites").select("user_id, domain, category, country, language, competitors, market").eq("id", siteId).limit(1);
   if (error !== null || data[0] === undefined) throw new Error(`claimWebsite: could not read ${siteId}`);
   const { user_id: userId, ...was } = data[0];

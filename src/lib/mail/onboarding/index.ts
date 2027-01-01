@@ -16,7 +16,8 @@ import { passProgressFor } from "@/lib/scan/deep/progress";
 import { localDay, siteZone } from "@/lib/scan/weekly/week";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
-import { buildConnected, buildSetupDone } from "../templates/account/onboarding";
+import { isBareName } from "@/lib/market/homepage";
+import { buildConnected, buildHomepageLive, buildSetupDone } from "../templates/account/onboarding";
 import type { AccountMail } from "../templates/magic-link";
 import { holdMail, mailWaits, owedSince, oweMail } from "../unsent";
 
@@ -115,6 +116,8 @@ async function setupDoneDue(site: SiteRow, now: Date): Promise<Due> {
 async function connectedDue(site: SiteRow, now: Date): Promise<Due> {
   const host = site.setup_completed_at === null ? null : await connectedHost(site);
   if (host === null) return null;
+  // Its homepage is news of its own, and no other mail brings it.
+  if (isBareName(host)) return () => connectedMail(site, host, now);
   if (await pageMailToCome(site, site.setup_completed_at!, now)) {
     const since = (await owedSince({ mail: "connected", id: site.id })) ?? now;
     if (now.getTime() - since.getTime() < JOIN_MS) return "waits";
@@ -134,7 +137,8 @@ export interface JoinedNews {
 export async function newsToJoin(siteId: string, now: Date): Promise<JoinedNews> {
   const site = await readSite(siteId);
   const setup = site !== null && site.setup_done_mail_sent_at === null;
-  const connected = site !== null && site.connected_mail_sent_at === null && (await connectedHost(site)) !== null;
+  const host = site !== null && site.connected_mail_sent_at === null ? await connectedHost(site) : null;
+  const connected = host !== null && !isBareName(host);
   const n = setup ? ((await searchesFound(siteId)).n ?? 0) : 0;
   return {
     found: site === null || n === 0 ? null : { domain: site.domain, n },
@@ -201,5 +205,6 @@ async function connectedHost(site: SiteRow): Promise<string | null> {
 async function connectedMail(site: SiteRow, host: string, now: Date): Promise<AccountMail> {
   // Only a written page has a day of its own to name.
   const first = await firstWaiting(site.id, now).catch(() => null);
-  return buildConnected({ host, firstDay: first === null ? null : localDay(first.at, siteZone(site.timezone)) });
+  const firstDay = first === null ? null : localDay(first.at, siteZone(site.timezone));
+  return isBareName(host) ? buildHomepageLive({ host, firstDay, businessHref: new URL("/app/business", env.NEXT_PUBLIC_APP_URL).toString() }) : buildConnected({ host, firstDay });
 }

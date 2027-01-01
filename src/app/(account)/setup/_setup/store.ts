@@ -7,8 +7,12 @@ import { sendOnboardingMails } from "@/lib/mail/onboarding";
 import { websiteResolves } from "@/lib/site-address";
 import { applySetupChoice } from "@/lib/publish/setup/apply";
 import { attach, heldHost } from "@/lib/publish/setup/free-host";
-import { readSiteMarket, writePlace, writeSiteMarket } from "@/lib/market/infer/stored";
+import type { Locale } from "@/lib/locale/locales";
+import { shownPlace } from "@/lib/locale/place";
+import type { BusinessKind } from "@/lib/market/kinds";
+import { answeredArea, parseStoredMarket, readSiteMarket, writePlace, writeSiteMarket } from "@/lib/market/infer/stored";
 import { EMPTY_STORED_MARKET } from "@/lib/market/infer/types";
+import { homepageOf } from "@/lib/market/homepage";
 import { BATTERY } from "@/lib/config/constants";
 import type { SetupProgressState, SetupStore, SetupSubmission } from "../submit";
 import type { BusinessList } from "@/lib/site-profile/business/types";
@@ -19,9 +23,10 @@ interface SiteSetupRow {
   domain: string | null;
   created_at: string;
   setup_completed_at: string | null;
+  homepage?: unknown;
 }
 
-const SITE_COLUMNS = "id, domain, created_at, setup_completed_at";
+const SITE_COLUMNS = "id, domain, created_at, setup_completed_at, homepage:market->homepage";
 
 /** The founder's site row, or `null` where provisioning has not written it; a read that failed throws, so it never reads as no site. */
 async function findSite(userId: string): Promise<SiteSetupRow | null> {
@@ -157,16 +162,42 @@ async function adoptReport(siteId: string, domain: string): Promise<void> {
  */
 export async function siteAddressFor(
   userId: string
-): Promise<{ siteId: string; domain: string } | null> {
+): Promise<{ siteId: string; domain: string; homepage: boolean } | null> {
   const site = await findSite(userId);
-  return site === null ? null : { siteId: site.id, domain: site.domain ?? "" };
+  return site === null ? null : { siteId: site.id, domain: site.domain ?? "", homepage: homepageOf(site) !== null };
 }
 
-/** The one setup predicate, never complete without an address: the gate maps the session's site row through it, as `readProgress` does. */
-export function progressOf(site: Pick<SiteSetupRow, "id" | "domain" | "created_at" | "setup_completed_at">): SetupProgressState {
-  return site.setup_completed_at === null || site.domain === null
+export interface HomepageAnswers {
+  name: string;
+  kind: BusinessKind;
+  locale: Locale;
+  /** Empty is nationwide or online; `null` is no answer. */
+  place: string | null;
+  timezone: string | null;
+}
+
+/** What setup asks of a business with no website, then the stamp: no address, no crawl and no pass, which waits for its name. */
+export async function commitHomepage(siteId: string, a: HomepageAnswers): Promise<void> {
+  const [{ readBusinessEdits, writeBusinessEdits }, { BUSINESS_LISTS }] = await Promise.all([import("@/lib/site-profile/business/edits"), import("@/lib/site-profile/business/types")]);
+  const { data, error } = await dbAdmin().from("sites").select("market").eq("id", siteId).limit(1);
+  if (error !== null) throw new Error(`setup store: could not read the market of ${siteId}: ${error.message}`);
+  const stored = parseStoredMarket(data[0]?.market);
+  const site = { domain: "", category: null, country: a.locale.country, language: a.locale.language, competitors: [], stored };
+  const area = a.place === null ? undefined : (await answeredArea(site, a.place)).area;
+  const edits = await readBusinessEdits(siteId);
+  const seen = Object.fromEntries(BUSINESS_LISTS.map((list) => [list, edits.seen[list] ?? []])) as Record<BusinessList, readonly string[]>;
+  await writeBusinessEdits({ siteId, seen, edits: { ...edits, own: { ...edits.own, name: a.name, ...(area?.place == null ? {} : { place: shownPlace(area.place) }) } } });
+  await writeTimezone(siteId, a.timezone);
+  await writeSiteMarket(siteId, { stored: { ...stored, ...(area === undefined ? {} : { area }), homepage: { ...stored.homepage, kind: a.kind } }, locale: a.locale });
+  await updateSite(siteId, { setup_completed_at: new Date().toISOString(), setup_step: null });
+}
+
+/** The one setup predicate, complete without an address only for a homepage, whose name we buy after setup: the gate maps the session's site row through it, as `readProgress` does. */
+export function progressOf(site: Pick<SiteSetupRow, "id" | "domain" | "created_at" | "setup_completed_at" | "homepage">): SetupProgressState {
+  const homepage = homepageOf(site) !== null;
+  return site.setup_completed_at === null || (site.domain === null && !homepage)
     ? { complete: false, siteId: site.id, paidAt: new Date(site.created_at) }
-    : { complete: true, siteId: site.id, completedAt: new Date(site.setup_completed_at) };
+    : { complete: true, siteId: site.id, completedAt: new Date(site.setup_completed_at), ...(homepage ? { homepage } : {}) };
 }
 
 export function liveSetupStore(): SetupStore {
@@ -174,6 +205,8 @@ export function liveSetupStore(): SetupStore {
     resolvesInDns: (host) => websiteResolves(host),
 
     async claimWebsite({ userId, siteId, domain }): Promise<boolean> {
+      // A new website clears the facts, which a homepage is written from.
+      if (homepageOf(await siteById(siteId)) !== null) throw new Error(`setup store: ${siteId} is a homepage and has no website to claim`);
       const held = await accountStore().domainHeld(domain, userId);
       if (!held.ok) throw new Error(`setup store: could not read who holds the website of ${siteId}`);
       let kept: boolean | null = held.by.length === 0;

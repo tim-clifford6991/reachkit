@@ -9,6 +9,7 @@ import { isBusinessKind } from "@/lib/market/kinds";
 import { mayMoveTo } from "@/lib/test-customer/mark";
 import { registrableDomain } from "../rivals/domains";
 import type { MarketChange, StoredMarketWithChange } from "./stability";
+import { homepageOf } from "../homepage";
 import { EMPTY_STORED_MARKET, type BrandDemand, type MarketConclusion, type MarketTerm, type RivalConclusion } from "./types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -158,6 +159,7 @@ export function parseStoredMarket(value: unknown, named?: string | null): Stored
     ...(areaOf(value.area) === null ? {} : { area: areaOf(value.area)! }),
     ...(str(value.rivalsCheckedAt) === null ? {} : { rivalsCheckedAt: str(value.rivalsCheckedAt)! }),
     ...(str(value.confirmedAt) === null ? {} : { confirmedAt: str(value.confirmedAt)! }),
+    ...(homepageOf(value) === null ? {} : { homepage: homepageOf(value)! }),
     lastChange: changeOf(value.lastChange),
     ...(isRecord(value.withdrawn) ? { withdrawn: value.withdrawn } : {}),
   };

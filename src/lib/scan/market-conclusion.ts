@@ -218,7 +218,8 @@ export async function concludeMarketForPass(a: {
   // the first call that read one gave it, and what to watch from every call, since that names what the buyer depends on, not the category.
   const standing = settled.next.current;
   const watched = standing === null ? null : { ...standing, watch: fresh.value.watch };
-  const kinded = watched === null || watched.kind !== undefined || fresh.value.kind === undefined ? watched : { ...watched, kind: fresh.value.kind };
+  const kind = site.stored.homepage?.kind ?? watched?.kind ?? fresh.value.kind;
+  const kinded = watched === null || kind === undefined ? watched : { ...watched, kind };
   const current = await withSearchTerms({
     market: kinded,
     locale,

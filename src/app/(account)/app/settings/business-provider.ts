@@ -21,26 +21,19 @@
 import { cache } from "react";
 import { requireSetUpAccount } from "../_session/account";
 import { confirmedProfile, quotableFacts } from "@/lib/site-profile/business/confirm";
-import type { BusinessProfile, QuotableFact } from "@/lib/site-profile/business/types";
+import type { QuotableFact } from "@/lib/site-profile/business/types";
 import { knowledgeOf } from "@/lib/site-profile/knowledge/merge";
-import type { OwnFacts } from "@/lib/site-profile/knowledge/own";
-import type { FounderAnswers, KnowledgeBase } from "@/lib/site-profile/knowledge/types";
+import { savedRecord, type BusinessRecord } from "@/lib/site-profile/knowledge/lines";
 
-export interface BusinessModel {
-  readonly profile: BusinessProfile;
-  /** SPEC §0: the knowledge base, the founder's answers in it. */
-  readonly knowledge: KnowledgeBase;
-  /** The answers as stored, which the fields open on. */
-  readonly answers: FounderAnswers;
-  /** What the business says of itself, which stands over what was read. */
-  readonly own: OwnFacts;
-}
+export type BusinessModel = BusinessRecord;
 
 export const readBusiness = cache(async function readBusiness(): Promise<BusinessModel> {
   const account = await requireSetUpAccount();
 
   const { readBusinessFacts } = await import("./business-store");
   const facts = await readBusinessFacts(account);
+  // What a pass concluded of it is not on its homepage, so it is not here.
+  if (account.homepage !== undefined) return savedRecord(facts.edits);
   const profile = confirmedProfile({
     profile: facts.profile,
     market: facts.market,

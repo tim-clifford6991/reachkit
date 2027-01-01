@@ -4,10 +4,12 @@ import type React from "react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 import { shownPlace } from "@/lib/locale/place";
 import { contentOf } from "@/lib/measure/published";
 import { copy } from "@/lib/presentation/copy";
 import { recorded } from "@/lib/ops/events";
+import { hostedHostFor } from "@/lib/publish/destinations/store";
 import { profileIsEmpty } from "@/lib/site-profile/business/confirm";
 import { SiteMark } from "@/ui/SiteMark";
 import { readPublished } from "../_overview/content-provider";
@@ -26,22 +28,36 @@ import { ReadAgain } from "../settings/panels/ReadAgain";
 import { readBusinessName } from "../settings/voice/name";
 import { readAgainWords } from "../settings/words";
 import { AsksDialog, BasicsDialog, OffersDialog, ReachDialog } from "./Dialogs";
-import { askLines, founderAsks, offerLines, offerWords } from "./screen";
+import { askLines, offerLines } from "@/lib/site-profile/knowledge/lines";
+import { founderAsks, offerWords } from "./screen";
 import { blockWords } from "./words";
 
 export const metadata: Metadata = { title: copy("meta.app.business.title") };
+
+/** Where a homepage is read before it is public. */
+const PREVIEW_PATH = "/setup/preview";
 
 /** What a block shows before it says how many more there are. */
 const OFFERS_SHOWN = 4, ASKS_SHOWN = 3, PAGES_SHOWN = 3;
 
 const soft = <T,>(work: Promise<T>, read: string): Promise<T | null> => recorded(work, read).catch(spare(null));
 
-export default function BusinessPage(): React.JSX.Element {
+export default async function BusinessPage(): Promise<React.JSX.Element> {
+  const { siteId, domain, homepage } = await requireSetUpAccount();
+  const live = homepage !== undefined && (await hostedHostFor(siteId))?.state === "live";
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="business">
-      <header className="flex min-w-0 flex-col gap-1">
-        <h1>{copy("shell.nav.business")}</h1>
-        <p className={CARD_LEAD}>{copy("business.lead")}</p>
+      <header className="flex min-w-0 flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1>{copy("shell.nav.business")}</h1>
+          <p className={CARD_LEAD}>{copy(homepage === undefined ? "business.lead" : live ? "business.home.lead" : "business.home.lead.waiting")}</p>
+        </div>
+        {homepage === undefined ? null : (
+          <a className="btn btn-outline min-h-11" href={live ? `https://${domain}/` : PREVIEW_PATH} target="_blank" rel="noreferrer" data-testid="business-homepage">
+            {copy(live ? "business.home.open" : "business.home.preview")}
+            <ExternalLink size={16} strokeWidth={1.75} aria-hidden />
+          </a>
+        )}
       </header>
       <div className={CARD_GRID}>
         <div className={CARD_COLUMN}>
@@ -87,16 +103,17 @@ const Told = (): React.JSX.Element => <span className="badge badge-ghost badge-s
 const Empty = (p: { children: React.ReactNode }): React.JSX.Element => <p className={CARD_LEAD}>{p.children}</p>;
 
 async function Basics(): Promise<React.JSX.Element> {
-  const [{ domain }, { profile, own }, name, hasLogo, understanding] = await Promise.all([requireSetUpAccount(), recorded(readBusiness(), "business"), readBusinessName(), soft(readHasLogo(), "logo"), soft(readUnderstanding(), "understanding")]);
-  const job = profile.job?.text ?? "", place = own.place ?? shownPlace(understanding?.where.place);
+  const [{ domain, homepage }, { profile, own }, name, hasLogo, understanding] = await Promise.all([requireSetUpAccount(), recorded(readBusiness(), "business"), readBusinessName(), soft(readHasLogo(), "logo"), soft(readUnderstanding(), "understanding")]);
+  const job = profile.job?.text ?? "", home = homepage !== undefined;
+  const place = own.place ?? (home ? "" : shownPlace(understanding?.where.place));
   return (
-    <Block id="basics" title={name ?? domain} change={<BasicsDialog name={name ?? ""} job={job} place={place} words={blockWords()} />}>
+    <Block id="basics" title={name ?? domain} change={<BasicsDialog name={name ?? ""} job={job} place={place} words={blockWords(home)} />}>
       <div className="flex min-w-0 items-center gap-3">
         <SiteMark domain={domain} hasLogo={hasLogo === true} size={40} />
         <p className="min-w-0 grow font-mono text-sm break-all text-base-content/70">{domain}</p>
         {own.name === undefined ? null : <Told />}
       </div>
-      {job !== "" ? <Said yours={profile.job?.source === "yours"}>{job}</Said> : profileIsEmpty(profile) && profile.readAt === null ? <Empty>{copy("settings.business.unread")}</Empty> : null}
+      {job !== "" ? <Said yours={profile.job?.source === "yours"}>{job}</Said> : home ? <Empty>{copy("business.home.job.empty")}</Empty> : profileIsEmpty(profile) && profile.readAt === null ? <Empty>{copy("settings.business.unread")}</Empty> : null}
       {place === "" ? null : <Said yours={own.place !== undefined}>{place}</Said>}
     </Block>
   );
@@ -112,8 +129,8 @@ function Said(p: { yours: boolean; children: React.ReactNode }): React.JSX.Eleme
 }
 
 async function Reach(): Promise<React.JSX.Element> {
-  const { domain } = await requireSetUpAccount();
-  const [{ knowledge, own }, site] = await Promise.all([recorded(readBusiness(), "business"), import("@/lib/site-profile/store").then((m) => m.readMainSite(domain))]);
+  const { domain, homepage } = await requireSetUpAccount();
+  const [{ knowledge, own }, site] = await Promise.all([recorded(readBusiness(), "business"), homepage === undefined ? import("@/lib/site-profile/store").then((m) => m.readMainSite(domain)) : null]);
   const phone = own.phone ?? site?.phone ?? "", hours = knowledge.hours.map((item) => item.text).join("\n");
   const lines = [
     { label: copy("business.reach.phone"), value: phone, yours: own.phone !== undefined },
@@ -122,7 +139,7 @@ async function Reach(): Promise<React.JSX.Element> {
     { label: copy("business.reach.hours"), value: hours, yours: own.hours !== undefined },
   ].filter((line) => line.value !== "");
   return (
-    <Block id="reach" title={copy("business.reach.title")} change={<ReachDialog phone={phone} address={own.address ?? ""} area={own.area ?? ""} hours={hours} words={blockWords()} />}>
+    <Block id="reach" title={copy("business.reach.title")} change={<ReachDialog phone={phone} address={own.address ?? ""} area={own.area ?? ""} hours={hours} words={blockWords(homepage !== undefined)} />}>
       {lines.length === 0 ? <Empty>{copy("business.reach.empty")}</Empty> : null}
       {lines.map((line) => (
         <div key={line.label} className="flex min-w-0 flex-col">
@@ -135,10 +152,10 @@ async function Reach(): Promise<React.JSX.Element> {
 }
 
 async function Offers(): Promise<React.JSX.Element> {
-  const [business, understanding] = await Promise.all([recorded(readBusiness(), "business"), soft(readUnderstanding(), "understanding")]);
-  const words = offerWords(understanding?.kind ?? null), lines = offerLines(business), title = copy(words.title);
+  const [{ homepage }, business, understanding] = await Promise.all([requireSetUpAccount(), recorded(readBusiness(), "business"), soft(readUnderstanding(), "understanding")]);
+  const words = offerWords(homepage?.kind ?? understanding?.kind ?? null), lines = offerLines(business), title = copy(words.title);
   return (
-    <Block id="offers" title={title} change={<OffersDialog title={title} lead={words.lead === null ? null : copy(words.lead)} lines={lines} asksPrice={words.asksPrice} words={blockWords()} />}>
+    <Block id="offers" title={title} change={<OffersDialog title={title} lead={words.lead === null ? null : copy(words.lead)} lines={lines} asksPrice={words.asksPrice} words={blockWords(homepage !== undefined)} />}>
       {lines.length === 0 ? <Empty>{copy("business.offer.empty")}</Empty> : null}
       <ul hidden={lines.length === 0} className="flex min-w-0 flex-col gap-1.5">
         {lines.slice(0, OFFERS_SHOWN).map((line) => (
@@ -157,11 +174,11 @@ async function Offers(): Promise<React.JSX.Element> {
 }
 
 async function Asks(): Promise<React.JSX.Element> {
-  const business = await recorded(readBusiness(), "business");
+  const [{ homepage }, business] = await Promise.all([requireSetUpAccount(), recorded(readBusiness(), "business")]);
   const founder = founderAsks(business.answers).map(({ id, key, answer }) => ({ id, question: copy(key), answer })), lines = askLines(business);
   const all = [...founder.filter((ask) => ask.answer !== ""), ...lines];
   return (
-    <Block id="asks" title={copy("business.asks.title")} change={<AsksDialog founder={founder} lines={lines} words={blockWords()} />}>
+    <Block id="asks" title={copy("business.asks.title")} change={<AsksDialog founder={founder} lines={lines} words={blockWords(homepage !== undefined)} />}>
       {all.length === 0 ? <Empty>{copy("business.asks.empty")}</Empty> : null}
       <ul hidden={all.length === 0} className="flex min-w-0 flex-col gap-2">
         {all.slice(0, ASKS_SHOWN).map((ask) => (
@@ -207,7 +224,9 @@ async function Pages(): Promise<React.JSX.Element> {
 
 /** When the website was last read, and the button that reads it again: whether there is anything to read is its slowest read. */
 async function LastRead(): Promise<React.JSX.Element | null> {
-  const { siteId, domain, timeZone } = await requireSetUpAccount();
+  const { siteId, domain, timeZone, homepage } = await requireSetUpAccount();
+  // Its own homepage is never read, so the foot says whose the name is.
+  if (homepage !== undefined) return domain === "" ? null : <p className="text-xs text-base-content/70 wrap-anywhere" data-testid="business-home-name">{copy("business.home.name", { domain, address: copy("chrome.footer.contact.address") })}</p>;
   const business = await soft(readBusiness(), "business");
   if (business === null) return null;
   const { readAt, pagesRead } = business.profile;

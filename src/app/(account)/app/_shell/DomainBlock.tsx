@@ -31,8 +31,10 @@ function domainLine(shell: ShellModel): string | null {
   return writtenLine("shell.domain.checked", { on: formatDate(new Date(pass.end.at), shell.timeZone), due });
 }
 
-export function DomainBlock(p: { shell: ShellModel }): React.JSX.Element {
+export function DomainBlock(p: { shell: ShellModel }): React.JSX.Element | null {
   const { shell } = p;
+  // A business whose name is not bought yet has no domain to check.
+  if (shell.domain === "") return null;
   const line = domainLine(shell);
   return (
     <div className="flex min-w-0 flex-col gap-1 px-3" data-testid="shell-domain">

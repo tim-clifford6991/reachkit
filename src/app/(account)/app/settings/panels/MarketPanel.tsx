@@ -49,13 +49,15 @@ export function MarketPanel(p: {
   alsoServes: number | undefined;
   /** Who you serve, which its dialog opens on; `null` where the website's reading failed to load. */
   serves: readonly string[] | null;
+  /** Whether the website is the homepage we keep: its name is not changed here, and nothing was read from it. */
+  ours: boolean;
   words: BusinessWords;
 }): React.JSX.Element {
   const w = p.words;
   const { business } = p;
   useLanding();
   function action(line: Line): React.ReactNode {
-    if (line.id === "category") return <CategoryDialog label={line.label} category={p.category} overridden={p.overridden} words={w} />;
+    if (line.id === "category") return <CategoryDialog label={line.label} category={p.category} overridden={p.overridden} ours={p.ours} words={w} />;
     if (line.id === "place") return <WhereDialog label={line.label} place={p.place} locale={p.locale} unplaced={business.unplaced} alsoServes={p.alsoServes} words={w} />;
     return p.serves === null ? null : <ListDialog list={SERVES} label={line.label} items={p.serves} words={w} />;
   }
@@ -68,7 +70,9 @@ export function MarketPanel(p: {
           <Linked sentence={w["settings.market.business-link"]} word={w["shell.nav.business"]} href={DESTINATION_HREF.business} />
         </p>
         <div className="flex min-w-0 flex-col">
-          <SettingLine label={w["settings.market.domain"]} value={{ kind: "address", text: business.domain }} testId="business-domain" action={<DomainDialog domain={business.domain} words={w} />} />
+          {business.domain === "" ? null : (
+            <SettingLine label={w["settings.market.domain"]} value={{ kind: "address", text: business.domain }} testId="business-domain" action={p.ours ? null : <DomainDialog domain={business.domain} words={w} />} />
+          )}
           {business.lines.map((line) => (
             <Fragment key={line.id}>
               <SettingLine label={line.label} value={line.value} testId={`business-${line.id}`} action={action(line)} />

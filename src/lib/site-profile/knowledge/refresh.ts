@@ -97,6 +97,8 @@ async function heldForReread(a: { siteId: string; domain: string }) {
 
 /** Brings the stored facts up to the site as it stands. A page whose words did not change is asked nothing. */
 export async function refreshKnowledge(c: CostContext, a: { siteId: string; domain: string }, ports: CrawlPorts = DEFAULT_PORTS): Promise<void> {
+  // A business with no website has nothing to read again: its record, as it stands now, takes the place of the last one kept.
+  if ((await (await import("../own-record")).recordAsSite(c, a)) !== null) return;
   const held = await heldForReread(a);
   if (held === null) return;
   const { profile, stored, served, pages, factsAt } = held;

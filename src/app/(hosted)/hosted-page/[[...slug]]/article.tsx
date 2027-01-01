@@ -43,7 +43,7 @@ import { topicSimilarity } from "@/lib/known-content/similarity";
 import { Surface } from "@/ui/layout";
 import { hostedHtml } from "../../document";
 import { resolveHost } from "../../resolve-host";
-import { AboutCard, actionsOf, CompactAction, Glyph, HostedFooter, HostedHeader, INDEX_PATH, mainSiteOf, type HostedBusiness } from "./chrome";
+import { AboutCard, actionsOf, CompactAction, Glyph, HostedFooter, HostedHeader, indexPathOf, mainSiteOf, type HostedBusiness } from "./chrome";
 import { bylineLine, datedLine } from "@/lib/publish/render/byline";
 import { withFaq, type FaqEntry } from "@/lib/publish/render/faq";
 import { isSourcesHeading, madeLine } from "@/lib/publish/render/made";
@@ -76,7 +76,7 @@ export interface Resolved {
 }
 
 /** The business a resolved host belongs to, as its pages draw it. */
-export async function businessOf(site: { siteId: string; domain: string }): Promise<HostedBusiness> {
+export async function businessOf(site: { siteId: string; domain: string; host?: string }): Promise<HostedBusiness> {
   // The blog is read in its site's own language. Said here, where the host is resolved, so the
   // listing, a page and their metadata all read it.
   const locale = await siteLocale(site.siteId);
@@ -135,7 +135,7 @@ function descriptionOf(page: HostedPage): string | undefined {
 /** `FAQPage` from the questions the page draws (SPEC §7), or nothing at all: `withFaq`'s pairs are
  * the visible text of the blocks the body renders, so the data states nothing the reader cannot
  * see. */
-function faqSchema(shown: readonly FaqEntry[], canonical: string): string | null {
+export function faqSchema(shown: readonly FaqEntry[], canonical: string): string | null {
   if (shown.length === 0) return null;
   return jsonLd({
     "@context": "https://schema.org",
@@ -226,17 +226,18 @@ function metaTags(tags: readonly MetaTag[]): React.ReactNode[] {
   );
 }
 
-/** The article's `<head>`: its own description, canonical, feed link and share tags; `hostedHtml` writes the title. */
-export function ArticleHead({ resolved }: { resolved: Resolved }): React.JSX.Element {
-  const { page, canonical, business } = resolved;
-  const description = descriptionOf(page);
-  const { openGraph: og, twitter } = shareTags({
-    canonical,
-    title: page.title,
-    description,
-    business,
-    image: shareImageUrl(originOf(canonical), page.slug, page.title),
-  });
+/** A route-drawn page's `<head>`: its own description, canonical, feed link and share tags; `hostedHtml` writes the title. */
+export function HeadTags(a: {
+  canonical: string;
+  title: string;
+  description: string | undefined;
+  business: HostedBusiness;
+  image: string;
+  /** What kind of page it is, and its dates where it has them. */
+  typed: readonly MetaTag[];
+}): React.JSX.Element {
+  const { canonical, description, business } = a;
+  const { openGraph: og, twitter } = shareTags(a);
   const robots = Object.entries(HEAD_SIGNALS.robots).map((pair) => pair.join(":")).join(", ");
   return (
     <>
@@ -260,9 +261,7 @@ export function ArticleHead({ resolved }: { resolved: Resolved }): React.JSX.Ele
           ["property", "og:image:height", String(image.height)],
           ["property", "og:image:alt", image.alt],
         ]),
-        ["property", "og:type", "article"],
-        ["property", "article:published_time", page.firstPublishedAt.toISOString()],
-        ["property", "article:modified_time", page.publishedAt.toISOString()],
+        ...a.typed,
         ["name", "twitter:card", twitter.card],
         ["name", "twitter:title", twitter.title],
         ["name", "twitter:description", twitter.description],
@@ -270,6 +269,25 @@ export function ArticleHead({ resolved }: { resolved: Resolved }): React.JSX.Ele
       ])}
       <link rel="icon" href={HEAD_SIGNALS.icons.icon} />
     </>
+  );
+}
+
+/** The article's own head. */
+export function ArticleHead({ resolved }: { resolved: Resolved }): React.JSX.Element {
+  const { page, canonical, business } = resolved;
+  return (
+    <HeadTags
+      canonical={canonical}
+      title={page.title}
+      description={descriptionOf(page)}
+      business={business}
+      image={shareImageUrl(originOf(canonical), page.slug, page.title)}
+      typed={[
+        ["property", "og:type", "article"],
+        ["property", "article:published_time", page.firstPublishedAt.toISOString()],
+        ["property", "article:modified_time", page.publishedAt.toISOString()],
+      ]}
+    />
   );
 }
 
@@ -398,7 +416,7 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
   const listedContents = contentsOf(headings);
   const contents = offering ? [] : drawn === null || listedContents.length === 0 ? listedContents : [...listedContents, drawn];
   // SPEC §7: how the page was made, and the way to its sources.
-  const madeText = page.made === null ? null : madeLine({ counts: page.made, site: business.domain, say: copy });
+  const madeText = page.made === null ? null : madeLine({ counts: page.made, site: business.domain, ...(business.own === undefined ? {} : { publisher: business.name }), say: copy });
   // The space before the link is text, so the two sentences are two to a
   // reader that takes the page's words without its styles.
   const made = madeText === null || sources === undefined ? madeText : `${madeText} `;
@@ -528,7 +546,7 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
                 <a href={mainSiteOf(business)} className={TARGET}>{business.name}</a>
               </li>
               <li>
-                <a href={INDEX_PATH} className={TARGET}>{copy("hosted.index.heading")}</a>
+                <a href={indexPathOf(business)} className={TARGET}>{copy("hosted.index.heading")}</a>
               </li>
               <li aria-current="page" className="text-base-content/70 min-w-0">
                 {page.title}
