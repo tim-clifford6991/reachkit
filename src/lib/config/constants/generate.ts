@@ -220,6 +220,9 @@ export const RESEARCH = Object.freeze({
   optionsMin: 4,
   /** The pages of its terms, help or delivery read of the one competitor a comparison is with. */
   beforePaying: 2,
+  /** Its services, shop or menu pages, where it has no one product page; one fewer beside a product's own, so its
+   *  pages and `SOURCES.kept` sources fit the two claims calls. */
+  offerPages: 2,
   optionsAim: 5,
   /** A rival's pages are found in its own sitemap — at most this many addresses of it, from this
    * many sitemaps of an index. */

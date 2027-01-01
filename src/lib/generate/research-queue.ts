@@ -36,7 +36,7 @@ import { findSources, type Finding } from "./pipeline/find";
 import { cappedSites, compares, holds as holdsIn, namedIn, pairedRival, topicStems } from "./pipeline/source-tier";
 import { RESEARCH_READ_SOURCE, readPage, type ReadPage } from "./pipeline/read-page";
 import { NO_RESEARCH, newsReads, ownersNeeded, researchMarket, researchSerps, storedAsk, type MarketResearch } from "./pipeline/research";
-import { rivalPage, rivalSite } from "./pipeline/rival-pages";
+import { mainPages, rivalSite } from "./pipeline/rival-pages";
 import { knowledgeTexts, shares, topicWords } from "./pipeline/pack";
 import { alikeHeadings } from "./rules/headings";
 import { namedRivals } from "./rules/rivals";
@@ -199,19 +199,19 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
   const others = new Set((site?.rivals ?? []).flatMap((rival) => registrableDomain(rival) ?? []));
   const ours = (url: string) => site !== null && isOwnDomain(url, ownOf({ domain: site.domain, answersAt: report?.answersAt }));
   const foreign = (url: string) => !ours(url) && !others.has(registrableDomain(url) ?? "") && !isListingAddress(url) && !isMarketplaceHost(url) && !isPlatformDomain(url);
+  const writingFor = site === null || report === null ? null : siteWritingMarket(site, report), marketWords = writingFor === null ? [] : [writingFor.category, ...writingFor.synonyms];
   const words = (text: string) => topicStems(text, locale.language), holds = (topic: Set<string>, text: string) => holdsIn(topic, text, locale.language);
   const cached = async (url: string) => (cost === undefined ? ((await readCache({ source: RESEARCH_READ_SOURCE, cacheKey: url, policyVersion: DRAFT_POLICY_VERSION, freshnessDays: RESEARCH.freshnessDays }))?.payload as ReadPage | undefined) : readPage(cost, url));
   // A rival's own pages that read, found as research finds it: its home page's links, then its sitemap.
-  const ownPagesRead = async (domain: string): Promise<ReadPage[]> => {
+  const ownPagesRead = async (domain: string, paired: boolean): Promise<ReadPage[]> => {
     const [home, sitemap] = await rivalSite(domain);
-    const urls = new Set((["rival_pricing", "rival_features"] as const).flatMap((kind) => rivalPage(kind, domain, home, sitemap) ?? []));
-    return (await Promise.all([...urls].map(cached))).flatMap((page) => (page == null ? [] : [page]));
+    return (await Promise.all(mainPages(domain, home, sitemap, paired ? marketWords : null).map((page) => cached(page.url)))).flatMap((page) => (page == null ? [] : [page]));
   };
   const read = async (target: string): Promise<ResearchRead | null> => {
     const serp = await cachedSerp(researchSerps({ siteId, locale, target }, 0)[0]!, DRAFT_POLICY_VERSION);
     if (serp === null) return null;
     // A comparison's own products' pages are its first-hand evidence for their own offer; other rivals' stay out.
-    const products = site === null || !compares({ target }) ? [] : namedRivals(site.rivals, report === null ? null : siteWritingMarket(site, report).market), compared = new Set(namedIn(target, products).flatMap((domain) => registrableDomain(domain) ?? [])),
+    const products = site === null || !compares({ target }) ? [] : namedRivals(site.rivals, writingFor?.market ?? null), compared = new Set(namedIn(target, products).flatMap((domain) => registrableDomain(domain) ?? [])),
       ofCompared = (url: string) => compared.has(registrableDomain(url) ?? "") && !ours(url);
     const urls = serp.organic.slice(0, RESEARCH_READ.results).map((row) => row.url).filter((url) => googleWrapper(url) === null && (foreign(url) || ofCompared(url)));
     const held = await Promise.all(urls.map(cached));
@@ -226,7 +226,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
     // A compared product's search seldom ranks its own site, so with none in the results its own pages are read from it.
     const firstHand = await Promise.all(rivals.map(async (domain) => {
       const ranked = own.filter((page) => registrableDomain(page.url) === domain);
-      return ranked.length > 0 ? ranked : ownPagesRead(domain);
+      return ranked.length > 0 ? ranked : ownPagesRead(domain, rivals.length === 1 && SHAPES.versus.test(target.toLowerCase()));
     }));
     const questions: string[] = [];
     for (const asked of [...(serp.peopleAlsoAsk ?? []), ...pages.flatMap((page) => (page.headings ?? []).filter(isQuestionShaped))]) {
