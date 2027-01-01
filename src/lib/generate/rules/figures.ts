@@ -86,11 +86,11 @@ function dateRe(language: string): { after: RegExp; before: RegExp } {
 /** Whether a reader takes a figure as stated: at or above the floor — below it a numeral counts steps or items — or
  *  a price or a share at any size ("£9", "5%"). A day of a date ("22 November", "November 22") is no figure, as a
  *  year is none. */
-export function isStatedFigure(text: string, figure: { raw: string; at: number; values: readonly string[] }, language: string = "en"): boolean {
+export function isStatedFigure(text: string, figure: { raw: string; at: number; values: readonly string[] }, language: string = "en", floor: number = REGISTER_FLOOR): boolean {
   const before = text.slice(0, figure.at), after = text.slice(figure.at + figure.raw.length);
   const date = dateRe(language);
   if (/^\d{1,2}$/.test(figure.raw) && (date.after.test(after) || date.before.test(before))) return false;
-  if (figure.values.some((value) => Number(value) >= REGISTER_FLOOR)) return true;
+  if (figure.values.some((value) => Number(value) >= floor)) return true;
   return isPriceOrShare(before, after);
 }
 
@@ -102,9 +102,10 @@ export function isYear(raw: string): boolean {
   return /^(?:19|20)\d{2}$/.test(raw);
 }
 
-/** The figures a text states: the one definition `traceable_numerals` and `rival_claim` read. A bare year is none; a price that reads as one is. */
-export function statedFigures(text: string, language: string = "en"): ReturnType<typeof figuresOf> {
-  return figuresOf(text, language).filter((figure) => isStatedFigure(text, figure, language) && (!isYear(figure.raw) || isPriceOrShare(text.slice(0, figure.at), text.slice(figure.at + figure.raw.length))));
+/** The figures a text states: the one definition `traceable_numerals` and `rival_claim` read. A bare year is none; a price that reads as one is.
+ *  `floor` is 0 beside a rival's name, where a small count is a claim. */
+export function statedFigures(text: string, language: string = "en", floor: number = REGISTER_FLOOR): ReturnType<typeof figuresOf> {
+  return figuresOf(text, language).filter((figure) => isStatedFigure(text, figure, language, floor) && (!isYear(figure.raw) || isPriceOrShare(text.slice(0, figure.at), text.slice(figure.at + figure.raw.length))));
 }
 
 /** Each price a passage states, less each percentage off it states beside it ("£10 a bag, 20% off" settles £8). */

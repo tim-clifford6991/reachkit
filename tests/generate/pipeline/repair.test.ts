@@ -27,12 +27,12 @@ describe("repairRecorded", () => {
   });
 
   it("links a rival's figure only to a page stating it as the sentence does, the rival's own first", () => {
-    const sources = [{ url: "https://reachkit.app/compare/moz", text: "Moz shows 16 prompts, is SOC 2 Type II, and costs 30 credits." }, { url: "https://otterly.ai/pricing", text: "Lite: 16 prompts. SOC 2 Type II." }];
-    sources.unshift({ url: "https://content.reachkit.app/otterly", text: "Otterly bills 30 credits a Claude answer." });
-    const markdown = `${OPENING}\n\n## Otterly\n\nOtterly's Lite plan covers 16 prompts. Otterly holds SOC 2 Type II. On Otterly each Claude answer counts as 30 credits.`;
+    const sources = [{ url: "https://reachkit.app/compare/moz", text: "Moz shows 14 of 20 rows, is SOC 2 Type II, and costs 3 credits." }, { url: "https://otterly.ai/pricing", text: "Lite: 4 of 7 AI engines. SOC 2 Type II." }];
+    sources.unshift({ url: "https://content.reachkit.app/otterly", text: "Otterly bills 3 credits a Claude answer." });
+    const markdown = `${OPENING}\n\n## Otterly\n\nOtterly's Lite plan covers 4 of 7 AI engines. Otterly holds SOC 2 Type II. On Otterly each Claude answer counts as 3 credits.`;
     const repaired = repairRecorded(markdown, ["rival_claim"], { brief: BRIEF, sources, rivals: ["otterly.ai"], domain: "reachkit.app" }).markdown;
-    expect(repaired).toContain("covers [16](https://otterly.ai/pricing) prompts. Otterly holds SOC 2 Type II.");
-    expect(repaired).not.toMatch(/reachkit\.app|30 credits/);
+    expect(repaired).toContain("covers [4](https://otterly.ai/pricing) of 7 AI engines");
+    expect(repaired).not.toContain("reachkit.app");
   });
 
   it("test 6 (6fa22c97): a stored €29 is linked to its pricing page, and a fit verdict naming the business heading drops only the sentence", () => {

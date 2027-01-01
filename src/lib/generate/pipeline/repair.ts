@@ -13,7 +13,7 @@ import { renumberSteps } from "../rules/blocks";
 import { namesBrand } from "../rules/brand";
 import { quotable, quotationsIn } from "../rules/people";
 import { leansBack } from "../rules/standalone";
-import { checkRivalSource, hostToken, labelOf, outsideSources, unlinkedRivalFigure, type RivalReading } from "../rules/rivals";
+import { checkRivalSource, hostToken, labelOf, numeralRe, outsideSources, sourceOf, unlinkedRivalFigure, type RivalReading } from "../rules/rivals";
 import { MARKER_RE, TABLE_ROW_RE, applyEdits, hasLink, laidWords, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type Edit, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
 import { stops } from "../record";
@@ -97,12 +97,6 @@ const NOTE_SENTENCES_MAX = 5;
 const collapse = (text: string): string => text.replace(/\s+/g, " ").trim();
 const wordsOf = (markdownFragment: string): string => collapse(renderOf(markdownFragment));
 
-/** The numeral standing alone — not the "12" inside "120" or "1.25", and not the "2" glued into
- * "B2B". */
-function numeralRe(raw: string): RegExp {
-  return new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(raw)}(?![\\p{L}\\d])`, "u");
-}
-
 /** Each sentence of each block outside a table through `fn`: a string replaces it, `null` drops it. A table's rows are
  *  never sentences, and a heading's own words are never dropped. What a drop leaves is judged by position, so it holds in
  *  any language: a block that loses any sentence but its last goes whole, and a section that loses its first paragraph
@@ -164,25 +158,6 @@ function mapSentences(markdown: string, language: Language, fn: (piece: string, 
 /** The figures in a sentence the traceable-numerals rule fails it for. */
 function untraceable(piece: string, traceable: ReadonlySet<string>, brief: BriefRuleInputs): { raw: string; values: string[] }[] {
   return hasLink(piece) && brief.sources === undefined ? [] : untraceableIn(wordsOf(piece), traceable, brief.language);
-}
-
-/** The customer's page that states this figure as the sentence uses it —
- *  the numeral with the word beside it, so a "2024" in a footer is never
- *  taken as the source of "2024 customers". `null` where none does. */
-function sourceOf(raw: string, words: string, sources: RepairInputs["sources"]): string | null {
-  const at = numeralRe(raw).exec(words);
-  if (at === null) return null;
-  const after = /^\s*(%|\p{L}+)/u.exec(words.slice(at.index + raw.length))?.[1];
-  const before = /(\p{L}+)\s*$/u.exec(words.slice(0, at.index))?.[1];
-  const needle = after === "%" ? `${raw}%` : after !== undefined ? `${raw} ${after}` : before !== undefined ? `${before} ${raw}` : null;
-  // A price in its currency or a share is specific alone: "€29 a month" is what "Lite €29 /month" states.
-  for (const each of [needle, /^[$€£]|%$/.test(raw) ? raw : null]) {
-    // On number boundaries, so "4 of" is never read off "14 of".
-    const states = each === null ? null : new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(each.toLowerCase())}(?![\\p{L}\\d])`, "u");
-    const url = states === null ? undefined : sources.find((source) => states.test(collapse(source.text).toLowerCase()))?.url;
-    if (url !== undefined) return url;
-  }
-  return null;
 }
 
 /** The cited claim in its source's own sentence, for one the writer gave a figure its source does not state: it shares

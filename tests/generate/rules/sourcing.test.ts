@@ -77,6 +77,12 @@ describe("§8 hard rule 6 — every rival claim links its public source", () => 
     expect(invented.map((failure) => [failure?.detail, stops(failure!)])).toEqual(["900", "€49", "199"].map((figure) => [{ rule: "rival_claim", kind: "source", figure }, true]));
   });
 
+  it("a small count no source of the rival gives that way stops the page; the one it gives only warns", () => {
+    const sources = [{ url: "https://rival.example/pricing", text: "Tracks 4 engines. Free 7-day trial." }];
+    const check = (n: number) => checkRivalSource({ markdown: `Rival.example tracks ${n} engines.`, rivals, sources })!;
+    expect([7, 4].map((n) => [check(n).detail, stops(check(n))])).toEqual([[{ rule: "rival_claim", kind: "source", figure: "7" }, true], [{ rule: "rival_claim", kind: "unlinked", figure: "4" }, false]]);
+  });
+
   it("a rival named by its name, not its domain, is still a rival", () => {
     expect(checkRivalSource({ markdown: "Northwind charges 30% more.", rivals })?.rule).toBe(
       "rival_claim"
