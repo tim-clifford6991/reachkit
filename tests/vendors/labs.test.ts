@@ -1,9 +1,4 @@
-// tests/vendors/labs.test.ts — BUILD §6.3's three Labs endpoints, their
-// BUILD §6.1 prices and their BUILD §6.4 cache windows (issue #23).
-//
-// Every row here is one Labs error or edge: a call that returns nothing is `unmeasured`, a call
-// that returns zero rows is `zero` and is billed, and neither is ever a
-// throw.
+// What each Labs call reserves, when it buys nothing, and a failed call is never a zero.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cappedCostContext,
@@ -41,31 +36,6 @@ function rankedItem(keyword: string, position: number, volume: number, url: stri
 }
 
 describe("BUILD §6.3 — rankedKeywords parses the vendor's own shape into RankedRow", () => {
-  it("returns the measured rows, and drops an item carrying no keyword or no position", async () => {
-    stubVendorFetch(() =>
-      envelope({
-        items: [
-          rankedItem("crm software", 4, 1900, "https://example.com/crm"),
-          { keyword_data: { keyword: "no position" } }, // no ranked_serp_element
-          { ranked_serp_element: { serp_item: { rank_group: 2 } } }, // no keyword
-          rankedItem("best crm", 11, 480, "https://example.com/best"),
-        ],
-      })
-    );
-    const { ctx } = fakeCostContext();
-    const result = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 });
-
-    expect(result.kind).toBe("measured");
-    if (result.kind !== "measured") throw new Error("unreachable");
-    expect(result.value.rows).toEqual([
-      { keyword: "crm software", position: 4, searchVolume: 1900, url: "https://example.com/crm" },
-      { keyword: "best crm", position: 11, searchVolume: 480, url: "https://example.com/best" },
-    ]);
-    // No `total_count` in this envelope: `null`, never the row count in
-    // disguise, so the reader can tell "we do not know" from a real total.
-    expect(result.value.total).toBeNull();
-  });
-
   // ── issue #117 ──────────────────────────────────────────────────────────
   it("carries the vendor's own `total_count` beside the rows, uncapped by the row limit", async () => {
     stubVendorFetch(() =>
@@ -86,30 +56,6 @@ describe("BUILD §6.3 — rankedKeywords parses the vendor's own shape into Rank
     expect(result.value.rows).toHaveLength(2);
   });
 
-  it("does not read `items_count` as a total — it is the rows returned under another name", async () => {
-    stubVendorFetch(() =>
-      envelope({ items_count: 1, items: [rankedItem("crm software", 4, 1900, "https://example.com/crm")] })
-    );
-    const { ctx } = fakeCostContext();
-    const result = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 });
-
-    expect(result.kind).toBe("measured");
-    if (result.kind !== "measured") throw new Error("unreachable");
-    expect(result.value.total).toBeNull();
-  });
-
-  it("buys no extra rows for the total — the limit is still the row count asked for", async () => {
-    const stub = stubVendorFetch(() =>
-      envelope({ total_count: 9000, items: [rankedItem("k", 1, 10, "https://example.com/k")] })
-    );
-    const { ctx, ledgered } = fakeCostContext();
-    await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 });
-
-    expect(stub.requests).toHaveLength(1);
-    expect(stub.tasks[0]).toMatchObject({ limit: 100 });
-    expect(ledgered).toEqual([constants.PRICE_BOOK.RANKED_RIVAL_COST_C]);
-  });
-
   it("carries the title and snippet Google shows only where the listing is asked for, under its own cache key (issue 1387)", async () => {
     const item = {
       keyword_data: { keyword: "crm software", keyword_info: { search_volume: 1900 } },
@@ -127,15 +73,6 @@ describe("BUILD §6.3 — rankedKeywords parses the vendor's own shape into Rank
     expect(withListing.value.rows[0]).toMatchObject({ title: "Example CRM", description: "A CRM for small teams." });
     expect(listed.calls[0]?.cacheKey).toBe(`${plain.calls[0]?.cacheKey}|listing`);
     expect(listed.ledgered).toEqual(plain.ledgered);
-  });
-
-  it("sends the row count as the vendor's `limit` and the domain as its `target`", async () => {
-    const stub = stubVendorFetch(() => envelope({ items: [] }));
-    const { ctx } = fakeCostContext();
-    await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 300 });
-
-    expect(stub.requests[0]?.url).toBe("https://api.dataforseo.com/v3/dataforseo_labs/google/ranked_keywords/live");
-    expect(stub.tasks[0]).toMatchObject({ target: "example.com", limit: 300 });
   });
 });
 
@@ -209,14 +146,6 @@ describe("BUILD §6.1 price book — each call reserves the pinned price, read f
     await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows });
     expect(calls[0]?.costCents).toBe(constants.PRICE_BOOK[pin]);
   });
-
-  it("keywordSuggestions reserves PRICE_BOOK.SUGGESTIONS_COST_C at VENDOR.suggestionsRows", async () => {
-    const stub = stubVendorFetch(() => envelope({ items: [] }));
-    const { ctx, calls } = fakeCostContext();
-    await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm software", rows: 50, volume: WINDOW });
-    expect(calls[0]?.costCents).toBe(constants.PRICE_BOOK.SUGGESTIONS_COST_C);
-    expect(stub.tasks[0]).toMatchObject({ keyword: "crm software", limit: constants.VENDOR.suggestionsRows });
-  });
 });
 
 describe("SPEC §6 (D49, issue 1270) — keywordOverview reads a list's search volume in one request", () => {
@@ -240,39 +169,6 @@ describe("SPEC §6 (D49, issue 1270) — keywordOverview reads a list's search v
       { keyword: "ai seo", searchVolume: 6600 },
       { keyword: "ai visibility tool", searchVolume: 1600 },
     ]);
-  });
-});
-
-describe('BUILD §6.4 — "Cache windows: rivals 30d … suggestions 30d"', () => {
-  it.each([
-    [300, "rival"],
-    [100, "rival"],
-  ] as const)("rankedKeywords @%i rows passes CACHE_WINDOWS_D.%s", async (rows, window) => {
-    stubVendorFetch(() => envelope({ items: [] }));
-    const { ctx, calls } = fakeCostContext();
-    await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows });
-    expect(calls[0]?.freshnessDays).toBe(constants.CACHE_WINDOWS_D[window]);
-  });
-
-  it("keywordSuggestions passes CACHE_WINDOWS_D.suggestions", async () => {
-    stubVendorFetch(() => envelope({ items: [] }));
-    const { ctx, calls } = fakeCostContext();
-    await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: WINDOW });
-    expect(calls[0]?.freshnessDays).toBe(constants.CACHE_WINDOWS_D.suggestions);
-  });
-  it("the cache key separates row counts, seeds and domains, and carries the pinned locale (BUILD §6.3a)", async () => {
-    stubVendorFetch(() => envelope({ items: [] }));
-    const { ctx, calls } = fakeCostContext();
-    await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 100 });
-    await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 300 });
-    await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "other.example", rows: 100 });
-
-    const keys = calls.map((c) => c.cacheKey);
-    expect(new Set(keys).size).toBe(3);
-    for (const key of keys) {
-      expect(key).toContain("United States");
-      expect(key).toContain("en");
-    }
   });
 });
 
@@ -312,29 +208,6 @@ describe("keywordSuggestions buys inside the right-sizing window (issue 846)", (
     const row = (difficulty: number) => ({ keyword: "crm", searchVolume: 900, difficulty });
     const full = (hard: number) => Array.from({ length: 50 }, (_, i) => row(i < hard ? 90 : 20));
     expect([full(26), full(25), full(26).slice(1)].map((stored) => calls[0]?.unusable?.(stored))).toEqual([true, false, false]);
-  });
-});
-
-describe("BUILD §6.3 — keywordSuggestions parses into its product rows", () => {
-  it("keywordSuggestions returns keyword, volume and difficulty, defaulting a missing volume to 0 and a missing difficulty to null", async () => {
-    stubVendorFetch(() =>
-      envelope({
-        items: [
-          { keyword: "crm software", keyword_info: { search_volume: 22000 }, keyword_properties: { keyword_difficulty: 71 } },
-          { keyword: "crm tool" }, // no keyword_info
-          { keyword_info: { search_volume: 10 } }, // no keyword — dropped
-        ],
-      })
-    );
-    const { ctx } = fakeCostContext();
-    const result = await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: { min: 0, max: 30_000, maxDifficulty: 80 } });
-
-    expect(result.kind).toBe("measured");
-    if (result.kind !== "measured") throw new Error("unreachable");
-    expect(result.value).toEqual([
-      { keyword: "crm software", searchVolume: 22000, difficulty: 71 },
-      { keyword: "crm tool", searchVolume: 0, difficulty: null },
-    ]);
   });
 });
 

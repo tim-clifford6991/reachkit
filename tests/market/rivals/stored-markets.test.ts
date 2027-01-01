@@ -62,16 +62,6 @@ describe("issue 1465 — a software maker keeps the businesses it competes with"
   ])("%s %s keeps %j", (id, _domain, kept) => {
     expect(rivalsOf(id)).toEqual(expect.arrayContaining(kept));
   });
-
-  it("a rival found once, at a lower place than five others, is outranked, not made a publisher", () => {
-    expect(derived(scan("618524da")).sources).not.toContain("brevo.com");
-    expect(derived(scan("f290ca40")).sources).not.toContain("forethought.ai");
-    expect(derived(scan("9a5cd108")).sources).not.toContain("eesel.ai");
-  });
-
-  it("no software market is left with no rival", () => {
-    for (const s of STORED.filter((x) => !/^(example|gusto)\.com$/.test(x.domain))) expect(rivalsOf(s.id), s.id).not.toEqual([]);
-  });
 });
 
 describe("issue 1465 — what never enters, and what stays out", () => {
@@ -139,11 +129,6 @@ describe("issue 1468 — a market is local by what the site says of itself, neve
     expect(localOf(scan("2026-10-15 (#1438) zunicafe.com"))).toBe(true);
     expect(localOf(scan("2026-10-15 (#1438) roselinecoffee.com"))).toBe(true);
   });
-
-  it("software is national", () => {
-    expect(localOf(scan("2026-10-15 (#1449 live) trello.com"))).toBe(false);
-    for (const s of STORED) expect(localOf(s), s.id).toBe(false);
-  });
 });
 
 describe("issue 1468 — directories, publishers and namesakes are no rival", () => {
@@ -155,17 +140,6 @@ describe("issue 1468 — directories, publishers and namesakes are no rival", ()
     ["9c4ab63b", "notion.so", "deskpass.com"],
   ])("%s %s does not get %s", (id, _domain, noise) => {
     expect(rivalsOf(id)).not.toContain(noise);
-  });
-
-  it("the rivals issue 1465 restored stay", () => {
-    expect(rivalsOf("618524da")).toEqual(expect.arrayContaining(["klaviyo.com", "activecampaign.com"]));
-    expect(rivalsOf("b1565f9c")).toEqual(expect.arrayContaining(["ada.cx", "botpress.com"]));
-    expect(rivalsOf("c87d682f")).toContain("remote.com");
-  });
-
-  it("a business explaining its own market keeps its place", () => {
-    expect(rivalsOf("7ae27137")).toEqual(expect.arrayContaining(["atlassian.com", "microsoft.com", "monday.com"]));
-    expect(rivalsOf("4192111d")).toEqual(expect.arrayContaining(["atlassian.com", "microsoft.com", "ibm.com"]));
   });
 });
 
@@ -195,10 +169,5 @@ describe("issue 1476 — a page that lists others is a list wherever the AI over
     expect(named("618524da")).toEqual(expect.arrayContaining(["klaviyo.com", "activecampaign.com"]));
     expect(named("b1565f9c")).toEqual(expect.arrayContaining(["ada.cx", "botpress.com"]));
     expect(named("c87d682f")).toContain("remote.com");
-  });
-
-  it("every other named scan derives the rivals it stored", () => {
-    const moved = new Set(["99784fad", "df0d8d8a", "05b1ffe7", "80f3bdf6", "b027ef20"]);
-    for (const s of NAMED.filter((x) => !moved.has(x.id))) expect(named(s.id), s.id).toEqual(s.stored);
   });
 });

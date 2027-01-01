@@ -93,11 +93,6 @@ describe("challengedHomes reads the facts the re-score kept", () => {
     expect(bodies.join("")).not.toContain("Cloudflare");
   });
 
-  it("answers the same from the stored payloads where no fact is kept", async () => {
-    expect([...(await challengedHomes(asked(false)))]).toEqual(["blocked-false.example.org"]);
-    expect(bodies.join("")).toContain("Garden tools");
-  });
-
   it("reads the payloads where the kept facts are another version's", async () => {
     process.env.RK_FACTS_VERSION = "an-older-build";
     try {

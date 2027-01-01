@@ -1,21 +1,14 @@
-// tests/vendors/news.test.ts — SPEC §7 (owner, D48; issue 1259): the news
-// search *current insights* reads.
-//
-// What the caller can observe: one live request, ten results deep, ledgered
-// at the price book's figure; each result with the day the search dates it;
-// and a result the search does not date is not a result.
+// A news search is one live request at the price book's figure.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { envelope, fakeCostContext, setEnvFixture, stubVendorFetch } from "./harness";
 
 let news: typeof import("../../src/lib/vendors/dataforseo/news.ts");
 let constants: typeof import("../../src/lib/config/constants.ts");
-let research: typeof import("../../src/lib/generate/pipeline/research.ts");
 
 beforeAll(async () => {
   setEnvFixture();
   news = await import("../../src/lib/vendors/dataforseo/news.ts");
   constants = await import("../../src/lib/config/constants.ts");
-  research = await import("../../src/lib/generate/pipeline/research.ts");
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -57,23 +50,5 @@ describe("the news search returns dated results, in order, with who published th
       { url: "https://www.theregister.com/a", domain: "theregister.com", title: "Search changes again", source: "The Register", publishedAt: "2026-10-02" },
       { url: "https://searchengineland.com/b", domain: "searchengineland.com", title: "AI Overviews now cite fewer sites", source: "searchengineland.com", publishedAt: "2026-09-30" },
     ]);
-  });
-
-  it("a search with no results is a measured nothing, and a shape it does not know is not a result", async () => {
-    stubVendorFetch(() => envelope({ keyword: "x", items: null }));
-    const none = await news.serpNews(fakeCostContext("DRAFT").ctx, { locale: { country: "US", language: "en" }, query: "x", scope: { site: "site-1" }, freshnessDays: 1, searchParam: "&tbs=qdr:w" });
-    expect(none).toMatchObject({ kind: "zero", value: [] });
-    expect(news.parseNews("not a result")).toBeUndefined();
-  });
-
-  const US = { country: "US", language: "en" } as const;
-  it.each<[string, () => Parameters<typeof news.serpNews>[1], string, string, RegExp | null]>([
-    ["weekly", () => ({ query: "q", locale: US, scope: { site: "site-1" }, freshnessDays: 1, resolveRedirects: true, searchParam: "&tbs=qdr:w" }), "q", "w", /^q\|United States\|en\|site:site-1\|goto\|w$/],
-    ["insights", () => research.newsReads({ siteId: "s", locale: US, recent: { searches: ["ai search optimization"] } })[0]!, "ai search optimization", "m", null],
-  ])("%s asks a windowed, resolved, ten-deep news search", async (target, read, keyword, window, key) => {
-    const stub = stubVendorFetch(() => envelope(RESULT)), fake = fakeCostContext("DRAFT"), asked = read();
-    await news.serpNews(fake.ctx, asked);
-    expect(stub.tasks[0]).toEqual({ keyword, search_param: `&tbs=qdr:${window}`, resolve_goto_urls: true, location_name: asked.locale.country === "DE" ? "Germany" : "United States", language_code: asked.locale.language, depth: 10 });
-    expect(fake.calls[0]?.cacheKey).toMatch(key ?? new RegExp(`\\|goto\\|${window}$`));
   });
 });

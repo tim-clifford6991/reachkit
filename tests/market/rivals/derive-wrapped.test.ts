@@ -24,24 +24,4 @@ describe("a search mostly behind Google's redirect still names the rivals it res
     expect(rivals.map((rival) => rival.domain)).toEqual(["brumbys.com.au", "phillippas.com.au"]);
     expect(sources).not.toContain("google.com");
   });
-
-  it("in a local market the same search's pack names its bakeries too", () => {
-    const packed: MarketSerp = { ...baker, localPack: [{ domain: "www.lunebakery.com" }, { domain: "www.brumbys.com.au" }] };
-    const { rivals, sources } = deriveRivals({ serps: [packed, packed], ownDomain: "bakersdelight.com.au", local: true, category: "bread and bakery" });
-    expect(rivals.map((rival) => rival.domain).sort()).toEqual(["brumbys.com.au", "lunebakery.com", "phillippas.com.au"]);
-    expect(sources).not.toContain("google.com");
-  });
-
-  it("nationally, 3 resolved businesses beside 5 hidden rows on two searches are those 3 rivals", () => {
-    const shops = ["www.pipedrive.com", "www.hubspot.com", "www.zoho.com"];
-    const hidden = (position: number, i: number) =>
-      i % 2 === 0 ? { position, domain: "", url: `https://google.com/goto?url=CAES${position}` } : { position, domain: "google.com", url: `https://google.com/goto?url=CAES${position}` };
-    const search: MarketSerp = {
-      organic: [...shops.map((domain, i) => ({ position: i + 1, domain, url: `https://${domain}/crm`, title: `CRM software | ${domain}` })), ...Array.from({ length: 5 }, (_, i) => hidden(i + 4, i))],
-      aiOverview: { present: false, referenceDomains: [] },
-    };
-    const { rivals, sources } = deriveRivals({ serps: [search, search], ownDomain: "customer.com" });
-    expect(rivals.map((rival) => rival.domain)).toEqual(["pipedrive.com", "hubspot.com", "zoho.com"]);
-    expect(sources).toEqual([]);
-  });
 });

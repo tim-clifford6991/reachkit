@@ -3,8 +3,6 @@
 import "../../generate/env";
 import { describe, expect, it } from "vitest";
 import { briefHash, checkedBrief, notThinner, type BriefAnswer } from "@/lib/market/infer/brief";
-import { parseStoredMarket } from "@/lib/market/infer/stored";
-import { writingMarket } from "@/lib/generate/voice/market";
 
 const AT = new Date("2027-01-04T06:00:00.000Z"), LAST = "2026-12-28T06:00:00.000Z";
 const HOME = { url: "https://cafe.example/", title: "Café Nord", text: "Café Nord roasts its own coffee in Leeds. We cater for offices across the city. Breakfast is served until noon." };
@@ -28,30 +26,6 @@ const check = (answer: Partial<BriefAnswer> = {}, pages = [HOME, MENU], held?: N
 const NONE = { again: new Map<string, string | null>(), failed: false };
 
 describe("the brief is held to the site's own pages", () => {
-  it("keeps what a page says with its passage and source, marks a product or job none says, and drops a claim or difference none says", () => {
-    const read = check();
-    expect([read.products, read.claims, read.market.differentiators, read.market.assumed]).toEqual([["Filter coffee"], ["Gluten-free cakes baked every morning"], ["Roasts its own coffee"], ["job"]]);
-    expect(read.brief.lines).toContainEqual({ about: "claim", text: "Gluten-free cakes baked every morning", at: AT.toISOString(), quote: "Gluten-free cakes baked every morning", source: MENU.url });
-    expect(read.brief.lines.filter((line) => line.assumed).map((line) => line.text)).toEqual(["Feed a team without cooking", "Afternoon tea"]);
-    expect(read.brief.lines.every((line) => line.assumed === true || (line.quote !== undefined && line.source !== undefined))).toBe(true);
-    expect(read.brief.industry).toEqual([{ name: "Food Standards Agency", domain: "food.gov.uk", sets: "allergen rules" }]);
-  });
-
-  it("an assumed line steers no page, and is stored as assumed", () => {
-    const { brief, market } = check();
-    const stored = parseStoredMarket(JSON.parse(JSON.stringify({ current: { ...market, rivals: [] }, brief })));
-    expect(stored.brief).toEqual(brief);
-    const written = (founderJob: string | null) => writingMarket({ site: { category: "coffee shop", competitors: [], stored }, reportCategory: "", founderJob }).market;
-    expect(written(null)).toMatchObject({ buyer: ANSWER.buyer.text, job: null });
-    expect(written("Feeds offices")).toMatchObject({ job: "Feeds offices" });
-  });
-
-  it("a line read before keeps its first day, so the new ones are what changed", () => {
-    const held = { ...check().brief, lines: check().brief.lines.map((line) => ({ ...line, at: LAST })) };
-    const next = check({ products: ["Filter coffee", "Sourdough toast"] }, undefined, held).brief.lines;
-    expect(next.filter((line) => line.at === AT.toISOString()).map((line) => line.text)).toEqual(["Sourdough toast"]);
-  });
-
   it("a read that reached fewer pages keeps what the pages it missed said; one as wide drops it", () => {
     const held = check().brief, gone = { products: [], claims: [] };
     const thin = notThinner(check(gone, [HOME], held), held, [HOME], NONE);

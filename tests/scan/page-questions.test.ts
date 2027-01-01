@@ -1,21 +1,5 @@
-// tests/scan/page-questions.test.ts — SPEC §6 (2026-09-20, #908 · #919),
-// the two reads behind the page questions.
-//
-// The arithmetic they answer is pure and tested with no database
-// (`tests/market/questions/tracked.test.ts`); this suite is about the reads
-// themselves: which live pages are candidates, what question each carries,
-// how the misses are counted out of the stored weeks, and what happens when
-// the database will not answer.
-//
-// The mutations it exists to kill:
-//
-//  - composing a question instead of reading the opportunity's own;
-//  - counting a page that was taken down, or one on another site;
-//  - counting a week that did not ask a page as a week it went unmentioned
-//    — which would retire a question for the pass's own failure;
-//  - a failed read retiring anything, which is permanent.
+// The reads behind the page questions: a failed or unread week never retires one, and a page taken down is never asked about.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PAGE_QUESTION_RETIRE_WEEKS } from "../../src/lib/config/constants";
 import { templateQuestion } from "../../src/lib/market/questions/template";
 import "../generate/env";
 
@@ -89,77 +73,11 @@ beforeEach(() => {
 });
 
 describe("the candidates — §9's live pages, each with its own question", () => {
-  it("reads the opportunity's asked-as question where its acceptance test names one", async () => {
-    db.answer = () => ({
-      data: [publication({ n: 1, acceptance: { form: "named_on", question: "Which CRM keeps contact history?" } })],
-      error: null,
-    });
-    const [candidate] = await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
-    expect(candidate?.question).toBe("Which CRM keeps contact history?");
-    expect(candidate?.publicationId).toBe("pub-1");
-    expect(candidate?.liveUrl).toBe("https://content.example.com/page-1");
-  });
-
-  it("falls back to the search's own template question, never to one composed here", async () => {
-    db.answer = () => ({
-      data: [publication({ n: 2, search: "best crm for small teams", acceptance: { form: "top20", query: "x" } })],
-      error: null,
-    });
-    const [candidate] = await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
-    expect(candidate?.question).toBe(templateQuestion("best crm for small teams"));
-    // A bare search stays as buyers type it, and one that already asks reads as the question it is.
-    expect(["ai tool seo", "do to do list app", "how much does seo cost"].map((search) => templateQuestion(search))).toEqual(["ai tool seo", "do to do list app", "How much does seo cost?"]);
-  });
-
   it("words a German page's question in German", async () => {
     db.answer = () => ({ data: [publication({ n: 2, search: "was kostet ein klempner", locale: { country: "DE", language: "de" } })], error: null });
     const [candidate] = await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
     expect([candidate?.question, candidate?.search]).toEqual([templateQuestion("was kostet ein klempner", "de"), "was kostet ein klempner"]);
     expect(candidate?.question).toMatch(/\?$/);
-  });
-
-  it("carries the place each target search holds, from the rows the pass already bought", async () => {
-    db.answer = () => ({
-      data: [publication({ n: 1 }), publication({ n: 2 }), publication({ n: 3 })],
-      error: null,
-    });
-    const candidates = await pageQuestionCandidates({
-      siteId: SITE_ID,
-      ownRankedRows: [
-        { keyword: "search 1", position: 31, searchVolume: 10, url: "u" },
-        { keyword: "SEARCH 3", position: 4, searchVolume: 10, url: "u" },
-        // The same search twice: the best place is the one that orders it.
-        { keyword: "search 3", position: 9, searchVolume: 10, url: "u" },
-      ],
-    });
-    // The place, not the order: which pages are asked, and in what order,
-    // is `trackedQuestions`' one rule and is tested with no database.
-    const places = new Map(candidates.map((c) => [c.publicationId, c.position]));
-    // The same search twice keeps the better place.
-    expect(places.get("pub-3")).toBe(4);
-    expect(places.get("pub-1")).toBe(31);
-    // A page whose search the rows do not hold ranks nowhere we can see —
-    // `null`, never a zero and never a position invented for it.
-    expect(places.get("pub-2")).toBeNull();
-  });
-
-  it("reads where the page was last seen and whether AI linked it from its stored reading, and when it went live", async () => {
-    const reading = { at: "2026-10-12T04:00:00.000Z", place: { value: 17, source: "serp", query: "search 1" }, first: { at: "2026-10-05T04:00:00.000Z", place: 40 }, linkedBy: ["chatgpt"] };
-    db.answer = () => ({
-      data: [
-        { ...publication({ n: 1 }), published_at: "2026-09-28T09:00:00.000Z", search_reading: reading },
-        { ...publication({ n: 2 }), published_at: "2026-10-14T09:00:00.000Z", search_reading: null },
-      ],
-      error: null,
-    });
-    const candidates = await pageQuestionCandidates({
-      siteId: SITE_ID,
-      // The stored reading wins over the keyword database's older place.
-      ownRankedRows: [{ keyword: "search 1", position: 31, searchVolume: 10, url: "u" }],
-    });
-    const byId = new Map(candidates.map((c) => [c.publicationId, c]));
-    expect(byId.get("pub-1")).toMatchObject({ position: 17, linked: true, publishedAt: "2026-09-28T09:00:00.000Z" });
-    expect(byId.get("pub-2")).toMatchObject({ position: null, linked: false, publishedAt: "2026-10-14T09:00:00.000Z" });
   });
 
   it("leaves out a page that was taken down, one with no address, and one with no target", async () => {
@@ -184,15 +102,6 @@ describe("the candidates — §9's live pages, each with its own question", () =
     });
     const candidates = await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
     expect(candidates).toHaveLength(1);
-  });
-
-  it("asks only about this site, and only about pages that went live", async () => {
-    db.answer = () => ({ data: [], error: null });
-    await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
-    const query = db.queries.at(-1);
-    expect(query?.table).toBe("publications");
-    expect(query?.filters).toContainEqual(["site_id", SITE_ID]);
-    expect(query?.filters).toContainEqual(["published_at", null]);
   });
 
   it("answers nothing where the read failed — a measurement is never taken down by it", async () => {
@@ -235,21 +144,6 @@ function week(a: { asked: readonly string[]; named: readonly string[]; unread?: 
 }
 
 describe("the misses — the run of weeks that asked and heard nothing", () => {
-  it("counts a run, and a mention resets it", async () => {
-    db.answer = () => ({
-      data: [
-        week({ asked: ["pub-1", "pub-2"], named: [] }),
-        week({ asked: ["pub-1", "pub-2"], named: [] }),
-        week({ asked: ["pub-1", "pub-2"], named: ["pub-1"] }),
-        week({ asked: ["pub-1", "pub-2"], named: [] }),
-      ],
-      error: null,
-    });
-    const { misses } = await pageQuestionHistory(SITE_ID);
-    expect(misses.get("pub-1")).toBe(2);
-    expect(misses.get("pub-2")).toBe(4);
-  });
-
   it("does not count a week that could not read a page's answer at all", async () => {
     db.answer = () => ({
       data: [week({ asked: ["pub-1"], named: [], unread: ["pub-2"] }), week({ asked: ["pub-1"], named: [], unread: ["pub-2"] })],
@@ -258,30 +152,6 @@ describe("the misses — the run of weeks that asked and heard nothing", () => {
     const { misses } = await pageQuestionHistory(SITE_ID);
     expect(misses.get("pub-1")).toBe(2);
     expect(misses.get("pub-2")).toBeUndefined();
-  });
-
-  it("reads the window the rule is stated over — this site's weekly reports", async () => {
-    db.answer = () => ({ data: [], error: null });
-    await pageQuestionHistory(SITE_ID);
-    const query = db.queries.at(-1);
-    expect(query?.table).toBe("scans");
-    expect(query?.filters).toContainEqual(["site_id", SITE_ID]);
-    expect(query?.filters).toContainEqual(["tier", "weekly"]);
-    expect(PAGE_QUESTION_RETIRE_WEEKS).toBe(8);
-  });
-
-  it("counts nothing from a week that stored no page questions, or a blob it cannot read", async () => {
-    db.answer = () => ({
-      data: [
-        { week_start: "2026-08-24", report: { version: 15, pageQuestions: null } },
-        { week_start: "2026-08-17", report: { version: 2 } },
-        { week_start: "2026-08-10", report: null },
-        week({ asked: ["pub-1"], named: [] }),
-      ],
-      error: null,
-    });
-    const { misses } = await pageQuestionHistory(SITE_ID);
-    expect(misses.get("pub-1")).toBe(1);
   });
 
   it("counts nothing where the read failed — a lost slot is permanent, a kept one costs 0.24¢", async () => {

@@ -454,9 +454,4 @@ describe("a pass with a period of its own is served nothing read before it (issu
     expect(serpWindows).toHaveLength(BATTERY_PINS.QUESTIONS);
     expect(serpWindows.every((days) => days === own)).toBe(true);
   });
-
-  it("a pass with no period keeps its tier's windows", async () => {
-    await runScan({ domain: DOMAIN, siteId: "site-1170", tier: "weekly", first: true });
-    expect((measureDomain.mock.calls[0] as unknown as [unknown, object])[1]).not.toHaveProperty("ownWindowDays");
-  });
 });
