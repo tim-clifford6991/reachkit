@@ -162,6 +162,7 @@ export interface RecordedCall {
   freshnessDays: number;
   costCents: number;
   settleCents?: (payload: unknown) => number;
+  unusable?: (payload: unknown) => boolean;
   run: () => Promise<unknown>;
 }
 

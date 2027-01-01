@@ -369,7 +369,15 @@ describe("a home page whose profile names nothing it sells gives no market, and 
   }, 30_000);
 });
 
-describe("a slow profile call is asked once more at half the stage, and the first answer is read", () => {
+describe("the profile is asked once, and again only where the first call gave no answer", () => {
+  /** `AbortSignal.timeout` on the faked clock. */
+  const timeoutsOnTheClock = () =>
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const clock = new AbortController();
+      setTimeout(() => clock.abort(), ms);
+      return clock.signal;
+    });
+
   /** The pass on a fake clock; the ledger is read the moment it stores its report, so a losing call must be ledgered by then. */
   async function scanWithProfileDelays(delays: (number | "fails")[], run: () => Promise<Record<string, unknown>> = scan) {
     profileDelays = delays;
@@ -386,17 +394,6 @@ describe("a slow profile call is asked once more at half the stage, and the firs
     }
   }
 
-  it("slow first, fast second: the market is read, the second starts at 7 s, both are ledgered and the pass stays inside the cap", async () => {
-    const { report, ledger, profiles } = await scanWithProfileDelays([15_000, 1_000]);
-    expect(report.market.kind).toBe("measured");
-    expect(profileAt).toHaveLength(2);
-    expect(Math.abs(profileAt[1]! - profileAt[0]! - 7_000)).toBeLessThanOrEqual(100);
-    expect(profiles).toHaveLength(2);
-    // The loser is aborted, and ledgered at its reservation, since the vendor may bill it.
-    expect(profiles.every((row) => row.cost_cents > 0)).toBe(true);
-    expect(ledger.reduce((sum, row) => sum + row.cost_cents, 0)).toBeLessThanOrEqual(CAPS.FREE_C);
-  }, 30_000);
-
   it("a fast failure is asked once more where there is room, and its answer is read", async () => {
     const { report, profiles } = await scanWithProfileDelays(["fails", 1_000]);
     expect(report.market.kind).toBe("measured");
@@ -411,40 +408,32 @@ describe("a slow profile call is asked once more at half the stage, and the firs
     expect(profiles).toHaveLength(1);
   }, 30_000);
 
-  it("slow twice: the stage clock still ends the market read, nothing is asked a third time, and the cap holds", async () => {
-    const { report, ledger, profiles } = await scanWithProfileDelays([40_000, 40_000]);
+  it("a slow call is never sent twice: the stage clock ends the market read, and the cap holds", async () => {
+    timeoutsOnTheClock();
+    const { report, ledger, profiles } = await scanWithProfileDelays([40_000]);
     expect(report.market.kind).toBe("unmeasured");
-    expect(profileAt).toHaveLength(2);
-    expect(profiles).toHaveLength(2);
+    expect(profileAt).toHaveLength(1);
+    expect(profiles).toHaveLength(1);
     expect(ledger.reduce((sum, row) => sum + row.cost_cents, 0)).toBeLessThanOrEqual(CAPS.FREE_C);
   }, 30_000);
 
   it("the clock runs out on the wording: the searches chosen are still asked, and our own abort is not a vendor fault", async () => {
     wordingHangs = true;
-    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-      const clock = new AbortController();
-      setTimeout(() => clock.abort(), ms);
-      return clock.signal;
-    });
+    timeoutsOnTheClock();
     const { report, ledger } = await scanWithProfileDelays([2_000]);
     expect(report).toMatchObject({ stoppedReason: "complete", questions: { kind: "measured" } });
     expect((report as unknown as { serps: { kind: string }[] }).serps.map((s) => s.kind)).toEqual(["measured", "measured", "measured"]);
     expect(ledger.find((row) => row.source === "question-phrasing")).toMatchObject({ payload: { failure: "stopped" } });
   }, 30_000);
 
-  it.each([[[15_000, 1_000]], [["fails", 1_000] as const]])("a paid pass, with no stage clock, gets the same second ask: %j", async (delays) => {
+  it("a paid pass, with no stage clock, asks a failed call once more", async () => {
     const weekly = async (): Promise<Record<string, unknown>> => {
       const { runScan } = await import("../../../src/lib/scan/run");
       await runScan({ domain: DOMAIN, tier: "weekly", scanId });
       return db.rpcCalls.find((c) => c.fn === "store_current_report")!.args;
     };
-    const { profiles } = await scanWithProfileDelays([...delays], weekly);
+    const { profiles } = await scanWithProfileDelays(["fails", 1_000], weekly);
     expect(profileAt).toHaveLength(2);
-    if (delays[0] !== "fails") {
-      expect(Math.abs(profileAt[1]! - profileAt[0]! - 7_000)).toBeLessThanOrEqual(100);
-      // The aborted loser is no failure to tell the owner of.
-      expect(db.queries.some((q) => q.table === "ops_events" && JSON.stringify(q.values).includes("model-call-failed"))).toBe(false);
-    }
     expect(profiles).toHaveLength(2);
     // The pass read a profile: what it lacked after it was the suggestions, never the business.
     expect(JSON.parse(logLines.find((line) => line.includes('"event":"scan_pass"'))!).because).not.toBe("business_profile_unmeasured");

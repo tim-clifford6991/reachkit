@@ -278,7 +278,7 @@ describe("an established category buys its right-sized market, not its head (iss
     expect(top.every((row) => (row as { keyword_info: { search_volume: number } }).keyword_info.search_volume > CEILING)).toBe(true);
   });
 
-  it("the free pass asks for the bands over 8480/mo and difficulty 59, stores questions, is not market_too_small, and spends inside the free cap", async () => {
+  it("the free pass asks up to 8480/mo and difficulty 59, stores questions, is not market_too_small, and spends inside the free cap", async () => {
     const stored = await scan();
 
     const suggestions = vendorRequests.filter((r) => r.url.includes("keyword_suggestions"));
@@ -287,9 +287,9 @@ describe("an established category buys its right-sized market, not its head (iss
       expect(request.task.filters).toEqual([
         ["keyword_info.search_volume", ">=", 10],
         "and",
-        [["keyword_properties.keyword_difficulty", "<=", 60], "or", ["keyword_properties.keyword_difficulty", "=", null]],
+        [["keyword_properties.keyword_difficulty", "<=", 59], "or", ["keyword_properties.keyword_difficulty", "=", null]],
         "and",
-        [["keyword_properties.keyword_difficulty", "<=", 60], "or", ["keyword_info.search_volume", "<=", 9600]],
+        [["keyword_properties.keyword_difficulty", "<=", 59], "or", ["keyword_info.search_volume", "<=", 8480]],
       ]);
       expect(request.task.order_by).toEqual(["keyword_info.search_volume,desc"]);
     }
