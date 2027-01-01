@@ -317,12 +317,12 @@ describe("SPEC §6: at most one open row per cluster — the calendar's unit is 
 });
 
 describe("SPEC §7 (issue 1559): a row's place in the committed week", () => {
-  it("a day has a place and a date, a spare a place alone, and only a Q&A is a written-as type", () => {
+  it("a day has a place and a date, a spare a place alone, and a written-as type is a known one", () => {
     const id = insert(familyRow("answer_page", { targetRef: "week-plan" }));
     expect(raises(`update opportunities set plan_place = 0, planned_for = '2026-10-20' where id = '${id}';`)).toBe(false);
     expect(raises(`update opportunities set plan_place = 7, planned_for = null, plan_write_as = 'qa' where id = '${id}';`)).toBe(false);
     expect(raises(`update opportunities set plan_place = null, planned_for = '2026-10-20' where id = '${id}';`)).toBe(true);
-    expect(raises(`update opportunities set plan_place = 1, plan_write_as = 'listicle' where id = '${id}';`)).toBe(true);
+    expect(raises(`update opportunities set plan_place = 1, plan_write_as = 'poem' where id = '${id}';`)).toBe(true);
   });
 
   it("a committed row stores why it was placed; a row outside the week stores none", () => {
