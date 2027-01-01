@@ -425,6 +425,9 @@ describe("a founder's own Google connection", () => {
     const { href, said } = await back(engine, OURS);
     expect([href.searchParams.get("scope"), said.kind, said.answer, row("s1", "business_profile").properties]).toEqual([MANAGE, "business_profile", "connected", ["locations/1"]]);
     expect(await opening({ profile: PROFILE })).toMatchObject({ hours: "Monday open 24 hours\nFriday 18:00–1:30", area: "Leeds, York", services: ["Cakes to order", "Brunch"] });
+    const towns = Array.from({ length: 20 }, (_, n) => `Long Town Name ${n}`);
+    const long = (await opening({ profile: ok({ serviceArea: { places: { placeInfos: towns.map((placeName) => ({ placeName })) } } }) })) as { area: string };
+    expect([long.area.length <= 200, long.area]).toEqual([true, towns.slice(0, long.area.split(", ").length).join(", ")]);
     expect(JSON.stringify(db.rows("google_connections"))).not.toMatch(/Aroma|Leeds|Brunch|18:00/);
     expect([await opening({ profile: ok({}, 503) }), row("s1", "business_profile").state]).toEqual(["unread", "connected"]);
     expect([await opening({ profile: ok({}, 404) }), row("s1", "business_profile")]).toMatchObject([null, { state: "ended", sealed: null }]);

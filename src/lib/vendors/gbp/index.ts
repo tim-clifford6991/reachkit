@@ -1,6 +1,7 @@
 // A founder's own Google Business Profile, under the access they gave. Google offers no read-only permission for it, so the
 // promise that we never change one is kept here: `get` is this file's only way out, and it sends no other method. Every call is free.
 // Nothing read is stored or logged by this file, and a value not understood is left out, never guessed.
+import { OWN_FACTS } from "@/lib/config/constants";
 import { hoursOfSpans } from "@/lib/site-profile/knowledge/hours";
 import { googleCaller, json, success, type GscAccess, type GscRefusal, type GscSend, type GscStep } from "../gsc";
 
@@ -33,6 +34,18 @@ const nodesOf = (value: unknown): Node[] => (Array.isArray(value) ? value.map(no
 const textOf = (value: unknown): string => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
 
 const placesOf = (location: Node): string[] => nodesOf(nodeOf(nodeOf(location.serviceArea).places).placeInfos).map((place) => textOf(place.placeName)).filter((name) => name !== "");
+
+/** The areas on one line, as many whole places as the customer's own line keeps: a longer one would be cut inside a name on Save. */
+function areaOf(places: readonly string[]): string {
+  const between = places.some((place) => place.includes(",")) ? "; " : ", ";
+  let line = "";
+  for (const place of places) {
+    const longer = line === "" ? place : `${line}${between}${place}`;
+    if (longer.length > OWN_FACTS.LINE_CHARS) break;
+    line = longer;
+  }
+  return line;
+}
 
 const isProfileId = (id: string): boolean => /^locations\/[\w-]+$/.test(id);
 
@@ -106,10 +119,9 @@ export function profileClient(access: GscAccess, send?: GscSend, onRefused?: (re
     async facts(id: string): Promise<ProfileFacts | null> {
       const location = isProfileId(id) ? await get("profile", id, [["readMask", "languageCode,phoneNumbers,categories,storefrontAddress,regularHours,serviceArea,serviceItems"]]) : null;
       if (location === null) return null;
-      const places = placesOf(location);
       return {
         hours: hoursOf(location),
-        area: places.join(places.some((place) => place.includes(",")) ? "; " : ", "),
+        area: areaOf(placesOf(location)),
         services: await servicesOf(location),
         phone: textOf(nodeOf(location.phoneNumbers).primaryPhone),
         address: addressOf(location),

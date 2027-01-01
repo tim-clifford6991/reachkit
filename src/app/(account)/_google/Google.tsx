@@ -24,7 +24,10 @@ interface Props {
 
 /** The answers that stand for one press alone; the rest are the stored state's own words. */
 function passing(answer: string | null, { model, words }: Props): string | null {
-  return answer === "empty" ? model.empty : answer === "declined" ? words["settings.google.declined"] : answer === "failed" ? words["settings.google.failed"] : null;
+  if (answer === "empty") return model.empty;
+  // The access is still held there, so its own line stands: choosing is what is left.
+  if (model.state === "choose") return null;
+  return answer === "declined" ? words["settings.google.declined"] : answer === "failed" ? words["settings.google.failed"] : null;
 }
 
 /** What Google's return says of this kind, which names it in the address: kept while the screen stands, taken out of the address so the next visit does not say it, and
@@ -116,7 +119,7 @@ function Another(p: { connect: () => Promise<DialogAnswer>; words: GoogleWords }
 /** The profiles of the connected account, none chosen for the founder. */
 function Profiles(p: Props & { profiles: NonNullable<GoogleModel["profiles"]> }): React.JSX.Element {
   const held = use(p.profiles), label = p.words["settings.profile.choose.label"];
-  if (held === null || held.length === 0) return <p className="text-sm wrap-anywhere">{held === null ? p.words["settings.google.failed"] : p.model.empty}</p>;
+  if (held === null || held.length === 0) return <p className="text-sm wrap-anywhere">{held === null ? p.words["business.profile.unread"] : p.model.empty}</p>;
   return (
     <label className="flex min-w-0 flex-col gap-1">
       <span className="text-sm font-semibold">{label}</span>
@@ -136,9 +139,11 @@ function Profiles(p: Props & { profiles: NonNullable<GoogleModel["profiles"]> })
 function GoogleDialog(p: Props & { kind: Place; empty: boolean; onDone: () => void }): React.JSX.Element {
   const { model, words: w } = p;
   const connected = model.state === "connected";
+  // While a profile is still to be chosen the access is held, so nothing says it is not connected.
+  const unreached = w[model.state === "choose" ? "business.profile.unread" : "settings.google.failed"];
   async function connect(): Promise<DialogAnswer> {
     const href = await connectGoogle(model.kind, p.kind).catch(() => null);
-    if (href === null) return { ok: false, line: w["settings.google.failed"] };
+    if (href === null) return { ok: false, line: unreached };
     window.location.assign(href);
     // Pending until the page unloads, so a second press starts no second sign-in; a page restored from the back cache is live again.
     await new Promise<void>((resolve) => window.addEventListener("pageshow", () => resolve(), { once: true }));
@@ -146,7 +151,7 @@ function GoogleDialog(p: Props & { kind: Place; empty: boolean; onDone: () => vo
   }
   async function choose(form: FormData): Promise<DialogAnswer> {
     const id = String(form.get(PROFILE_FIELD) ?? NONE);
-    return id !== NONE && (await chooseGoogleProfile(id).catch(() => false)) ? { ok: true } : { ok: false, line: w["settings.google.failed"] };
+    return id !== NONE && (await chooseGoogleProfile(id).catch(() => false)) ? { ok: true } : { ok: false, line: unreached };
   }
   const below = standsBelow(p), { profiles } = model;
   const opener = model.state === "ended" ? "settings.google.again" : model.state === "no_match" || p.empty ? "settings.google.another" : "settings.google.open";
