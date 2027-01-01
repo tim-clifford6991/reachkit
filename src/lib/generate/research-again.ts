@@ -1,6 +1,6 @@
 // SPEC §7 *A live page changes five ways only*: a live article whose research predates the present source rules
 // (`SOURCE_RULES_FROM`) is researched and written again, once, on its own topic and at its own address. Only one Google
-// does not hold and has not shown, so there is nothing to lose, the oldest research first. Closed unless
+// does not hold and has not shown, so there is nothing to lose, the fewest sources first. Closed unless
 // `RESEARCH_AGAIN_SITES` names the site.
 import { env } from "@/lib/config/env";
 import { CAPS, DAILY_PRODUCT_CEILING, MAX_AUTOMATIC_ATTEMPTS, SOURCE_RULES_FROM } from "@/lib/config/constants";
@@ -64,7 +64,8 @@ export async function nextArticle(siteId: string, now: Date, open: readonly stri
   const [pages, versioned] = await Promise.all([opportunityStore().refreshPages(siteId), waitingFrom(siteId)]);
   const due = pages
     .filter((page) => page.held === null && nothingToLose(page) && (page.researchedAt ?? "") < SOURCE_RULES_FROM && (before.get(page.topicId ?? "") ?? 0) < MAX_AUTOMATIC_ATTEMPTS)
-    .sort((x, y) => (x.researchedAt ?? "").localeCompare(y.researchedAt ?? ""));
+    // No stored count goes before any count.
+    .sort((x, y) => (x.sources ?? -1) - (y.sources ?? -1) || (x.researchedAt ?? "").localeCompare(y.researchedAt ?? ""));
   for (const { url, topicId } of due) {
     const [topic, version] = await Promise.all([topicId === undefined ? null : opportunityById(topicId), store.liveVersionAt(siteId, url)]);
     if (topic === null || version === null || !isNewPage(topic) || topic.status === "dismissed") continue;
