@@ -7,7 +7,7 @@
 // main checkout's .env.local) and opens every session read-only, so no query
 // can write whatever role the URL names. A source it cannot read is printed as
 // not measured with the reason, never as 0. The last line names the worst
-// measured rate and its SPEC section: the one deletion candidate of the week.
+// measured rate below 100% and its SPEC section: the one deletion candidate of the week.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -58,7 +58,7 @@ const OUTCOMES = [
       select count(*) filter (where exists (
           select 1 from draft_days dd join drafts r on r.site_id = dd.site_id and r.scheduled_for = dd.publish_date
           join publications pb on pb.draft_id = r.id
-          where dd.site_id = due.id and dd.publish_date = due.d and dd.outcome = 'drafted' and pb.published_at is not null and pb.unpublished_at is null)) as n,
+          where dd.site_id = due.id and dd.publish_date = due.d and dd.outcome = 'drafted' and pb.published_at is not null)) as n,
         count(*) as d, count(distinct id) as sites from due`,
   },
   { name: "sign-in → app", section: "§3", missing: "no stored row records a redeemed sign-in link or the page its session reached" },
@@ -109,5 +109,8 @@ function measure(env) {
 const results = measure(connection());
 console.log(`Outcomes ${since} to ${day} (UTC, day excluded)\n\n| Outcome | Value | SPEC |\n|---|---|---|`);
 for (const r of results) console.log(`| ${r.name} | ${r.value ?? `not measured: ${r.reason}`} | ${r.section} |`);
-const worst = results.filter((r) => r.rate !== undefined).sort((a, b) => a.rate - b.rate)[0];
-console.log(worst ? `\nWorst: ${worst.name} at ${Math.round(worst.rate * 100)}%, ${worst.section}` : "\nWorst: none, no rate was measured");
+const rated = results.filter((r) => r.rate !== undefined).sort((a, b) => a.rate - b.rate);
+const worst = rated.find((r) => r.rate < 1);
+// Floored, so a rate below 100% never prints as 100%.
+if (worst) console.log(`\nWorst: ${worst.name} at ${Math.floor(worst.rate * 100)}%, ${worst.section}`);
+else console.log(`\nWorst: none, ${rated.length ? "every measured rate is 100%" : "no rate was measured"}`);
