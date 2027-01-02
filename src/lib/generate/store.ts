@@ -146,8 +146,6 @@ export interface GenerateStore {
   draftOnDate(siteId: string, date: string): Promise<boolean>;
   /** Drafts on these sites no run will finish: one cut off in `generating`, or one an earlier build left stopped. */
   leftPages(siteIds: readonly string[], now: Date): Promise<readonly LeftPage[]>;
-  /** The `meta` of the site's newest draft of one content type, or `null` where it has none. */
-  lastMetaOfType(siteId: string, type: string): Promise<unknown>;
   /** Each dated draft of the site from `from` on, with the market facts it was handed (SPEC §7, a site's week). */
   citedFrom?(siteId: string, from: string): Promise<{ day: string; facts: unknown; claims?: unknown }[]>;
 }
@@ -354,19 +352,6 @@ export function supabaseGenerateStore(): GenerateStore {
       const result = await dbAdmin().from("drafts").select("scheduled_for, facts:meta->marketFacts, claims:meta->pack->claims").eq("site_id", siteId).gte("scheduled_for", from);
       if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
       return (result.data ?? []).map((row) => ({ day: row.scheduled_for!, facts: row.facts, claims: row.claims }));
-    },
-
-    async lastMetaOfType(siteId, type) {
-      const result = await dbAdmin()
-        .from("drafts")
-        .select("meta")
-        .eq("site_id", siteId)
-        .eq("meta->>contentType", type)
-        .in("state", ["published", "publishing", "approved", "in_review"])
-        .order("created_at", { ascending: false })
-        .limit(1);
-      if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return (result.data ?? [])[0]?.meta ?? null;
     },
 
     async leftPages(siteIds, now) {

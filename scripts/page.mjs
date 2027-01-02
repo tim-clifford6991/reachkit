@@ -12,7 +12,7 @@
 //   npm run page -- --site reachkit.app --type qa --out .review/page
 //   npm run page -- --site reachkit.app --type qa --cap-cents 80 --env-file ../../.env.local
 //
-// `--type` is one of listicle, how_to, documentation, research, qa, insights
+// `--type` is one of listicle, how_to, documentation, qa, insights
 // (also spelled current-insights), update. It builds the context pack from the site's production data, caches
 // it on disk (`.review/page/packs/`), writes one page through the product's
 // own stages 3 and 4, and prints the page's path, each check's result and the

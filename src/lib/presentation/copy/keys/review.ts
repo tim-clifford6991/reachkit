@@ -7,7 +7,6 @@ export const REVIEW_COPY = Object.freeze({
   "review.page.listicle": "comparison",
   "review.page.how_to": "how-to",
   "review.page.documentation": "explainer",
-  "review.page.research": "research",
   "review.page.qa": "Q&A",
   "review.page.insights": "current insights",
   "review.page.offering": "service or product page",

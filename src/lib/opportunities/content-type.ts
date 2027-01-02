@@ -5,7 +5,7 @@ import { SHAPES } from "@/lib/locale/language";
 import { ASSET_KIND_OF, isRetarget, type Opportunity, type OpportunityType } from "./types";
 
 /** `documentation` is a stored page's only: no topic takes it. */
-export type ContentType = "listicle" | "how_to" | "documentation" | "research" | "qa" | "insights" | "update" | "offering";
+export type ContentType = "listicle" | "how_to" | "documentation" | "qa" | "insights" | "update" | "offering";
 
 /** The types a page is stored as: a live page is never written again. */
 export type WrittenType = Exclude<ContentType, "update">;
@@ -14,7 +14,6 @@ export type WrittenType = Exclude<ContentType, "update">;
 export const CONTENT_TYPES: readonly WrittenType[] = Object.freeze([
   "listicle",
   "how_to",
-  "research",
   "qa",
   "insights",
   "offering",

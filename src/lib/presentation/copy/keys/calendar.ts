@@ -158,8 +158,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.week.mix.how_to": "{n} how-tos",
   "calendar.week.mix.documentation.one": "1 explainer",
   "calendar.week.mix.documentation": "{n} explainers",
-  "calendar.week.mix.research.one": "1 research page",
-  "calendar.week.mix.research": "{n} research pages",
   "calendar.week.mix.qa.one": "1 Q&A page",
   "calendar.week.mix.qa": "{n} Q&A pages",
   "calendar.week.mix.insights.one": "1 current insights page",

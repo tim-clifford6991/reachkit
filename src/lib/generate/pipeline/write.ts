@@ -241,8 +241,8 @@ const CORRECTIONS_RULE =
 /** A report's own day is not the day of what it reports. */
 const EVENT_DATE_RULE = "A source with `eventOn` happened on that day; one with `reportedOn` and no `eventOn` was reported then: say so, and never that it happened then.";
 
-/** The site's own measurement: stated once, as measured, in the business's voice. */
-const OWN_DATA_RULE = "`ownData` is this business's own measurement: state it once, as ours, with its date and figures exactly as `passage` gives them, and never what it proves or causes.";
+/** A figure the business counted itself is told as its page tells it: its sample and day, never a cause. */
+const OWN_COUNT_RULE = "A figure in `ours` that this business counted or measured itself is given with how many were counted and when, exactly as its `passage` states them, linked to its page, at most once on the page, and only where it helps answer `search`. Never say what it proves or causes.";
 
 /** The page's sums, worked out in code so every figure of them is traceable. */
 const SUMS_RULE =
@@ -386,7 +386,7 @@ function inputFor(a: WriteInputs, facts: ReturnType<typeof factsFor>): Record<st
       ...(table === null || pack.ownPrice == null ? [] : [OWN_PRICE_RULE]),
       ...(offerings.length === 0 || pack.first !== undefined ? [] : [OFFERS_RULE]),
       ...has(pack.corrections, CORRECTIONS_RULE),
-      ...(pack.ownData === undefined ? [] : [OWN_DATA_RULE]),
+      ...has(pack.facts, OWN_COUNT_RULE),
       ...(pack.claims.some((claim) => claim.kind === "recent") ? [EVENT_DATE_RULE] : []),
       ...has(pack.sums, SUMS_RULE),
       ...(a.competitor === undefined ? [] : [COMPETITOR_RULE]),
@@ -411,9 +411,7 @@ function inputFor(a: WriteInputs, facts: ReturnType<typeof factsFor>): Record<st
     ...(offerings.length === 0 ? {} : { offers: facts.withIds(offerings) }),
     ...(knowledge === undefined ? {} : { knowledge: facts.withIds(known) }),
     ...(pack.first === undefined ? {} : { pages: pack.first.pages }),
-    ...(pack.measurements === null ? {} : { measurements: pack.measurements }),
     ...(pack.corrections === undefined ? {} : { corrections: facts.withIds(pack.corrections) }),
-    ...(pack.ownData === undefined ? {} : { ownData: facts.withIds(pack.ownData) }),
     ...(pack.sums === undefined ? {} : { sums: facts.withIds(pack.sums) }),
     ...(a.competitor === undefined ? {} : { competitor: a.competitor }),
     ...(a.refused === undefined ? {} : { refused: a.refused.map(({ rule, detail }) => detail ?? { rule }) }),

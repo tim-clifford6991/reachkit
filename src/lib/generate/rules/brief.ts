@@ -15,7 +15,7 @@ import { LANGUAGE_PACKS } from "@/lib/locale/language";
 import { escapeRegExp } from "@/lib/regexp";
 import { urlKey } from "../links/select";
 import { answerBoxOf } from "./blocks";
-import { acceptedValues, backedBy, figuresOf, measurementsIn, ownMeasurementIn, statedFigures, valuesIn } from "./figures";
+import { acceptedValues, backedBy, figuresOf, statedFigures, valuesIn } from "./figures";
 import { sentencesOf } from "./text";
 import type { RuleFailure } from "./types";
 
@@ -28,10 +28,6 @@ export interface BriefRuleInputs {
   /** The market facts the brief selected, each with the public page it was read from (SPEC §7).
    * Absent on a page written before the research step, whose rules read as they did then. */
   marketFacts?: readonly MarketFactRead[];
-  /** The sentences the site's own report states (`../pipeline/report-facts.ts`), handed only to a
-   * page that is not a research page (SPEC §7): no measurement they state may appear on it, linked
-   * or not. Absent, nothing is withheld. */
-  reportPassages?: readonly string[];
   /** The site's own counts as code laid them (`../pipeline/answer-counts.ts`): a line still as laid is not the writer's to source. */
   answerCounts?: string;
   /** The page's language, which its figures are read in. Absent, English. */
@@ -55,11 +51,6 @@ export interface MarketFactRead {
   /** What code worked out from the price this fact states (`../pipeline/sums.ts`), as written: a page may state one only
    *  beside a link to this fact's page, and it is no price the page publishes. */
   sums?: readonly string[];
-}
-
-/** The measurements the brief withholds from this page, as `count/total`. */
-export function withheldMeasurements(brief: BriefRuleInputs): Set<string> {
-  return new Set((brief.reportPassages ?? []).flatMap((passage) => measurementsIn(passage).map((each) => each.key)));
 }
 
 /** Every passage the page was handed, from either pool. */
@@ -112,12 +103,7 @@ export function checkTraceableNumerals(a: {
 }): RuleFailure | null {
   const markdown = a.markdown.replace(MADE_UP_RE, "\n");
   const traceable = pageTraceableNumerals(markdown, a.brief);
-  const withheld = withheldMeasurements(a.brief);
   for (const sentence of sentencesOf(markdown)) {
-    // The site's own measurement on a page that is not research is not a figure this page may
-    // state, whatever it links to.
-    const own = ownMeasurementIn(sentence.text, withheld);
-    if (own !== null) return { rule: "traceable_numerals", detail: { rule: "traceable_numerals", figure: own } };
     // Without the linked pages' text, a link sources its sentence's figures.
     if (sentence.hasLink && a.brief.sources === undefined) continue;
     const figure = untraceableIn(sentence.text, traceable, a.brief.language)[0];

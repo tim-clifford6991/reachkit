@@ -36,9 +36,9 @@ export const TERMS_RES = [/\b(?:trial|probe(?:zeit|abo|monat)|testphase)/i, /ref
 
 /** What a buyer sets beside a competitor's terms, before what only shares the target's words: the business's own prices,
  *  trial, refund and cancelling, then the counts its home, pricing and how-it-works pages state. At most `most`. */
-export function buyingFacts<T extends { fact: { passage: string; url: string }; report?: true }>(facts: readonly T[], most: number): T[] {
-  const terms = facts.filter(({ fact, report }) => report !== true && (PRICE_RE.test(fact.passage) || TERMS_RES.some((term) => term.test(fact.passage))) && onOffer(fact.url));
-  const counts = facts.filter((sourced) => sourced.report !== true && /\d/.test(sourced.fact.passage) && onOffer(sourced.fact.url) && !terms.includes(sourced));
+export function buyingFacts<T extends { fact: { passage: string; url: string } }>(facts: readonly T[], most: number): T[] {
+  const terms = facts.filter(({ fact }) => (PRICE_RE.test(fact.passage) || TERMS_RES.some((term) => term.test(fact.passage))) && onOffer(fact.url));
+  const counts = facts.filter((sourced) => /\d/.test(sourced.fact.passage) && onOffer(sourced.fact.url) && !terms.includes(sourced));
   return [...terms, ...counts].slice(0, most);
 }
 const onOffer = (url: string): boolean => (URL.canParse(url) && new URL(url).pathname === "/") || ["pricing", "features"].includes(derivePurpose({ url, title: "", h1: "" }));

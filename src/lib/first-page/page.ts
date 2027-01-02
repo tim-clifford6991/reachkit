@@ -83,7 +83,6 @@ export function briefOf(site: SiteRead, chosen: Chosen, at: Date): Brief {
       links: links.map((link) => ({ url: link.url, label: link.label, purpose: link.source === "site" ? link.purpose : null })),
       questions: [],
       voice: chooseVoice({ setting: null, voiceText: business.tone, category: business.category, type: "offering" }),
-      measurements: null,
       missing: [],
     },
   };

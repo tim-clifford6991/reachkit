@@ -31,7 +31,6 @@ import { packStatements, type ContextPack, type PackClaim } from "./pack";
 import { fittedTemplate } from "../standard";
 import { repairable, repairRecorded, repairRecordOf, sentencesFor, type RepairRecord } from "./repair";
 import { stops } from "../record";
-import { reportFactsAllowed } from "./report-scope";
 import { withSources } from "./sources";
 import { datesOf } from "./dated";
 import { comparisonTable, withTableSums } from "./table";
@@ -110,12 +109,6 @@ export function batteryBasis(a: {
     ...(pack.answerCounts === undefined ? {} : { answerCounts: pack.answerCounts }),
     // What a figure beside a link may be read from: the customer's pages as read, and the market facts with their page's title.
     sources: [...a.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })), ...pack.claims.map((claim) => ({ url: claim.url, text: [claim.title, claim.passage, ...(claim.sums ?? [])].join("\n") }))],
-    // The report's own sentences, withheld from every page that is not research.
-    ...(reportFactsAllowed(pack.type)
-      ? {}
-      : {
-          reportPassages: a.facts.filter((sourced) => sourced.report === true).map((sourced) => sourced.fact.passage),
-        }),
   };
   const factPages = [...pack.facts, ...ownFacts].map((fact) => fact.url);
   return { ...a, pack, factPages, template: whole, length, noRoomFor, short, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };

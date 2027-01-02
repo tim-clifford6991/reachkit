@@ -48,7 +48,7 @@ import type { LinkTarget } from "./links/select";
 import { generateDraft, targetSearches } from "./pipeline";
 import { pageAdds } from "./pipeline/adds";
 import { readPage } from "./pipeline/read-page";
-import { buildPack, readPack, type ContextPack, type PackMeasurements } from "./pipeline/pack";
+import { buildPack, type ContextPack } from "./pipeline/pack";
 import { ownSpelled } from "./rules/own-name";
 import { researchedAs } from "./standard";
 import type { MarketResearch } from "./pipeline/research";
@@ -291,14 +291,13 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
 
   /** Stages 1 and 2 for one opportunity: its type, then its context pack. */
   const packFor = async (o: Opportunity): Promise<{ topic: Opportunity; pack: ContextPack; links: LinkTarget[]; adds: ReturnType<typeof pageAdds>; unready?: "pending" | "lost" | "unsupported" } | null> => {
-    // 1. Decide (code only): which of the seven types.
+    // 1. Decide (code only): which of the types.
     // The commit's stored type stands; a row with none takes the type its cached research fills, read at 0¢.
     const { type, own } = await dayTypes(a.siteId, o, cost);
     // An update of a live page is written as no type.
     if (type === null) return null;
     const as = researchedAs(type, own);
     const links = linksFor(o).filter((link) => link.url !== o.targetRef);
-    const previousResearch = type === "research" ? await previousResearchOf(a.siteId) : null;
     // SPEC §7: the stored market changes on its topic, read at 0¢; an unreadable store cites only the page's own event.
     const day = a.publishDate ?? new Date().toISOString().slice(0, 10), recent = recentFacts(o, await storedChanges(a.siteId, day).catch(() => []), day);
     const packOf = (topic: Opportunity, research: MarketResearch): ContextPack =>
@@ -323,7 +322,6 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
         sitePages,
         links,
         pageType: pageTypeOf(o),
-        previousResearch,
         now: new Date(),
         locale,
         livePages: livePages ?? [],
@@ -386,10 +384,3 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
   }
 }
 
-/** What the site's last research page was written from, so the next one is written only when a
- * figure has changed (4). */
-async function previousResearchOf(siteId: string): Promise<PackMeasurements | null> {
-  const store = generateStore();
-  const meta = await store.lastMetaOfType(siteId, "research");
-  return readPack(meta)?.measurements ?? null;
-}

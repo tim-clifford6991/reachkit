@@ -188,14 +188,6 @@ export interface LanguagePack {
   businessHeading(name: string): string;
   /** The line code prints above a how-to's filled-in example, whose table no source backs. */
   madeUp: string;
-  /** The business's own measurement, on the page's subject, its day already written out (SPEC §7 *Two pools of facts*). */
-  ownData: {
-    /** `count` of `total` AI answers named `named` (a competitor where null); not `counted`, a count is all or none, said plainly. */
-    answers(date: string, count: number, total: number, counted: boolean, named: string | null): string;
-    ranked(date: string, url: string, position: number): string;
-    answersSource(date: string): string;
-    rankedSource(date: string): string;
-  };
   /** How a sentence opens that leans on the one before it, lower case (`rules/standalone.ts`). */
   backReferences: readonly string[];
   /** Where a sentence opens on things the one before it named: "Ask for each of these…", „Fragen Sie nach jedem davon…“. */
