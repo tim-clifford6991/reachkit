@@ -330,7 +330,7 @@ export function buildNameLost(a: { name: string; because: LostBecause; price: st
 
 /** A paid name waits for its owner: nobody gave one yet, or, with `paidOn` null, the registry did not accept a detail. */
 export function buildNameOwner(a: { name: string; paidOn: string | null }): SiteMail {
-  const refused = a.paidOn === null, { name } = a;
+  const { name, paidOn } = a, refused = paidOn === null;
   return {
     subject: SITE_OWNER_SUBJECT,
     subjectVars: { name },
@@ -340,7 +340,7 @@ export function buildNameOwner(a: { name: string; paidOn: string | null }): Site
     blocks: [
       { block: "pill", text: NEEDS_YOU },
       { block: "heading", text: SITE_OWNER_HEADING },
-      refused ? { block: "paragraph", text: SITE_REFUSED_BODY, vars: { name } } : { block: "paragraph", text: SITE_OWNER_BODY, vars: { name, date: a.paidOn } },
+      paidOn === null ? { block: "paragraph", text: SITE_REFUSED_BODY, vars: { name } } : { block: "paragraph", text: SITE_OWNER_BODY, vars: { name, date: paidOn } },
       { block: "paragraph", text: SITE_OWNER_RISK },
       { block: "action", label: SITE_OWNER_ACTION, href: appHref("/setup/owner"), variant: "primary" },
       { block: "notice", text: SITE_BACK_HELP },

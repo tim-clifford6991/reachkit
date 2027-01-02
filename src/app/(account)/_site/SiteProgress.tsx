@@ -48,7 +48,8 @@ function Row(p: { icon: typeof Globe; state: keyof typeof STATE; title: string; 
 
 /** `null` for a homepage whose name was agreed outside the checkout: its record says nothing of how far it is. */
 export function SiteProgress({ stand }: { stand: NameStand | null }): React.JSX.Element {
-  const help = <p className={LIGHT}><WriteTo line={copy("overview.site.help")} address={copy("chrome.footer.contact.address")} /></p>;
+  const w = wordsOf(["overview.site.help", "chrome.footer.contact.address"]);
+  const help = <p className={LIGHT}><WriteTo line={w["overview.site.help"]} address={w["chrome.footer.contact.address"]} /></p>;
   if (stand?.at === "asked") {
     return (
       <Card title={copy("overview.site.unfinished.title")} testId="overview-site-unfinished">
