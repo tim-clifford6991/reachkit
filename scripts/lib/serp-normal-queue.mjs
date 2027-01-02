@@ -1,7 +1,7 @@
-// SPEC §6 "Google reads are queued": live and high-priority Google SERPs link only google.com/goto redirects, so every
+// docs/RUNBOOK.md §8 "Google reads are queued": live and high-priority Google SERPs link only google.com/goto redirects, so every
 // other read takes the normal queue. A read that must answer in seconds says why on an eslint-disable line beside it.
 const MESSAGE =
-  "Google reads are queued (SPEC §6): a live or high-priority SERP links only google.com/goto. Use the normal queue, or say why on an eslint-disable line.";
+  "Google reads are queued (docs/RUNBOOK.md §8): a live or high-priority SERP links only google.com/goto. Use the normal queue, or say why on an eslint-disable line.";
 const LIVE_KEYS = new Set(["mode", "serpMode"]);
 // Labs and OnPage are live-only endpoints that return no Google results page.
 const NO_SERP = /src\/lib\/vendors\/dataforseo\/(labs|rendered)\.ts$/;

@@ -42,7 +42,7 @@ deployed. Vercel's own status on a commit is not a check: Git deployments are of
 
 ### Rolling back a deploy: we do not
 
-**Roll forward only** (SPEC §12 *Recovery*, `docs/PROCESS.md` rule 4). A bad production build is fixed by a revert commit on `main`,
+**Roll forward only** (§9 *Backups and restore*, `docs/PROCESS.md` rule 4). A bad production build is fixed by a revert commit on `main`,
 deployed like any other change. A stored report lifts forward only (`src/lib/scan/report.ts`), so an
 older build put back on `reachkit.app` fails on every report a newer build wrote.
 
@@ -886,7 +886,14 @@ select source, sum(cost_cents) as cents, count(*) as calls
 scan. The figure `store_current_report` is passed is replaced by that sum. `scans.carried_cents` is what the scan a retry started from had spent. `drafts.carried_cents`
 is history: spend from before 2026-10-17 that no ledger row names, and no code writes it.
 
-**Retention.** An own or rendered page read keeps its html 30 days (SPEC §0). Each `account/daily`
+**How the week's cap is shared.** One sum read off the ledger pays for the weekly pass, the Monday target SERPs, the market changes, the
+topics' judgement, the changed-fact call and the hot offer. `WEEK_AFTER_C` and `PRICING_RESERVE_C` keep room for the later steps; a step short of room degrades
+and states why. A refusal for funds is ledgered at 0¢ and named. Every ledger row names one site or segment, its activity, its draft, its outcome and the vendor's own charge.
+
+**Google reads are queued.** A weekly pass reads Google through the vendor's normal queue, never live. A read still pending is not measured, and the
+day that ended on it is asked again at the next tick while its date is open. A paid pass stops at its own 240 s ceiling; a new bound on how long a vendor call waits is an owner ruling with its p50 and p95.
+
+**Retention.** An own or rendered page read keeps its html 30 days; every row stays. Each `account/daily`
 batch in production lists at most 10 due reads (`fetches_html_due`), then reads one payload at a time
 to write the facts and text a read lacks, never overwriting a kept row. It stops at 20 s or 4 MB of stored
 payload, though a batch's first read goes through whatever its size, so one oversized read cannot stall it.
@@ -920,6 +927,10 @@ select coalesce(s.ref, '(none)') as ref, count(*) as accounts
    and u.created_at >= now() - interval '30 days'
  group by 1 order by 2 desc;
 ```
+
+### Product analytics
+
+PostHog gets five server events that name no person. One is `web_vitals`: LCP, INP, TTFB, route, country, device and navigation type (`src/lib/analytics/index.ts`).
 
 ### Spend from the box
 
@@ -1157,7 +1168,8 @@ mkdir -p /root/tmp/reachkit-pgmeta && ln -sfn /root/tmp/reachkit-pgmeta /tmp/rea
 ### Backups and restore
 
 **The project is on Supabase Pro: 7 daily backups, no point-in-time recovery** (ruling 108,
-2026-11-29). Treat every statement typed against `kleepxxddbcnfsfwudoe` as unrecoverable past the
+2026-11-29). A migration adds, or drops only what a read proves unused; none drops `refunds` or `renewal_refunds`. A data fix is reversible and release QA reviews it before it runs.
+No publication row is deleted, and recovery is roll-forward only. No restore drill is due. Treat every statement typed against `kleepxxddbcnfsfwudoe` as unrecoverable past the
 last daily backup.
 
 **Restoring** is the owner's: **Database → Backups → Scheduled**, pick a day; it replaces the whole
