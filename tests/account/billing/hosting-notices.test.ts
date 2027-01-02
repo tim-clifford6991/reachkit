@@ -20,7 +20,7 @@ vi.mock("@/lib/vendors/vercel/registrar", () => registrar);
 const vercel = vi.fn();
 vi.mock(import("@/lib/vendors/vercel/domains"), async (original) => ({ ...(await original()), vercelAnswer: vercel }));
 
-const { anotherName, keepName, nameAllBack, namesDue, namesOwed, nameYearEuros, onRefundOrDispute, onSubscriptionEvent, settleName, sendHostingEndNotice, sitesDueHostingEndNotice } = await import(
+const { anotherName, askForOwner, keepName, nameAllBack, namesDue, namesOwed, nameYearEuros, onRefundOrDispute, onSubscriptionEvent, ownerSaved, ownersMissing, settleName, sendHostingEndNotice, sitesDueHostingEndNotice } = await import(
   "@/lib/account/billing"
 );
 const { MAIL_KINDS } = await import("@/lib/mail/kinds");
@@ -429,6 +429,34 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
     Object.assign(order(), { terms_accepted_at: null });
     await tick();
     expect([did, order().state]).toEqual([[], "details"]);
+  });
+
+  it("a detail the registry refused is asked for once, and only a new Save buys, once; a later one changes nothing", async () => {
+    registrar.buyYear.mockResolvedValueOnce({ held: "contact.phone" });
+    for (const day of [0, 0, 1]) await tick(day);
+    const asked = () => sendCalls.filter((mail) => mail.subject === "mail.site.details.subject").length;
+    expect([did, order().state, asked()]).toEqual([[], "details", 1]);
+    const owner = { firstName: "Anna", lastName: "Hart", email: "anna@example.com", phone: "+493012345678", address1: "Ring 1", city: "Köln", state: "NRW", zip: "50667", country: "DE" };
+    await ownerSaved("u1", owner, new Date());
+    expect(order().terms_accepted_at).toBe(new Date().toISOString());
+    await tick(1);
+    await ownerSaved("u1", owner, new Date());
+    await tick(1);
+    expect([did, order().state, order().registrant, asked()]).toEqual([[`buy ${NAME} 11.9`], "registered", null, 1]);
+  });
+
+  it("a paid name with no owner is asked about once and told to us once, however often the day's job runs", async () => {
+    Object.assign(order(), { state: "paid", registrant: null, details_at: null, terms_accepted_at: null, paid_at: AT.toISOString() });
+    const night = async (days: number) => {
+      vi.setSystemTime(new Date(AT.getTime() + days * DAY_MS));
+      for (const id of await ownersMissing(new Date())) await askForOwner(id, new Date());
+      return sendCalls.map((mail) => mail.subject);
+    };
+    expect(await night(1)).toEqual([]);
+    for (const day of [2, 2, 6]) await night(day);
+    expect(await night(6)).toEqual(["mail.site.details.subject"]);
+    for (const day of [7, 7, 8]) await night(day);
+    expect([await night(9), did]).toEqual([["mail.site.details.subject", "mail.ops.incident.subject.name-order"], []]);
   });
 
   it("a purchase with no clear answer is looked up, never asked again", async () => {

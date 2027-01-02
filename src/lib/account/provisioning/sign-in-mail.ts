@@ -56,6 +56,7 @@ export async function sendSignInLink(a: {
     to: a.email,
     subject: mail.subject,
     preheader: mail.preheader,
+    ...(mail.preheaderVars === undefined ? {} : { preheaderVars: mail.preheaderVars }),
     blocks: mail.blocks,
     reason: mail.reason,
     // A request of its own, so "send it again" is a new mail even when it carries the same reused link.

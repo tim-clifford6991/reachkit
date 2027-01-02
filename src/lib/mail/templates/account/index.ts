@@ -101,6 +101,16 @@ const SITE_LOST_CHOICE = "overview.site.lost.choice" satisfies CopyKey;
 const SITE_LOST_BY = "mail.site.lost.by" satisfies CopyKey;
 const SITE_LOST_ACTION = "mail.site.lost.action" satisfies CopyKey;
 const SITE_LOST_REASON = "mail.reason.siteLost" satisfies CopyKey;
+const SITE_OWNER_SUBJECT = "mail.site.details.subject" satisfies CopyKey;
+const SITE_OWNER_PREHEADER = "mail.site.details.preheader" satisfies CopyKey;
+const SITE_OWNER_HEADING = "mail.site.details.heading" satisfies CopyKey;
+const SITE_OWNER_BODY = "mail.site.details.body" satisfies CopyKey;
+const SITE_OWNER_RISK = "mail.site.details.risk" satisfies CopyKey;
+const SITE_OWNER_ACTION = "mail.site.details.action" satisfies CopyKey;
+const SITE_OWNER_REASON = "mail.reason.siteDetails" satisfies CopyKey;
+const SITE_REFUSED_PREHEADER = "mail.site.details.refused.preheader" satisfies CopyKey;
+const SITE_REFUSED_BODY = "overview.site.unfinished.refused" satisfies CopyKey;
+const SITE_REFUSED_REASON = "mail.reason.siteDetails.refused" satisfies CopyKey;
 const NAME_YEAR_SUBJECT = "mail.account.name_year.subject" satisfies CopyKey;
 const NAME_YEAR_PREHEADER = "mail.account.name_year.preheader" satisfies CopyKey;
 const NAME_YEAR_HEADING = "mail.account.name_year.heading" satisfies CopyKey;
@@ -314,6 +324,26 @@ export function buildNameLost(a: { name: string; because: LostBecause; price: st
       { block: "paragraph", text: SITE_LOST_BY, vars: { date: a.by } },
       { block: "action", label: SITE_LOST_ACTION, href: appHref("/app"), variant: "primary" },
       { block: "notice", text: REACH_A_PERSON },
+    ],
+  };
+}
+
+/** A paid name waits for its owner: nobody gave one yet, or, with `paidOn` null, the registry did not accept a detail. */
+export function buildNameOwner(a: { name: string; paidOn: string | null }): SiteMail {
+  const refused = a.paidOn === null, { name } = a;
+  return {
+    subject: SITE_OWNER_SUBJECT,
+    subjectVars: { name },
+    preheader: refused ? SITE_REFUSED_PREHEADER : SITE_OWNER_PREHEADER,
+    preheaderVars: {},
+    reason: refused ? SITE_REFUSED_REASON : SITE_OWNER_REASON,
+    blocks: [
+      { block: "pill", text: NEEDS_YOU },
+      { block: "heading", text: SITE_OWNER_HEADING },
+      refused ? { block: "paragraph", text: SITE_REFUSED_BODY, vars: { name } } : { block: "paragraph", text: SITE_OWNER_BODY, vars: { name, date: a.paidOn } },
+      { block: "paragraph", text: SITE_OWNER_RISK },
+      { block: "action", label: SITE_OWNER_ACTION, href: appHref("/setup/owner"), variant: "primary" },
+      { block: "notice", text: SITE_BACK_HELP },
     ],
   };
 }

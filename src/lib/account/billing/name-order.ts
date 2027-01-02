@@ -18,6 +18,7 @@ import { buyYear, endingAsksMore, nameOffer, purchaseStands, renewalQuote, teamN
 import { stripe, type Stripe } from "../stripe/client";
 import { accountMode } from "../stripe/mode";
 import { endSubscriptionNow } from "./end-now";
+import { askAgain } from "./name-owner";
 import { nameYearEuros } from "./name-year";
 import { billingStore, type BillingRow } from "./store";
 
@@ -162,7 +163,7 @@ async function buy(order: Order, account: BillingRow, now: Date): Promise<Settle
   if (order.held_because !== null && isContact(order.held_because) && Date.parse(order.held_at!) >= Date.parse(order.details_at!)) {
     // The same details would be refused again, so it waits for new ones.
     await tell(order.name, "contact", order.held_because);
-    return DONE;
+    return askAgain(order, account.email);
   }
   if (since(order.held_at, now) < NAME_ORDER.retryMin && order.held_because !== null && !isContact(order.held_because)) return DONE;
 

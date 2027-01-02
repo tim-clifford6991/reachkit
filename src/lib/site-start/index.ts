@@ -62,6 +62,12 @@ export async function readStart(id: string, now: Date): Promise<SiteStart | null
   return { id, email: row.email, business: row.business, locale, place: row.place, paid: row.user_id !== null, checkoutId: row.checkout_id, ours: row.ours, chosen: order?.name ?? null };
 }
 
+/** What a customer with no website gave before they paid; `null` for an account opened another way. */
+export async function paidStart(userId: string): Promise<SiteStart | null> {
+  const [row] = held("paid", await dbAdmin().from("site_starts").select("id").eq("user_id", userId).order("created_at", { ascending: false }).limit(1));
+  return row === undefined ? null : readStart(row.id, new Date());
+}
+
 export type SiteRefusal = "unavailable" | "deleted" | "already_paying" | "has_website" | "has_name";
 
 /** Why this address can be sold no website now. A payment on a deleted account, or beside a running plan, would be cancelled as soon as it was made. */
@@ -119,6 +125,11 @@ async function look(names: readonly string[]): Promise<ReadonlyMap<string, Price
 
 const can = (looked: Looked): looked is NameChoice => typeof looked === "object";
 
+const steadyFirst = (names: readonly NameChoice[]): readonly NameChoice[] => {
+  const steady = (each: NameChoice): number => (each.first === each.later ? 0 : 1);
+  return [...names].sort((a, b) => steady(a) - steady(b));
+};
+
 /** The names to choose from, the ones with one steady price first. `back`: whether the name of an earlier checkout can still be had. */
 export async function namesOf(start: SiteStart): Promise<{ names: readonly NameChoice[]; back: "free" | "taken" | null }> {
   const made = namesFor({ business: start.business, place: start.place, language: start.locale.language });
@@ -126,11 +137,26 @@ export async function namesOf(start: SiteStart): Promise<{ names: readonly NameC
   if (all.length === 0) return { names: [], back: null };
   const looked = await look(all), free = [...looked.values()].map(({ said }) => said).filter(can);
   const kept = free.filter(({ name }) => name === start.chosen), others = free.filter(({ name }) => name !== start.chosen);
-  const steady = (each: NameChoice): number => (each.first === each.later ? 0 : 1);
   return {
-    names: [...kept, ...others.sort((a, b) => steady(a) - steady(b)).slice(0, SITE_START.names)],
+    names: [...kept, ...steadyFirst(others).slice(0, SITE_START.names)],
     back: start.chosen === null ? null : kept.length > 0 ? "free" : "taken",
   };
+}
+
+/** Names to have instead of one that could not be bought, none dearer in its first year than `most`. */
+export async function namesInstead(a: { start: SiteStart; lost: string; most: number }): Promise<readonly NameChoice[]> {
+  const made = namesFor({ business: a.start.business, place: a.start.place, language: a.start.locale.language }).filter((name) => name !== a.lost);
+  if (made.length === 0) return [];
+  const free = [...(await look(made)).values()].map(({ said }) => said).filter(can);
+  return steadyFirst(free.filter(({ first }) => first <= a.most)).slice(0, SITE_START.names);
+}
+
+/** Takes that name at the prices the screen showed; false where it cannot be had at them, or the choice was made already. */
+export async function takeInstead(userId: string, shown: NameChoice, now: Date): Promise<boolean> {
+  if (!isSellable(shown.name)) return false;
+  const said = (await look([shown.name])).get(shown.name)!.said;
+  if (!can(said) || said.first > shown.first || said.later > shown.later) return false;
+  return (await (await import("@/lib/account/billing")).anotherName(userId, shown.name, now)) === "asked";
 }
 
 export type Checked = { readonly free: readonly NameChoice[] } | { readonly no: "taken" | "dear"; readonly name: string } | { readonly ending: string } | "letters";

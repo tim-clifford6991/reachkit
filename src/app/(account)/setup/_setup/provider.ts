@@ -40,6 +40,9 @@ const currentFounder = cache(async function currentFounder(): Promise<{
 /** Whether setup asks about the business, never about a website: it has none. */
 export const setsUpHomepage = async (): Promise<boolean> => (await currentFounder()).homepage;
 
+/** Whether its name, country and town were given before the payment, so setup never asks them again. */
+export const startedSite = async (): Promise<boolean> => (await (await import("@/lib/site-start")).paidStart((await currentFounder()).userId)) !== null;
+
 /** What Site opens on, and the offer lines beside it. */
 export interface SetupScreenModel {
   /** The website the account holds; empty for a purchase that named none. */

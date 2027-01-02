@@ -17,8 +17,6 @@ export const HOMEPAGE_COPY = Object.freeze({
   "hosted.made.own": "Written with AI from {facts} facts from {publisher}, checked before publishing.",
   "hosted.made.own.one": "Written with AI from one fact from {publisher}, checked before publishing.",
 
-  "setup.business.title": "Tell Us About the Business",
-  "setup.business.line": "We fill this in with you on our call. You can change it later.",
   "setup.business.name": "Business name",
   "setup.business.kind": "What kind of business is it?",
   "setup.business.kind.service": "A trade or service, like a plumber or a salon",
@@ -42,9 +40,6 @@ export const HOMEPAGE_COPY = Object.freeze({
   "business.home.kind.hint": "This sets the title over what you offer, here and on your homepage. Our next check uses it too.",
   "business.home.undo": "Empty a field to take it off your homepage.",
   "business.home.name": "{domain} is yours. To take the name elsewhere or change your logo, write to {address}.",
-
-  "overview.site.title": "We’re Setting Up Your Website",
-  "overview.site.line": "There’s nothing for you to do. We email you when your homepage is live.",
 
   "mail.homepage.subject": "Your homepage is live",
   "mail.homepage.preheader": "See it at {host}.",

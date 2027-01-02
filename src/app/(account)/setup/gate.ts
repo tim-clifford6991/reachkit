@@ -31,6 +31,8 @@ export const SETUP_PATH = "/setup";
 export const APP_PATH = "/app";
 /** Where a homepage's facts are filled in, which is what its setup opens onto. */
 export const BUSINESS_PATH = "/app/business";
+/** The second question of a business with no website: who owns its name. It sends on whoever has nothing to answer there. */
+export const OWNER_PATH = "/setup/owner";
 
 /**
  * The header the authorisation boundary writes the request's own path
@@ -84,7 +86,7 @@ export function isAllowedWhileIncomplete(path: string): boolean {
  * Three arms:
  *   - setup unfinished, path not allow-listed → `/setup`
  *   - setup finished, path is setup           → `/app`, or for a homepage,
- *     which has nothing to connect, Your Business from either step
+ *     which has nothing to connect, the owner of its name from either step
  *   - anything else                           → `null`
  *
  * `setup: null` means "which account this is, is not knowable here" —
@@ -100,7 +102,7 @@ export function setupRedirectFor(a: {
   if (a.setup === null) return null;
 
   if (a.setup.complete) {
-    if (a.setup.homepage === true) return a.path === SETUP_PATH || a.path === `${SETUP_PATH}/connect` ? BUSINESS_PATH : null;
+    if (a.setup.homepage === true) return a.path === SETUP_PATH || a.path === `${SETUP_PATH}/connect` ? OWNER_PATH : null;
     // Only `/setup` itself: Connect stays open to them until the address is live.
     return a.path === SETUP_PATH ? APP_PATH : null;
   }

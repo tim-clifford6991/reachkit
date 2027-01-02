@@ -120,7 +120,7 @@ Pinned numbers live in `src/lib/config/constants/`. A row states the current out
 
 ## §5 Onboarding
 
-**User gets** Two steps after payment: Site, the website with its country and place read, then Connect, one DNS record. Saving Site finishes setup and starts the first pass; then the first page, ticked on Overview. Market, rivals and voice are read, never asked. With no website it asks name, kind and place, no address, and crawls nothing.
+**User gets** Two steps after payment: Site, the website with its country and place read, then Connect, one DNS record. Saving Site finishes setup and starts the first pass; then the first page, ticked on Overview. Market, rivals and voice are read, never asked. With no website: the business, then the name’s owner, whose Save buys it.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|

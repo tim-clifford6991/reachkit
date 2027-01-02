@@ -36,7 +36,9 @@ export type SetupWords = ReturnType<typeof setupWords>;
 /** A business with no website: its place is never read from one, so the field says nothing of it. */
 export const businessWords = () => ({
   ...wordsOf([
-    ...HEADER, "setup.business.title", "setup.business.line", "setup.business.name", "setup.business.kind", "setup.business.kind.service",
+    "chrome.footer.contact.address", "setup.business.paid", "setup.business.title", "setup.business.line", "setup.business.offers", "setup.business.offers.note", "setup.business.offers.add",
+    "setup.business.phone", "setup.business.address", "setup.business.reach.note", "setup.business.hours", "business.reach.hours.hint", "setup.business.refused.offers", "setup.business.refused.reach",
+    "setup.business.help", "setup.business.help.line", "setup.business.name", "setup.business.kind", "setup.business.kind.service",
     "setup.business.kind.shop", "setup.business.kind.hospitality", "setup.business.kind.professional", "setup.business.locale.empty",
     "setup.business.place.no-country", "setup.business.refused.name", "setup.business.refused.kind", "setup.business.refused.locale",
     "setup.continue", "setup.locale.label", "setup.locale.note", "setup.locale.option", "setup.place.finding", "setup.place.found", "setup.place.label",
@@ -45,3 +47,13 @@ export const businessWords = () => ({
   "setup.locale.unread": "",
 });
 export type BusinessSetupWords = ReturnType<typeof businessWords>;
+
+export const ownerWords = () =>
+  wordsOf([
+    "chrome.footer.contact.address", "setup.owner.title", "setup.owner.line", "setup.owner.first", "setup.owner.last", "setup.owner.company", "setup.owner.street", "setup.owner.extra",
+    "setup.owner.postcode", "setup.owner.town", "setup.owner.state", "setup.owner.country", "setup.owner.phone", "setup.owner.private", "setup.owner.public", "setup.owner.email",
+    "setup.owner.check", "setup.owner.terms", "setup.owner.action", "setup.owner.refused.first", "setup.owner.refused.last", "setup.owner.refused.street", "setup.owner.refused.postcode",
+    "setup.owner.refused.town", "setup.owner.refused.state", "setup.owner.refused.country", "setup.owner.refused.phone", "setup.owner.refused.registry", "setup.business.locale.empty",
+    "setup.business.help", "setup.business.help.line", "setup.refused.could-not-ask", "setup.refused.no-access", "setup.refused.signed-out",
+  ]);
+export type OwnerWords = ReturnType<typeof ownerWords>;

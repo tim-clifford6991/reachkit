@@ -31,6 +31,10 @@ const saved = (): unknown =>
     `update sites set country = 'US', language = 'en', timezone = 'America/Chicago', setup_completed_at = now(), market = '{"homepage":{"kind":"shop"}}'::jsonb where id = '${siteId}'; ` +
       `insert into site_profile_edits (site_id, job, answers) values ('${siteId}', 'Sourdough, pastries and cakes, baked here every morning.', '${JSON.stringify(ANSWERS)}'::jsonb);`
   );
+const ORDER = "00000000-0000-0000-0000-0000000000cd", OWNER = { firstName: "Maria", lastName: "Lopez", email: "layout-sweep-homepage@example.com", phone: "+15125550142", address1: "1200 South Congress Avenue", city: "Austin", state: "Texas", zip: "78704", country: "US" };
+/** A name as long as one may be, paid for and not yet registered to anybody. */
+const paid = (): unknown => sql(`insert into name_orders (id, user_id, email, name, quote_usd, next_usd, state, paid_eur, invoice_id, paid_at) values ('${ORDER}', '${HOMEPAGE_ACCOUNT.userId}', '${OWNER.email}', 'the-corner-bakery-and-coffee-house-by-the-old-water-tower-austin.com', 11.9, 11.9, 'paid', 23, 'in_layout', now());`);
+const order = (set: string) => ({ before: () => void sql(`update name_orders set ${set} where id = '${ORDER}';`) });
 const named = (): unknown =>
   sql(
     `update sites set domain = '${domain}', market = '{"homepage":{"kind":"shop","colour":"#8a4b2a"}}'::jsonb where id = '${siteId}'; ` +
@@ -47,6 +51,13 @@ const state = (name: string, path: string, draws: Readonly<Record<string, number
 export const HOMEPAGE_STATES = [
   state("homepage setup", "/setup", { [byTestId("setup-business")]: 1, [byTestId("setup-onwards")]: 1 }),
   state("homepage before its name", "/app", { [byTestId("overview-site-waiting")]: 1, [byTestId("overview-connect")]: 0, [byTestId("shell-domain")]: 0 }, { before: () => void saved() }),
+  state("name without its owner", "/setup/owner", { [byTestId("setup-owner")]: 1, [byTestId("setup-owner-save")]: 1 }, { before: () => void paid() }),
+  state("name without its owner", "/app", { [byTestId("overview-site-unfinished")]: 1 }),
+  state("name with a refused detail", "/setup/owner", { [byTestId("setup-owner-refused-phone")]: 1 }, order(`state = 'details', registrant = '${JSON.stringify(OWNER)}'::jsonb, details_at = now(), terms_accepted_at = now(), held_because = 'contact.phone', held_at = now()`)),
+  state("name being registered", "/setup/owner", { [byTestId("setup-progress")]: 1 }, order("held_because = null, held_at = null")),
+  state("name not bought", "/app", { [byTestId("overview-site-lost")]: 1, [byTestId("overview-site-another")]: 1 }, order("state = 'failed', failed_at = now(), failed_because = 'taken'")),
+  state("name paid back", "/app", { [byTestId("overview-site-back")]: 1 }, order("all_back_at = now()")),
+  state("name registered", "/app", { [byTestId("overview-site-waiting")]: 1 }, order("state = 'registered', registered_at = now(), registrant = null, all_back_at = null")),
   state("homepage before its name", "/app/business", { [byTestId("business-homepage")]: 1, [byTestId("business-home-name")]: 0 }),
   state("homepage preview", "/setup/preview", { h1: 1, "#offers": 1, "#asks": 1, "#reach-heading": 1 }, { before: () => void named() }),
   state("homepage named", "/app/settings/pages", { [byTestId("setting-destinations-change")]: 0 }),

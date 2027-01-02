@@ -65,7 +65,7 @@ export default async function NamePage(p: { params: Promise<{ start: string }> }
     );
   }
   return (
-    <StartFrame>
+    <StartFrame at={0}>
       <NameForm id={start} state={state} pagesCents={priceCentsAt(now())} siteCents={SITE_PRICE_EUR_CENTS} endings={NAME_ENDINGS.map((each) => `.${each}`).join(", ")} words={nameWords()} />
     </StartFrame>
   );
