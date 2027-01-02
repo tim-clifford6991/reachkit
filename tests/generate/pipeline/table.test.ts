@@ -59,6 +59,13 @@ describe("the writer names what buyers choose on, and code holds each value to i
     expect(withTableSums(plain, table).worked).toEqual(["288 €", "6 €"]);
   });
 
+  it("what a competitor does is the writer's short fact with its link, and its long sales sentence gives way beside the price and one other", () => {
+    const sold = claim("buesch.example", "rival_features", "Wir backen jeden Morgen 6 Brote frisch im Steinofen, damit Ihre Familie den Tag mit dem besten Brot der Stadt beginnt."), does = { name: "Leistung", per: null, cells: [cell("buesch.example", "6 Brote jeden Morgen im Steinofen", sold.url)] };
+    const laid = (...given: { name: string; per: string | null; cells: ReturnType<typeof cell>[] }[]) => comparisonTable({ ...pack, claims: [claims[0]!, sold] }, 1, given)!.markdown;
+    expect(laid(does)).toContain(`| [6 Brote jeden Morgen im Steinofen](${sold.url}) |`);
+    expect([laid(), laid(does), laid({ ...asked[0]!, per: null })].map((table) => table.includes("besten Brot"))).toEqual([true, false, false]);
+  });
+
   it("a sentence may repeat the table's sums, and a changed price runs them again", () => {
     const site = siteInputs({ businessName: "Hinkel", domain: "hinkel.example" }), topic = opportunity({ type: "comparison_page", targetQuery: "hinkel vs büsch" });
     const { brief, pack: held } = batteryBasis({ pack: { ...pack, claims: claims.map((each) => ({ ...each, plan: null })) }, opportunity: topic, site, facts: [] });

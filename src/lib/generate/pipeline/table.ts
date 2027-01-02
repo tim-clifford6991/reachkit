@@ -10,7 +10,7 @@
 //     A rival whose page prices on request has "Custom pricing", or its plan and "price on
 //     request".
 //   * The table is dated: the day the oldest of the pages its price cells cite was read.
-//   * A cell names the tier its claim is true of, and *What it does* prefers a claim true of every plan.
+//   * What each does is the writer's short fact where its passage backs it. A cell names the tier its claim is true of, and *What it does* prefers a claim true of every plan.
 //   * On an alternatives page the subject's row stands under the business's, as the baseline, and is not counted.
 //   * Fewer rivals than the template sets is no comparison: `null`, and the page is a Q&A (`./pack.ts`). A page that sets
 //     the business against one competitor (`pack.pair`) reads down its criteria.
@@ -318,6 +318,7 @@ function written(held: Cell): string {
 }
 
 const CELL_WORDS = 12;
+const keyOf = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
 const DENIES_RE = /(?<![\p{L}])(?:no|non|not|never|none|without|kein\w*|nicht|nie|ohne)(?![\p{L}])/iu;
 const figuresIn = (text: string): string[] => (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map((figure) => figure.replace(/[.,]/g, ""));
 
@@ -339,22 +340,26 @@ function ownPassages(pack: TablePack): { passage: string; url: string | null; pl
   ];
 }
 
-/** A written criterion as the table's columns: the values the pack bears out, then what one of the thing they count costs a
- *  month. Neither stands without the business's own value, nor where most options have none. */
-function columnsOf(pack: TablePack, criterion: WrittenCriterion, options: readonly Option[]): Column[] {
-  const key = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
-  const stands = (column: Column): boolean => column.cells[0] !== undefined && column.cells.filter((held) => held === undefined).length * 4 <= column.cells.length;
-  const name = criterion.name.replace(/\s+/g, " ").trim();
-  const cells = options.map((option) => {
-    const said = criterion.cells.find((each) => key(each.option) === key(option.name));
+/** A written criterion's value for each option, where the option's own passages bear it out, linked to the page they are on. */
+function valuesOf(pack: TablePack, criterion: WrittenCriterion, options: readonly Option[]): (Cell | undefined)[] {
+  return options.map((option) => {
+    const said = criterion.cells.find((each) => keyOf(each.option) === keyOf(option.name));
     if (said === undefined || said.value.trim().split(/\s+/).length > CELL_WORDS) return undefined;
     const held = option.own ? ownPassages(pack) : ownClaims(pack, option.domain).filter((claim) => claim.url === said.url);
     const backing = [...held.filter((each) => each.url === said.url), ...held].find((each) => backs(pack, said.value, each.passage));
     const made = backing === undefined ? undefined : cell(said.value, backing.url, backing.plan);
     return made === undefined || literalClaimMatch(written(made), pack.neverClaim ?? []) !== null ? undefined : made;
   });
+}
+
+/** A written criterion as the table's columns: the values the pack bears out, then what one of the thing they count costs a
+ *  month. Neither stands without the business's own value, nor where most options have none. */
+function columnsOf(pack: TablePack, criterion: WrittenCriterion, options: readonly Option[]): Column[] {
+  const stands = (column: Column): boolean => column.cells[0] !== undefined && column.cells.filter((held) => held === undefined).length * 4 <= column.cells.length;
+  const name = criterion.name.replace(/\s+/g, " ").trim();
+  const cells = valuesOf(pack, criterion, options);
   const column = { name, cells };
-  if (name === "" || CRITERIA.some((each) => key(say(pack, HEADER[each])) === key(name)) || !stands(column)) return [];
+  if (name === "" || CRITERIA.some((each) => keyOf(say(pack, HEADER[each])) === keyOf(name)) || !stands(column)) return [];
   if (criterion.per === null || !/^\p{L}[\p{L} -]{1,30}$/u.test(criterion.per)) return [column];
   const each = options.map((option, at): Cell | undefined => {
     const price = monthly(option.cells.pricing), counted = cells[at], count = counted?.text.match(/\d+(?:[.,]\d+)*/g) ?? [], times = /^\d+$|^\d{1,3}(?:[.,]\d{3})+$/.test(count[0] ?? "") ? Number(count[0]!.replace(/[.,]/g, "")) : 0;
@@ -423,9 +428,13 @@ export function comparisonTable(pack: TablePack, minRivals: number, asked: reado
   if (criteria.length === 0 || options[0]?.own !== true || counted.length - 1 < minRivals) return null;
 
   const added = asked.flatMap((criterion) => columnsOf(pack, criterion, options));
-  // What each does, a whole sentence, gives way where the price stands with two criteria of the buyer's own, or it is told of too few.
+  // What each does is the writer's short fact where a passage backs it, else its page's own sentence.
+  const fact = asked.find((criterion) => keyOf(criterion.name) === keyOf(say(pack, HEADER.does)));
+  if (fact !== undefined) valuesOf(pack, fact, options).forEach((held, at) => { if (held !== undefined) options[at]!.cells.does = held; });
+  // It gives way where the price stands with two criteria of the buyer's own, or it is told of too few, or a side is still a long sentence and two others stand.
+  const long = options.some((option) => (option.cells.does?.text.split(" ").length ?? 0) > CELL_WORDS) && added.length + (criteria.includes("pricing") ? 1 : 0) >= 2;
   const told = options.filter((option) => option.cells.does !== undefined).length * 4 >= options.length * 3;
-  const shown = criteria.includes("pricing") && (added.length >= 2 || !told) ? criteria.filter((criterion) => criterion !== "does" || options.some((option, at) => option.cells.pricing === undefined && added.every((column) => column.cells[at] === undefined))) : criteria;
+  const shown = long || (criteria.includes("pricing") && (added.length >= 2 || !told)) ? criteria.filter((criterion) => criterion !== "does" || options.some((option, at) => option.cells.pricing === undefined && added.every((column) => column.cells[at] === undefined))) : criteria;
   const base = shown.flatMap((criterion): Column[] => [
     { name: say(pack, HEADER[criterion]), cells: options.map((option) => option.cells[criterion]) },
     ...(criterion === "pricing" && pack.pair !== undefined ? yearOf(pack, options) : []),
