@@ -26,6 +26,8 @@ export interface FoundSource {
   /** The first address judged that carries the same work, and whether this one only carries it for whoever put it out. */
   work?: string;
   copy?: boolean;
+  /** Judged when its site already filled the week, on a fact it does not own: no source. */
+  capped?: true;
 }
 
 export interface FoundSources {
@@ -57,7 +59,7 @@ export interface SourceAsk {
   /** The business's own domain and its rivals': their own pages are read as what they are, never as an outside source. */
   own: string;
   rivals: readonly string[];
-  /** Sites the week already cites enough. */
+  /** Sites the week already cites enough: a source only of what they own. */
   capped: ReadonlySet<string>;
   /** How many owners must answer it; with none needed, what is found is added and nothing found is enough. */
   need: number;
@@ -148,14 +150,16 @@ export async function findSources(c: CostContext, a: SourceAsk): Promise<Finding
   // A step's reads and judgement need the time a long wait for the queue has used.
   const late = (): boolean => Date.now() - startedAt > SOURCES.roundMs;
   // A review site lists businesses, and on a competitor is where its customers speak.
-  const foreign = (url: string): boolean => hostOf(url) !== "" && googleWrapper(url) === null && !pressWire(url) && (a.competitor !== undefined || !listingOnly(url)) && ![a.own, ...a.rivals, ...a.capped, ...(a.competitor === undefined ? [] : [a.competitor.domain])].some((site) => sameSite(hostOf(url), site));
+  const foreign = (url: string): boolean => hostOf(url) !== "" && googleWrapper(url) === null && !pressWire(url) && (a.competitor !== undefined || !listingOnly(url)) && ![a.own, ...a.rivals, ...(a.competitor === undefined ? [] : [a.competitor.domain])].some((site) => sameSite(hostOf(url), site));
 
   const competitor = a.competitor === undefined ? undefined : { ...a.competitor, trade: a.market.category, place: a.locale.place === undefined ? null : [a.locale.place.name, listedRegion(a.locale.place)].filter(Boolean).join(", ") };
+  // Held with the verdict, so a site that fills the week later never makes a topic already judged search again.
+  const limited = (page: Judged): Judged => ((page.standing === "checked" || page.copy === true) && [...a.capped].some((site) => sameSite(hostOf(page.url), site)) ? { ...page, capped: true } : page);
 
   /** One question asked twice at most, beside the results of its own `target` search; its strong sources, or what is still to come. */
   const ask = async (question: string, target = question): Promise<FoundSource[] | Unfinished> => {
     const judged: Judged[] = [];
-    const strong = (): FoundSource[] => byOwner(judged.filter((page): page is FoundSource => page.standing === "owns" || page.standing === "checked"));
+    const strong = (): FoundSource[] => byOwner(judged.filter((page): page is FoundSource => (page.standing === "owns" || page.standing === "checked") && page.capped !== true));
     for (let round = 1; round <= SOURCES.rounds; round++) {
       const key = `${a.siteId}:${a.topic}:${question}:${round}`;
       const weak = judged.map(({ owner, standing }) => ({ owner, standing }));
@@ -178,7 +182,7 @@ export async function findSources(c: CostContext, a: SourceAsk): Promise<Finding
       const fresh = [...new Set([...linked, ...results])].filter((url) => foreign(url) && !judged.some((page) => page.url === url)).slice(0, SOURCES.read);
       const pages = (await Promise.all(fresh.map(async (url) => ({ url, read: await readPage(c, url) })))).filter((page): page is { url: string; read: ReadPage } => page.read !== null).slice(0, SOURCES.judged);
       if (pages.length === 0) continue;
-      const verdicts = await once(c, `judge:${key}`, () => judgePages(c, { locale: a.locale, question, pages, earlier: judged, competitor }));
+      const verdicts = await once(c, `judge:${key}`, async () => (await judgePages(c, { locale: a.locale, question, pages, earlier: judged, competitor }))?.map(limited) ?? null);
       if (verdicts === null) return LOST;
       judged.push(...verdicts);
       if (strong().length >= a.need) break;

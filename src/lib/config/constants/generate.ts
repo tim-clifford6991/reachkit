@@ -331,7 +331,7 @@ export const MEASURED_PAGE = Object.freeze({ questions: 6, answers: 12 } as cons
 /** The most rivals the report's facts name, one sentence each — the ones cited most. */
 export const MAX_RIVAL_FACTS = 3;
 
-/** No outside site is cited on more of a site's pages in one committed week. */
+/** No outside site is cited on more of a site's pages in one committed week, but for a fact it owns. */
 export const OUTSIDE_SITE_PAGES_A_WEEK = 3;
 
 /** The research queue's asking steps: the first waits `askMs` for a read that is ready at once, then each round its own invocation inside

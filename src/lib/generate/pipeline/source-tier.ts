@@ -128,9 +128,9 @@ export function byOwner<T extends { url: string; owner: string; work?: string; c
 /** The tier the claims call's label gives a page's claim; a study is `original` only for the page's own finding. */
 const LABELED: Record<SourceLabel, SourceTier> = { official: "primary", publication: "publication", study: "other", seller: "vendor", list: "review", other: "other" };
 
-/** Each claim with its tier, `capped` where its site already fills the week and `offSubject` where the call judged its page off the
+/** Each claim with its tier, `capped` where its site already fills the week and does not own the fact (a page `owned`, or a figure followed to its publisher) and `offSubject` where the call judged its page off the
  *  page's subject; a rival's own page is neither. A claim with no label is `other`. */
-export function tiered(facts: readonly MarketFact[], a: { rivals: readonly string[]; products: readonly string[]; pages: readonly { url: string; text: string }[]; capped: ReadonlySet<string> }): MarketFact[] {
+export function tiered(facts: readonly MarketFact[], a: { rivals: readonly string[]; products: readonly string[]; pages: readonly { url: string; text: string }[]; capped: ReadonlySet<string>; owned?: ReadonlySet<string> }): MarketFact[] {
   const wire = new Set(a.pages.filter((page) => pressWire(page.url, page.text)).map((page) => page.url));
   const tierOf = (fact: MarketFact): SourceTier => {
     const host = hostOf(fact.url), judged = fact.judged;
@@ -141,7 +141,7 @@ export function tiered(facts: readonly MarketFact[], a: { rivals: readonly strin
     return judged.source === "study" && judged.ownFinding === true ? "original" : LABELED[judged.source];
   };
   const own = (fact: MarketFact): boolean => fact.product === undefined;
-  return facts.map(secondHanded).map((fact) => ({ ...fact, tier: tierOf(fact), ...(own(fact) && a.capped.has(siteOf(fact.url)) ? { capped: true as const } : {}), ...(own(fact) && fact.judged?.onSubject === false ? { offSubject: true as const } : {}) }));
+  return facts.map(secondHanded).map((fact) => ({ ...fact, tier: tierOf(fact), ...(own(fact) && fact.via === undefined && a.owned?.has(fact.url) !== true && a.capped.has(siteOf(fact.url)) ? { capped: true as const } : {}), ...(own(fact) && fact.judged?.onSubject === false ? { offSubject: true as const } : {}) }));
 }
 
 /** Whether the call judged a claim another party's finding. A news story's attribution is its own reporting. */
