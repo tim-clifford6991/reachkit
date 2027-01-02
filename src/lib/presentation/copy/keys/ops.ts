@@ -18,7 +18,7 @@ export const OPS_COPY = Object.freeze({
   "mail.ops.incident.refund-by-hand.unmatched": "A payment was refunded or disputed, and ReachKit found no subscription for it. Check this customer in Stripe, because their access may still be on.",
   "mail.ops.incident.subject.name-renewal": "A customer's domain name needs you",
   "mail.ops.incident.name-renewal.card": "The card was refused for this name's next year, so nothing was renewed. The invoice is open in Stripe. Ask the customer to pay it, and ReachKit renews the name the next night.",
-  "mail.ops.incident.name-renewal.price": "Vercel gave no price for this name's next year that we may charge: it is over our limit, or not for one year. Nothing was charged and nothing was renewed. Agree the price with the customer and renew it by hand.",
+  "mail.ops.incident.name-renewal.price": "This name's next year is over our limit, and the customer is mailed its price, or Vercel gave no price for one year. Nothing was charged and nothing was renewed. Agree the price with the customer and renew it by hand.",
   "mail.ops.incident.name-renewal.refunded": "The customer paid for this name's next year, Vercel did not renew it, and ReachKit refunded them. It is not tried again. Renew it by hand in Vercel once the customer has paid.",
   "mail.ops.incident.name-renewal.unclear": "The customer paid for this name's next year, and ReachKit could not tell whether Vercel took the renewal. It is not asked again, so nothing is paid twice. Look at the name in Vercel: renew it there only if its expiry has not moved.",
   "mail.ops.incident.name-renewal.auto-renew": "Auto-renew is on for this name and could not be turned off, so Vercel may charge our card. Turn it off under Domains in Vercel.",
