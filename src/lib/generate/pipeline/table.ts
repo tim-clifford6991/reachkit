@@ -470,7 +470,12 @@ export function withOwnPrice(pack: TablePack, markdown: string, prices: readonly
   let end = head;
   while (TABLE_ROW_RE.test(lines[end] ?? "")) end++;
   const held = lines.findIndex((line, at) => at > head && at < end && line.startsWith(label));
-  if (held !== -1) return lines[held]!.startsWith(empty) ? { markdown: lines.map((line, at) => (at === held ? row : line)).join("\n"), row } : null;
+  if (held !== -1) {
+    if (!lines[held]!.startsWith(empty)) return null;
+    // The competitor's cell stays as it is live: a correction may have moved its price on from the stored pack's.
+    const kept = row.slice(0, row.indexOf(" |", label.length + 1) + 2) + lines[held]!.slice(empty.length);
+    return { markdown: lines.map((line, at) => (at === held ? kept : line)).join("\n"), row: kept };
+  }
   const amounts = (text: string): string[] => (text.match(AMOUNT_RE) ?? []).map((amount) => amount.replace(/\s/g, "")), ours = new Set(prices.flatMap(amounts));
   if (amounts(markdown).some((amount) => ours.has(amount))) return null;
   return { markdown: [...lines.slice(0, head + 2), row, ...lines.slice(head + 2, end), ...(table.checked === null ? [] : ["", table.checked]), ...lines.slice(end)].join("\n"), row };

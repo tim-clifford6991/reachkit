@@ -103,7 +103,8 @@ describe("a comparison with one competitor states the price the business itself 
     expect(added.markdown).toBe(live.replace("| Who", `${row}\n| Who`).replace("Banks |", "Banks |\n\nPrices last checked 4 October 2026."));
     expect(withOwnPrice(pack, added.markdown, prices)).toBeNull();
     expect(withOwnPrice(pack, live.replace("Both write.", "Own costs €49 a month."), prices)).toBeNull();
-    expect(withOwnPrice(pack, live.replace("| Who", "| Pricing | Ask us | [€90 a month](https://rival.example/pricing) |\n| Who"), prices)?.markdown).toContain(row);
+    const asks = live.replace("| Who", "| Pricing | Ask us | [€90 a month](https://rival.example/pricing) |\n| Who"), kept = row.replace("We didn’t find this", "[€90 a month](https://rival.example/pricing)");
+    expect(withOwnPrice(pack, asks, prices)).toEqual({ markdown: asks.replace(/^\| Pricing .*$/m, kept), row: kept });
     expect(withOwnPrice({ ...pack, ownPrice: null }, live, prices)).toBeNull();
   });
 });
