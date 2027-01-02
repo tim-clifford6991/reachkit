@@ -75,7 +75,7 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "overview.hold.title": "Your Website Is Offline",
   "overview.hold.title.name": "{name} Is Switched Off",
   "overview.hold.line": "The email for {name} wasn’t confirmed, so the name is switched off.",
-  "overview.hold.how": "Press the link in the mail sent to {email}. {name} then comes back by itself.",
+  "overview.hold.how": "Press the link in the mail sent to {email}. Then {name} comes back by itself.",
   "mail.site.hold.subject": "{name} is offline",
   "mail.site.hold.preheader": "Confirm your email, and {name} comes back.",
   "mail.reason.siteHold": "Sent once, because your name was switched off.",

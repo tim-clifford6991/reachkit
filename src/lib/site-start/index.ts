@@ -104,9 +104,12 @@ export async function mailStart(a: { id: string; email: string }): Promise<void>
 type Looked = NameChoice | "taken" | "dear";
 type Priced = { readonly said: Looked; readonly usd: number; readonly nextUsd: number };
 
+/** The screen says to come back in an hour. */
+export class SearchesUsed extends Error {}
+
 /** What each exact name costs, in one search that buys nothing. One somebody else has paid for is taken, though the registry has not heard of it yet. */
-async function look(names: readonly string[]): Promise<ReadonlyMap<string, Priced>> {
-  if (!(await takeLimits("name_search_all", {}))) throw new Error("site-start.look: the hour's searches are used");
+async function look(names: readonly string[], start: Pick<SiteStart, "ours" | "paid">): Promise<ReadonlyMap<string, Priced>> {
+  if (!start.ours && !start.paid && !(await takeLimits("name_search_all", {}))) throw new SearchesUsed("site-start.look: the hour's searches are used");
   const [{ nameYearEuros }, offers, paid] = await Promise.all([
     import("@/lib/account/billing"),
     nameOffers(names),
@@ -135,7 +138,7 @@ export async function namesOf(start: SiteStart): Promise<{ names: readonly NameC
   const made = namesFor({ business: start.business, place: start.place, language: start.locale.language });
   const all = [...new Set([...(start.chosen === null ? [] : [start.chosen]), ...made])];
   if (all.length === 0) return { names: [], back: null };
-  const looked = await look(all), free = [...looked.values()].map(({ said }) => said).filter(can);
+  const looked = await look(all, start), free = [...looked.values()].map(({ said }) => said).filter(can);
   const kept = free.filter(({ name }) => name === start.chosen), others = free.filter(({ name }) => name !== start.chosen);
   return {
     names: [...kept, ...steadyFirst(others).slice(0, SITE_START.names)],
@@ -147,7 +150,7 @@ export async function namesOf(start: SiteStart): Promise<{ names: readonly NameC
 export async function namesInstead(a: { start: SiteStart; lost: string; most: number }): Promise<readonly NameChoice[]> {
   const made = namesFor({ business: a.start.business, place: a.start.place, language: a.start.locale.language }).filter((name) => name !== a.lost);
   if (made.length === 0) return [];
-  const free = [...(await look(made)).values()].map(({ said }) => said).filter(can);
+  const free = [...(await look(made, a.start)).values()].map(({ said }) => said).filter(can);
   return steadyFirst(free.filter(({ first }) => first <= a.most)).slice(0, SITE_START.names);
 }
 
@@ -155,37 +158,43 @@ export async function namesInstead(a: { start: SiteStart; lost: string; most: nu
 export async function takeInstead(userId: string, shown: NameChoice, now: Date): Promise<boolean> {
   const { anotherName, nameStands } = await import("@/lib/account/billing");
   if (!isSellable(shown.name) || (await nameStands(userId))?.at !== "lost") return false;
-  const said = (await look([shown.name])).get(shown.name)!.said;
+  const said = (await look([shown.name], { ours: false, paid: true })).get(shown.name)!.said;
   if (!can(said) || said.first > shown.first || said.later > shown.later) return false;
   return (await anotherName(userId, shown.name, now)) === "asked";
 }
 
-export type Checked = { readonly free: readonly NameChoice[] } | { readonly no: "taken" | "dear"; readonly name: string } | { readonly ending: string } | "letters";
+export type Checked = { readonly free: readonly NameChoice[] } | { readonly no: "taken" | "dear"; readonly name: string } | { readonly ending: string } | "letters" | "gone";
 
-/** A name of the customer's own. */
-export async function checkTyped(typed: string): Promise<Checked> {
+/** Whether this start may go on: with starts closed, one we opened does. */
+export const goesOn = async (start: SiteStart): Promise<boolean> => start.ours || (await startsOpen());
+
+/** A name of the customer's own. `gone`: this start can choose none now, and its screen says why when it is read again. */
+export async function checkTyped(id: string, typed: string, now: Date): Promise<Checked> {
+  const start = await readStart(id, now);
+  if (start === null || start.paid || !(await goesOn(start))) return "gone";
   const read = typedNames(typed);
   if (read === "letters" || "ending" in read) return read;
-  const said = [...(await look(read.names)).values()].map((each) => each.said), free = said.filter(can);
+  const said = [...(await look(read.names, start)).values()].map((each) => each.said), free = said.filter(can);
   return free.length > 0 ? { free } : { no: said[0] === "dear" ? "dear" : "taken", name: read.names[0]! };
 }
 
 /** `price` and `pages`, in cents: the name or the pages cost more than the screen said, so they see the new price before they go on. */
-export type Went = { readonly url: string } | { readonly price: NameChoice } | { readonly pages: number } | { readonly no: "ended" | "paid" | "closed" | "account" | "checkout" | "unread" | "none" | "taken" | "dear" };
+export type Went = { readonly url: string } | { readonly price: NameChoice } | { readonly pages: number } | { readonly no: "ended" | "paid" | "closed" | "account" | "checkout" | "busy" | "unread" | "none" | "taken" | "dear" };
 
 /** Asks the prices again, then opens the one checkout of this start; any before it is closed first. */
 export async function payFor(a: { id: string; shown: NameChoice; pagesCents: number }, now: Date): Promise<Went> {
   const start = await readStart(a.id, now);
   if (start === null) return { no: "ended" };
   if (start.paid) return { no: "paid" };
-  if (!start.ours && !(await startsOpen())) return { no: "closed" };
+  if (!(await goesOn(start))) return { no: "closed" };
   if (!isSellable(a.shown.name)) return { no: "none" };
   const why = await siteRefusal(start.email);
   if (why !== null) return { no: why === "unavailable" ? "checkout" : "account" };
   const pages = priceCentsAt(now);
   if (pages > a.pagesCents) return { pages };
-  const looked = await look([a.shown.name]).catch(() => null), found = looked?.get(a.shown.name);
-  if (found === undefined) return { no: "unread" };
+  const looked = await look([a.shown.name], start).catch((error: unknown) => (error instanceof SearchesUsed ? "busy" : "unread"));
+  if (typeof looked === "string") return { no: looked };
+  const found = looked.get(a.shown.name)!;
   if (!can(found.said)) return { no: found.said };
   if (found.said.first > a.shown.first || found.said.later > a.shown.later) return { price: found.said };
   const name: SoldName = { start: start.id, ...found.said, usd: found.usd, nextUsd: found.nextUsd };

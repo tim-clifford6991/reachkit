@@ -10,9 +10,9 @@ const NAMES: readonly NameChoice[] = [
   { name: "the-harbour-lane-cafe-and-bakery-by-the-old-water-tower-leeds.com", first: 23, later: 23 },
 ];
 
-export type NameState = { readonly names: readonly NameChoice[]; readonly chosen: string | null; readonly back: "free" | "taken" | null; readonly said: "limit" | "unread" | null };
+export type NameState = { readonly names: readonly NameChoice[]; readonly chosen: string | null; readonly back: "free" | "taken" | null; readonly said: "limit" | "busy" | "unread" | null };
 
-const STATES: Readonly<Record<string, NameState | "ended" | "paid">> = {
+const STATES: Readonly<Record<string, NameState | "ended" | "paid" | "closed">> = {
   "example-names": { names: NAMES, chosen: null, back: null, said: null },
   "example-back": { names: NAMES, chosen: NAMES[3]!.name, back: "free", said: null },
   "example-taken": { names: NAMES, chosen: "harbourlane.com", back: "taken", said: null },
@@ -20,6 +20,7 @@ const STATES: Readonly<Record<string, NameState | "ended" | "paid">> = {
   "example-unread": { names: [], chosen: null, back: null, said: "unread" },
   "example-ended": "ended",
   "example-paid": "paid",
+  "example-closed": "closed",
 };
 
-export const exampleStart = (id: string): NameState | "ended" | "paid" | undefined => (isExample(id) ? STATES[id] : undefined);
+export const exampleStart = (id: string): (typeof STATES)[string] | undefined => (isExample(id) ? STATES[id] : undefined);

@@ -6,8 +6,9 @@ import { useId, useState, useTransition, type FormEvent } from "react";
 import { BAR, BAR_INNER, BODY, PRIMARY, QUESTION, QUESTION_HEAD, QUIET, SETUP_ARMS } from "@/app/(account)/setup/frame";
 import { LocaleOptions } from "@/app/_business/LocaleOptions";
 import { PlaceField } from "@/app/_business/PlaceField";
-import { OWN_FACTS } from "@/lib/config/constants";
+import { OWN_FACTS, SITE_START } from "@/lib/config/constants";
 import { SUPPORTED_LOCALES, localeFromKey, localeKey } from "@/lib/locale/locales";
+import { fill } from "@/lib/presentation/copy/fill";
 import { Surface } from "@/ui/layout";
 import { startWebsite, type StartRefusal } from "../actions";
 import { WriteTo } from "../WriteTo";
@@ -70,7 +71,7 @@ export function StartForm({ words: w }: { words: StartWords }): React.JSX.Elemen
                 <div className={FIELD}>
                   <label className={LABEL} htmlFor={`${id}-email`}>{w["site.start.email"]}</label>
                   <input id={`${id}-email`} name="email" {...EMAIL} maxLength={320} className={`${INPUT} ${refusal === "email" ? "input-error" : ""}`} {...refused("email")} />
-                  <p className={QUIET}>{w["site.start.email.note"]}</p>
+                  <p className={QUIET}>{fill(w["site.start.email.note"], { mails: String(SITE_START.mails) })}</p>
                   {why("email")}
                 </div>
                 <div className={FIELD}>

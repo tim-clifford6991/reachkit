@@ -96,7 +96,7 @@ export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> =
   /** An unspent link's line in place of the lead, and a known payment's heading and line. */
   "[arrival]": ["open", "paid", "paid-site"],
   /** Back with a choice kept or lost, no name to offer, no registry, and the two ends of the link. */
-  "[start]": ["example-back", "example-taken", "example-none", "example-unread", "example-ended", "example-paid"],
+  "[start]": ["example-back", "example-taken", "example-none", "example-unread", "example-ended", "example-paid", "example-closed"],
   /** The report that measured nothing, one whose site ranks nowhere, an address with no report, one a visitor cannot ask for, and a removed one. */
   "[domain]": ["unread.example.com", "cold-start.example.com", "none.example.com", "refused.example.com", "removed.example.com"],
   /** The free page with its notes, being written, not written, taken down (a redirect to its report's removed answer), and both paid states. */

@@ -11,7 +11,7 @@ import { localeFromKey } from "@/lib/locale/locales";
 import { namesNoPlace } from "@/lib/locale/place";
 import { ADDRESS_FORM, normaliseAddress } from "@/lib/mail/leads/suppress";
 import { networkKeyOf } from "@/lib/scan/admission";
-import { checkTyped, mailStart, openStart, payFor, startPath, type Checked, type NameChoice, type Went } from "@/lib/site-start";
+import { SearchesUsed, checkTyped, mailStart, openStart, payFor, startPath, type Checked, type NameChoice, type Went } from "@/lib/site-start";
 import { startsOpen } from "@/lib/site-start/switch";
 
 export type StartRefusal = "email" | "name" | "locale" | "place" | "limit" | "saved";
@@ -45,12 +45,13 @@ export async function startWebsite(form: FormData): Promise<StartRefusal> {
   redirect(startPath(id));
 }
 
-export async function checkName(typed: string): Promise<Checked | "limit" | "unread"> {
-  if (typeof typed !== "string") return "letters";
+export async function checkName(id: string, typed: string): Promise<Checked | "limit" | "busy" | "unread"> {
+  if (typeof id !== "string" || typeof typed !== "string") return "letters";
   if (!(await takeLimits("name_search", { network: networkKeyOf(await headers()) }))) return "limit";
   try {
-    return await checkTyped(typed.slice(0, 200));
+    return await checkTyped(id, typed.slice(0, 200), now());
   } catch (error) {
+    if (error instanceof SearchesUsed) return "busy";
     warn("name_search_failed", error);
     return "unread";
   }
