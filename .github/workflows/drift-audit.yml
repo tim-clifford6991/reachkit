@@ -1,7 +1,7 @@
 # The documents' routes, journeys and checks exist, plus scripts/hygiene.mjs.
 # On a pull request, drift-audit.mjs runs --strict and any hygiene finding
 # fails the audit check. Nightly, drift-audit.mjs reports without --strict.
-# Hygiene opens or comments on one [hygiene] issue when it is red.
+# Hygiene opens or comments on one [hygiene] issue when main is red.
 name: Drift audit
 
 on:
@@ -52,7 +52,7 @@ jobs:
         run: |
           set +e
           extra=""
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
             extra="--file-issue"
           fi
           node scripts/hygiene.mjs $extra > hygiene.md
