@@ -377,7 +377,7 @@ describe("SPEC §3 — a customer's own name, one year at a time", () => {
 // Bought once whatever reruns, only for money still with us, and given back once. The claim's own lock is proven on the live schema.
 describe("SPEC §3 — a chosen name is bought once, or its customer gets everything back", () => {
   const NAME = "cafe-anna.com", AT = new Date("2027-01-10T09:00:00.000Z"), DAY_MS = 24 * 60 * 60 * 1000;
-  let did: string[], invoice: Record<string, unknown>, charge: Record<string, unknown>, notes: { amount: number; metadata: { name_order: string } }[], creditError: Error | null;
+  let did: string[], people: ReturnType<typeof newMemoryAccounts>, invoice: Record<string, unknown>, charge: Record<string, unknown>, notes: { amount: number; metadata: { name_order: string } }[], creditError: Error | null;
   const order = () => db.rows("name_orders")[0]!;
   const stripe = {
     invoices: { retrieve: async () => invoice, list: async () => ({ data: [invoice] }) },
@@ -404,7 +404,7 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
       return row === undefined ? "held" : (Object.assign(row, { state: "ordered", ordered_at: p_at }), "claimed");
     });
     state.users.push(account({ id: "u1", email: "anna@example.com", stripe_customer_id: "cus_1", stripe_subscription_id: "sub_1" }));
-    const people = newMemoryAccounts();
+    people = newMemoryAccounts();
     setAccountStore(memoryAccountStore(people));
     setStripe(stripe as never);
     registrar.teamNames.mockReset().mockResolvedValue([]);
@@ -562,7 +562,7 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
     expect([did, lostMails(), order().registrant]).toEqual([["end sub_1", "refund 10100"], 2, null]);
   });
 
-  it("a cheaper second name is bought, and only its difference goes back; a dearer one is refused", async () => {
+  it("a cheaper second name is bought, and only its difference goes back, also while its email's state is unread; a dearer one is refused", async () => {
     registrar.buyYear.mockResolvedValueOnce({ no: "refused" });
     await tick();
     registrar.nameOffer.mockResolvedValue({ usd: 20, nextUsd: 20 });
@@ -570,9 +570,19 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
     registrar.nameOffer.mockResolvedValue({ usd: 2.99, nextUsd: 38.39 });
     expect(await anotherName("u1", "anna.shop", new Date())).toBe("asked");
     expect(await nameAllBack("u1", new Date())).toBe(false);
+    // Setup is done, so the name goes on the site and its mail is due.
+    people.users.push({ id: "u1", email: "anna@example.com" } as never);
+    people.sites.push({ id: "s1", user_id: "u1", domain: null, provisioned_from_scan_id: null });
+    state.sites.push(site({ id: "s1", user_id: "u1" }));
+    db.seed("sites", [{ id: "s1", user_id: "u1", domain: null, market: { homepage: {} }, setup_completed_at: AT.toISOString() }]);
+    db.seed("scans", [{ id: "c1", site_id: "s1", domain: "anna.shop", tier: "deep", created_at: AT.toISOString() }]);
+    db.rpcs.set("apply_setup_choice", () => "d1");
+    registrar.contactVerification.mockReset().mockRejectedValueOnce(new Error("an answer we do not know")).mockResolvedValue("confirmed");
+    const told = () => sendCalls.filter((mail) => mail.subject === "mail.site.named.subject").length;
+    expect([await settleName("n1", new Date()), did, told()]).toEqual([{ degraded: "name-confirmation-unread" }, ["buy anna.shop 2.99", "refund 1700"], 0]);
     await tick();
     await tick();
-    expect(did).toEqual(["buy anna.shop 2.99", "refund 1700"]);
+    expect([did, told(), order().placed_at === null]).toEqual([["buy anna.shop 2.99", "refund 1700"], 1, false]);
   });
 
   // €78 for the month and an €80 name, whose €79 difference is more than the month: only what each refund was for tells them apart.

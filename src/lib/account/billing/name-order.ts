@@ -229,9 +229,14 @@ async function place(order: Order, account: BillingRow): Promise<Settled> {
   }
   const event = `name-registered/${order.id}`, waits = await mailWaits(event);
   if (waits === null) {
-    const confirm = order.order_id === TEST_ORDER ? "confirmed" : await readConfirmation(order);
+    const confirm = order.order_id === TEST_ORDER ? "confirmed" : await readConfirmation(order).catch((error: unknown) => (console.error(JSON.stringify({ event: "name_confirmation_unread", order: order.id, detail: String(error) })), null));
     // The mail says what is left to confirm, so it waits until Vercel can tell.
     if (confirm === "soon") return difference(order, account);
+    if (confirm === null) {
+      // Money owed never waits for what only a mail needs.
+      await difference(order, account);
+      return { degraded: "name-confirmation-unread" };
+    }
     const held = order.order_id === TEST_ORDER ? undefined : (await teamNames()).find(({ name }) => name === order.name);
     const aYearOn = new Date(order.registered_at!);
     aYearOn.setUTCFullYear(aYearOn.getUTCFullYear() + 1);
@@ -239,7 +244,11 @@ async function place(order: Order, account: BillingRow): Promise<Settled> {
     const sent = await sendEmail({ kind: "account", to: account.email, event, ...buildNameRegistered({ name: order.name, until: formatDate(until, "UTC"), confirm: confirm === "confirmed" ? null : { email: confirm.email, date: formatDate(confirm.by, "UTC") } }) });
     if (!sent.sent && !(await noteUnsent(event, sent.reason))) return { degraded: "name-mail-unsent" };
   }
-  if (waits !== "rests") await move(order, { placed_at: stamp() });
+  if (waits !== "rests") {
+    // Not `move`: the difference may have gone back on an earlier run, and the mail is still told once.
+    const { error } = await dbAdmin().from("name_orders").update({ placed_at: stamp() }).eq("id", order.id).eq("state", "registered");
+    if (error !== null) throw new Error(`name order: ${error.message}`);
+  }
   return difference(order, account);
 }
 
