@@ -148,9 +148,9 @@ One payment on a real card, watching the production runtime log, in order:
 ReachKit refunds nothing by itself but a name it could not buy or renew (SPEC §3). A refund made by hand is three
 dashboard acts, in `docs/walk/refund.md`.
 
-A full refund of the last paid month, or an opened dispute on any month, ends access at once (SPEC §3): the
+A refund of the last paid month, in full or all but the name's price, or an opened dispute on any month, ends access at once (SPEC §3): the
 webhook cancels the subscription, then sets `paid_through` to now. The endpoint must subscribe to `charge.refunded`
-and `charge.dispute.created`. A partial refund changes nothing, nor does one of a month before the last paid one: for
+and `charge.dispute.created`. Any other partial refund changes nothing, nor does one of a month before the last paid one: for
 the 30-day money back with a second month already paid, refund both. A dispute won later restores nothing by itself.
 To restore access by hand: in Stripe, open the customer and create a subscription on the Price the customer was on.
 Its `invoice.paid` finds the account by customer id and sets the plan to active. Then clear the
@@ -405,7 +405,7 @@ It answers 200, or a 4xx with a reason and changes nothing. After a 5xx, send th
    and the first pass then runs for that name. After `live` another name answers `already_named`.
 3. Open their account and read `/setup/preview` and the first week's pages. Then `live`. Their name is served at once, or from the next hourly check while its records settle.
 
-Release it to them on request: unlock it in Vercel and send them the transfer code. Where, after `live`,
+Release it to them on request, after a refund too (`docs/walk/refund.md`). Where, after `live`,
 its name still does not open 24 hours after the first failed check, the owner gets one mail.
 
 ### Reading what a job did
