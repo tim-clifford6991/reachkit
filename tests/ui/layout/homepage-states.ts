@@ -43,6 +43,8 @@ const named = (): unknown =>
     `update sites set domain = '${domain}', market = '{"homepage":{"kind":"shop","colour":"#8a4b2a"}}'::jsonb where id = '${siteId}'; ` +
       `insert into destinations (site_id, kind, health, hostname, hostname_state) values ('${siteId}', 'hosted', 'expired', '${domain}', 'pending_dns');`
   );
+const answered = (answers: string): unknown => sql(`update site_profile_edits set answers = ${answers} where site_id = '${siteId}';`);
+const put = (): unknown => sql(`update sites set market = jsonb_set(market, '{homepage,approved}', 'true') where id = '${siteId}';`);
 const live = (): unknown =>
   sql(
     `update sites set market = '{"homepage":{"kind":"shop","colour":"#8a4b2a","approved":true}}'::jsonb where id = '${siteId}'; ` +
@@ -122,11 +124,16 @@ export const HOMEPAGE_STATES = [
   state("name to confirm", "/app", { [byTestId("overview-name-open")]: 1, ['p:has-text("Two things will need you")']: 0 }, order(`confirm_email = '${OWNER.email}', ${TO_CONFIRM}`)),
   state("name switched off", "/app", { [byTestId("overview-name-offline")]: 1 }, order(SWITCHED_OFF)),
   state("homepage before its name", "/app/business", { [byTestId("business-homepage")]: 1, [byTestId("business-home-name")]: 0 }),
-  state("homepage preview", "/setup/preview", { h1: 1, "#offers": 1, "#asks": 1, "#reach-heading": 1 }, { before: () => void named() }),
+  state("homepage preview before its name", "/setup/preview", { [byTestId("preview-bar")]: 1, [byTestId("preview-put-live")]: 0 }),
+  state("homepage preview", "/setup/preview", { h1: 1, "#offers": 1, "#asks": 1, "#reach-heading": 1, [byTestId("preview-put-live")]: 1 }, { before: () => void named() }),
+  state("homepage ready and name to confirm", "/app", { [`${byTestId("overview-name-open")} + ${byTestId("overview-home-ready")}`]: 1 }, order(TO_CONFIRM)),
+  state("homepage short of two things", "/setup/preview", { [byTestId("preview-put-live")]: 0 }, { before: () => void answered("'{}'::jsonb") }),
+  state("homepage short of two things", "/app", { [byTestId("overview-home-needs")]: 1 }),
+  state("homepage going live", "/app", { [byTestId("overview-home-going")]: 1 }, { before: () => void (answered(`'${JSON.stringify(ANSWERS)}'::jsonb`), put()) }),
   state("homepage named", "/app/settings/pages", { [byTestId("setting-destinations-change")]: 0 }),
   state("homepage live", "/", { h1: 1, "#offers": 1, "#asks": 1, "#reach-heading": 1 }, { before: () => void live(), host: domain }),
   state("homepage live", "/app/business", { [byTestId("business-homepage")]: 1, [byTestId("business-home-name")]: 1 }),
   state("setup once the homepage is live", "/setup", { [byTestId("setup-progress")]: 0, [byTestId("overview")]: 1, [byTestId("overview-site-waiting")]: 0 }, { press: setupAgain }),
-  state("name to confirm with the homepage live", "/app", { [byTestId("overview-name-open")]: 1, [byTestId("overview-site-waiting")]: 0, [NO_NEEDS]: 0 }, order(TO_CONFIRM)),
-  state("name switched off with the homepage live", "/app", { [byTestId("overview-name-offline")]: 1, [byTestId("overview-site-waiting")]: 0, [NO_NEEDS]: 0 }, order(SWITCHED_OFF)),
+  state("name to confirm with the homepage live", "/app", { [`${byTestId("overview-name-open")} + ${byTestId("overview-home-live")}`]: 1, [byTestId("overview-site-waiting")]: 0, [NO_NEEDS]: 0 }, order(TO_CONFIRM)),
+  state("name switched off with the homepage live", "/app", { [byTestId("overview-name-offline")]: 1, [byTestId("overview-home-live")]: 0, [byTestId("overview-site-waiting")]: 0, [NO_NEEDS]: 0 }, order(SWITCHED_OFF)),
 ];

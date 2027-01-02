@@ -110,7 +110,7 @@ function FactField(p: { fact: Fact; adds?: Promise<ReachAdds>; words: BlockWords
 }
 
 /** A dialog of single facts; an untouched one is not sent, so the site's word for it still stands. */
-function FactsDialog(p: { label: string; lead?: string; testId: string; facts: readonly Fact[]; adds?: Promise<ReachAdds>; kind?: string; words: BlockWords }): React.JSX.Element {
+function FactsDialog(p: { label: string; lead?: string; testId: string; facts: readonly Fact[]; adds?: Promise<ReachAdds>; kind?: string; startOpen?: boolean; words: BlockWords }): React.JSX.Element {
   const w = p.words;
   async function save(form: FormData): Promise<DialogAnswer> {
     const out = new FormData();
@@ -119,7 +119,7 @@ function FactsDialog(p: { label: string; lead?: string; testId: string; facts: r
     return [...out.keys()].length === 0 ? { ok: true } : fromSetting(await saveBusinessFactsAction(out), w);
   }
   return (
-    <EditDialog label={p.label} lead={p.lead ?? null} testId={p.testId} save={save} keep words={w}>
+    <EditDialog label={p.label} lead={p.lead ?? null} testId={p.testId} save={save} keep startOpen={p.startOpen === true} words={w}>
       <div className={BODY}>
         {p.facts.map((fact) => (
           <FactField key={fact.name} fact={fact} {...(p.adds === undefined ? {} : { adds: p.adds })} words={w} />
@@ -153,13 +153,14 @@ export function BasicsDialog(p: { name: string; job: string; place: string; kind
   );
 }
 
-export function ReachDialog(p: { phone: string; address: string; area: string; hours: string; adds: Promise<ReachAdds>; words: BlockWords }): React.JSX.Element {
+export function ReachDialog(p: { phone: string; address: string; area: string; hours: string; adds: Promise<ReachAdds>; startOpen: boolean; words: BlockWords }): React.JSX.Element {
   const w = p.words;
   return (
     <FactsDialog
       label={w["business.reach.title"]}
       lead={w["business.reach.lead"]}
       testId="business-dialog-reach"
+      startOpen={p.startOpen}
       adds={p.adds}
       facts={[
         { name: "phone", label: w["business.reach.phone"], value: p.phone, max: OWN_FACTS.PHONE_CHARS, phone: true },
@@ -234,9 +235,9 @@ function AlsoOnProfile(p: { adds: Promise<readonly string[]>; held: readonly str
   );
 }
 
-function OfferLines(p: { lines: readonly OfferLine[]; adds: Promise<readonly string[]>; title: string; asksPrice: boolean; words: BlockWords }): React.JSX.Element {
+function OfferLines(p: { lines: readonly OfferLine[]; adds: Promise<readonly string[]>; title: string; asksPrice: boolean; startOpen: boolean; words: BlockWords }): React.JSX.Element {
   const w = p.words;
-  const { ids, next, add, remove } = useLines(p.lines.length);
+  const { ids, next, add, remove } = useLines(p.startOpen && p.lines.length === 0 ? 1 : p.lines.length);
   // The names new lines opened on, by line; the last one added takes the focus.
   const [given, setGiven] = useState<Readonly<Record<number, string>>>({});
   const [last, setLast] = useState<number | null>(null);
@@ -303,7 +304,7 @@ function offerChanges(form: FormData, lines: readonly OfferLine[]): OfferChange[
   ];
 }
 
-export function OffersDialog(p: { title: string; lead: string | null; lines: readonly OfferLine[]; adds: Promise<readonly string[]>; asksPrice: boolean; words: BlockWords }): React.JSX.Element {
+export function OffersDialog(p: { title: string; lead: string | null; lines: readonly OfferLine[]; adds: Promise<readonly string[]>; asksPrice: boolean; startOpen: boolean; words: BlockWords }): React.JSX.Element {
   const w = p.words;
   async function save(form: FormData): Promise<DialogAnswer> {
     if (unnamed(form, "name", "price", p.lines.length)) return { ok: false, line: w["business.offer.name.missing"] };
@@ -314,8 +315,8 @@ export function OffersDialog(p: { title: string; lead: string | null; lines: rea
     return changes.length === 0 ? { ok: true } : fromSetting(await saveOffersAction(changes), w);
   }
   return (
-    <EditDialog label={p.title} lead={p.lead} testId="business-dialog-offers" save={save} keep words={w}>
-      <OfferLines lines={p.lines} adds={p.adds} title={p.title} asksPrice={p.asksPrice} words={w} />
+    <EditDialog label={p.title} lead={p.lead} testId="business-dialog-offers" save={save} keep startOpen={p.startOpen} words={w}>
+      <OfferLines startOpen={p.startOpen} lines={p.lines} adds={p.adds} title={p.title} asksPrice={p.asksPrice} words={w} />
     </EditDialog>
   );
 }

@@ -31,6 +31,8 @@ export const SETUP_PATH = "/setup";
 export const APP_PATH = "/app";
 /** Where a homepage's facts are filled in, which is what its setup opens onto. */
 export const BUSINESS_PATH = "/app/business";
+/** Where its customer reads it and puts it live. */
+export const PREVIEW_PATH = "/setup/preview";
 /** The second question of a business with no website: who owns its name. It sends on whoever has nothing to answer there. */
 export const OWNER_PATH = "/setup/owner";
 

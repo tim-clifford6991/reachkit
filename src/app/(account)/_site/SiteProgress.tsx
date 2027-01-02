@@ -22,11 +22,13 @@ const lostWords = () =>
   ]);
 export type LostWords = ReturnType<typeof lostWords>;
 
-function Card(p: { title: string; testId: string; children: React.ReactNode }): React.JSX.Element {
+/** `below`: the screen has a heading of its own. */
+export function Card(p: { below?: true; title: string; testId: string; children: React.ReactNode }): React.JSX.Element {
+  const Title = p.below === true ? "h2" : "h1";
   return (
     <section className="card card-border min-w-0 bg-base-100" data-testid={p.testId}>
       <div className="card-body min-w-0 gap-3 p-4 sm:p-5">
-        <h1 className="text-(length:--h3)">{p.title}</h1>
+        <Title className="text-(length:--h3)">{p.title}</Title>
         {p.children}
       </div>
     </section>

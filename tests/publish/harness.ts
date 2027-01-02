@@ -57,9 +57,10 @@ const UNIQUE_VIOLATION = "23505";
 
 function matches(row: Row, filters: RecordedQuery["filters"]): boolean {
   return filters.every((f) => {
-    // A `meta->>key` filter reads the key inside the column.
-    const [column, key] = f.column.split("->>"), held = row[column!];
-    const value = key === undefined ? held : (held as Record<string, unknown> | null | undefined)?.[key];
+    // A `meta->>key` filter reads the key inside the column, at any depth; a member that is an object is matched by its text.
+    const [column, ...keys] = f.column.split(/->>?/);
+    const held = keys.reduce<unknown>((at, key) => (at as Row | null | undefined)?.[key], row[column!]);
+    const value = keys.length > 0 && typeof held === "object" && held !== null ? JSON.stringify(held) : held;
     switch (f.op) {
       case "eq":
         return value === f.value;

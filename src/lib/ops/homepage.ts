@@ -1,5 +1,5 @@
 // SPEC §5 — our steps for a business with no website: the account is marked once it has paid, its bought name is put on the
-// site, and its homepage goes live once a person has read the preview. The job that buys the name takes `name` itself; by hand
+// site, and its homepage is put live with its customer on a call; alone, they press it themselves. The job that buys the name takes `name` itself; by hand
 // it repairs a name that got stuck, and `another` and `refund` give a customer's answer to one that could not be bought.
 import { z } from "zod";
 import { accountStore } from "@/lib/account/store";
@@ -35,7 +35,7 @@ export async function homepageStep(body: z.infer<typeof HomepageBody>): Promise<
 
   const siteId = held.siteId, home = siteId === null ? null : await readHomepage(siteId);
   if (siteId === null || home === null) return refused("not_started");
-  return body.step === "name" ? name(siteId, userId, home, body) : live(siteId, home.domain);
+  return body.step === "name" ? name(siteId, userId, home, body) : live(siteId);
 }
 
 /** What the customer told us to do about a name that could not be bought. The job does it within a quarter of an hour. */
@@ -110,13 +110,9 @@ async function name(siteId: string, userId: string, held: HomepageSite, body: z.
   return done("name", { siteId, domain });
 }
 
-/** A person has read the preview: the name is served from here on, at once where its record already points at us, else from the hourly check. */
-async function live(siteId: string, domain: string | null): Promise<Answer> {
-  const { attach, heldHost } = await import("@/lib/publish/setup/free-host");
-  const host = await heldHost(siteId);
-  if (domain === null || host === null) return refused("not_named");
-  const { stored, homepage } = await marketOf(siteId);
-  await writeSiteMarket(siteId, { stored: { ...stored, homepage: { ...homepage, approved: true } } });
-  await attach(host.id);
-  return done("live", { siteId, domain, live: (await heldHost(siteId))?.live === true });
+/** On a call where we do it with them: the step their own button takes. */
+async function live(siteId: string): Promise<Answer> {
+  const stand = await (await import("@/lib/site-start/going-live")).putLive(siteId);
+  if (stand?.at === "needs") return refused(`needs_${stand.needs.join("_and_")}`);
+  return stand?.at === "going" || stand?.at === "live" ? done("live", { siteId, domain: stand.name, live: stand.at === "live" }) : refused("not_named");
 }

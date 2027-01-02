@@ -1,7 +1,7 @@
 // The stored half of `homepage.ts`, apart from it so a screen that only asks for a bare name loads no database.
 import { dbAdmin } from "@/lib/db";
 import { homepageOf, type Homepage } from "./homepage";
-import { parseStoredMarket, writeSiteMarket } from "./infer/stored";
+import { addToMarket, parseStoredMarket, writeSiteMarket } from "./infer/stored";
 
 export interface HomepageSite {
   readonly domain: string | null;
@@ -21,4 +21,9 @@ export async function markHomepage(siteId: string): Promise<void> {
   const { data, error } = await dbAdmin().from("sites").select("market").eq("id", siteId).single();
   if (error !== null) throw new Error(`markHomepage: ${error.message}`);
   if (homepageOf(data.market) === null) await writeSiteMarket(siteId, { stored: { ...parseStoredMarket(data.market), homepage: {} } });
+}
+
+/** Its customer, or we on their word, put it live: from here on its name may be served. */
+export async function approveHomepage(siteId: string): Promise<void> {
+  if (!(await addToMarket(siteId, ({ market }) => ({ homepage: { ...homepageOf(market), approved: true } })))) throw new Error("approveHomepage: not stored");
 }

@@ -448,3 +448,38 @@ export function buildNameOwner(a: { name: string; paidOn: string | null }): Site
     ],
   };
 }
+
+const HOME_PAGES = "mail.home.ready.pages" satisfies CopyKey;
+const HOME_HELP = "mail.home.ready.help" satisfies CopyKey;
+const HOME_REASON = "mail.reason.homeReady" satisfies CopyKey;
+
+/** A homepage waits for its customer: ready to read, still waiting after some days, or short of what it cannot stand without. */
+export function buildHomepageWaits(a: { mail: "ready" | "needs" | "waits"; name: string; needs: readonly ("offers" | "reach")[] }): SiteMail {
+  const { mail, name, needs } = a, two = needs.length > 1;
+  const shared: Pick<SiteMail, "preheaderVars" | "reason"> = { preheaderVars: {}, reason: HOME_REASON };
+  if (mail === "needs") {
+    return {
+      ...shared,
+      subject: two ? "mail.home.needs.subject.two" : "mail.home.needs.subject",
+      preheader: "mail.home.needs.preheader",
+      blocks: [
+        { block: "heading", text: two ? "setup.preview.needs.title.two" : "setup.preview.needs.title" },
+        ...needs.map((need) => ({ block: "paragraph", text: `setup.preview.needs.${need}` }) as const),
+        { block: "action", label: "mail.home.needs.action", href: appHref(`/app/business?add=${needs[0]}`), variant: "primary" },
+        { block: "notice", text: HOME_HELP },
+      ],
+    };
+  }
+  return {
+    ...shared,
+    subject: `mail.home.${mail}.subject`,
+    preheader: `mail.home.${mail}.preheader`,
+    blocks: [
+      { block: "heading", text: `mail.home.${mail}.heading` },
+      { block: "paragraph", text: `mail.home.${mail}.body`, ...(mail === "waits" ? { vars: { name } } : {}) },
+      ...(mail === "ready" ? [{ block: "paragraph", text: HOME_PAGES } as const] : []),
+      { block: "action", label: `mail.home.${mail}.action`, href: appHref("/setup/preview"), variant: "primary" },
+      { block: "notice", text: HOME_HELP },
+    ],
+  };
+}

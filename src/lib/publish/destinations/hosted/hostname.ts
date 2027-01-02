@@ -68,6 +68,9 @@ export async function hostnameTaken(a: {
   return isOwnHost(host) || usedElsewhere({ hostname: host, edge: env.HOSTED_EDGE_CNAME_TARGET });
 }
 
+/** A homepage nobody has put live: whoever asks, its name is not put on the domain list, so it can never be served. */
+const waitsForCustomer = async (siteId: string, hostname: string): Promise<boolean> => isBareName(hostname) && (await readHomepage(siteId))?.homepage.approved !== true;
+
 /** Attaches the host and records the domain list's word: attached and verified, and (`askVendor`) the record names this
  *  site, is "live", else "waiting for DNS".
  *  A host already live is not asked about. A pass that could not ask leaves the word standing. At most one call per
@@ -83,8 +86,7 @@ export async function syncHostname(a: {
   const recorded: HostnameState = row?.hostname_state ?? "pending_dns";
   if (recorded === "live" || askedRecently(row?.hostname_checked_at ?? null, now)) return { state: recorded, asked: false };
 
-  // A homepage waits for a person to have read it, so its name is not put on the domain list yet.
-  if (row !== null && isBareName(a.hostname) && (await readHomepage(row.site_id))?.homepage.approved !== true) return { state: recorded, asked: false, hold: { why: "securing" }, dns: { state: "unknown" } };
+  if (row !== null && (await waitsForCustomer(row.site_id, a.hostname))) return { state: recorded, asked: false, hold: { why: "securing" }, dns: { state: "unknown" } };
 
   // A `/setup` press that verified this host is already the vendor's answer, kept rather than lost to a second ask.
   const proof = { siteId: row?.site_id ?? "", since: dateOrNull(row?.created_at) };
@@ -191,6 +193,7 @@ export async function checkHostnameNow(a: {
   destinationId: string | null;
   now?: Date;
 }): Promise<HostnameCheck> {
+  if (await waitsForCustomer(a.siteId, a.hostname)) return { outcome: "could_not_ask" };
   const now = a.now ?? new Date();
   const row = a.destinationId === null ? null : await readHostnameCheck(a.destinationId);
   // An absent, unreadable or future stamp never refuses the founder, as in `askedRecently`.
