@@ -4,8 +4,9 @@
 // `src/lib/account/checkout/**` import.
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { measured } from "@/lib/measure/measured";
-import type { CopyKey, CopyVars } from "@/lib/presentation/copy";
+import type { CopyKey } from "@/lib/presentation/copy";
 import { appHref } from "../../retention/mail";
+import type { CopyVars } from "../../blocks/types";
 import { paidOpening, signInAction, type AccountMail } from "../magic-link";
 
 /** A mail about a customer's own name, with its own footer reason. */
