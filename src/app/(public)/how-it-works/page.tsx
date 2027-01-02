@@ -208,7 +208,7 @@ export default function HowItWorksPage(): React.JSX.Element {
                     ))}
                   {id === "any" ? (
                     <a href="/website-setup" className="link link-primary inline-flex min-h-6 items-center self-start">
-                      {copy("website.lead")}
+                      {copy("landing.hero.website")}
                     </a>
                   ) : null}
                 </div>

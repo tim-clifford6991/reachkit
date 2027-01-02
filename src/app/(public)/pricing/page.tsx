@@ -153,6 +153,9 @@ export default function PricingPage(): React.JSX.Element {
           <Link href="/how-it-works#faq" prefetch={false} className="link link-primary inline-flex min-h-6 items-center self-start justify-self-start">
             {copy("pricing.faq.more")}
           </Link>
+          <Link href="/website-setup" prefetch={false} className="link link-primary inline-flex min-h-6 items-center self-start justify-self-start">
+            {copy("landing.hero.website")}
+          </Link>
         </Section>
 
         <div className={`${INNER} pb-16`}>

@@ -75,8 +75,13 @@ const PLUMBER = Object.freeze({
     area: "Austin and nearby",
     hours: "Monday to Friday 7:00–17:00",
     offers: ["Plumbing repair", "Water heaters", "Drain cleaning"],
-    ask: "Will I know the price before you start?",
   },
+  /** Names it could buy, in whole euros: the first year, then each later one. Read at Vercel on 2027-01-02. */
+  names: [
+    { name: "yourbusiness.com", first: 23, later: 23 },
+    { name: "yourbusiness-austin.com", first: 23, later: 23 },
+    { name: "yourbusiness.shop", first: 6, later: 72 },
+  ],
 });
 
 /** An invented cafe's finished page; `.example` can be no one's address. */
