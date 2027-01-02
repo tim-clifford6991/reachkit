@@ -3,6 +3,7 @@
   "include": ["files", "dependencies", "exports", "types"],
   "entry": [
     "vitest.config.ts",
+    "docs/ops/*.mjs",
     "scripts/*.mjs",
     "scripts/{brand,db-substrate,pass}/*.mjs",
     "scripts/*/run.ts",

@@ -34,7 +34,9 @@
 // also counts the sites the daily tick runs for and divides yesterday's
 // project figure by it. Each run then mails `OWNER_EMAILS` once per billing
 // month at 50%, 80% and 100% of `ACTIVE_CPU_BUDGET_CPU_HOURS_PER_MONTH`, and
-// once when the last three days' mean projects past it.
+// once when the last three days' mean projects past it. The same read keeps
+// the month's CDN requests and transfer, and the names on the project, for the
+// limits `npm run costs` prints.
 //
 // Plain JavaScript: the timer runs it on the box's Node, which has no type
 // stripping.
@@ -131,6 +133,8 @@ export function readCostReport(buckets) {
 const round3 = (value) => Math.round(value * 1000) / 1000;
 const CPU_SKU = /active.?cpu|fluid.?cpu|cpu.?duration/i;
 const INVOCATION_SKU = /invocation/i;
+const REQUEST_SKU = /cdn requests$/i;
+const TRANSFER_SKU = /fast data transfer$/i;
 
 /** A CPU quantity in CPU-seconds; `undefined` for a unit not known here. */
 function toCpuSeconds(quantity, unit) {
@@ -155,8 +159,8 @@ const add = (bucket, key, value) => {
   bucket[key] = round3((bucket[key] ?? 0) + value);
 };
 
-/** Vercel's FOCUS charges (JSONL) as Active CPU-seconds and invocations by
- *  UTC day, team-wide and for `projectId`. A day with no row is not a key,
+/** Vercel's FOCUS charges (JSONL) as Active CPU-seconds, invocations, CDN
+ *  requests and gigabytes sent by UTC day, team-wide, and CPU for `projectId`. A day with no row is not a key,
  *  and a field no row fed is not set: neither is ever read as 0. A CPU row
  *  in a unit not known here fails the read rather than miscount it.
  *  @returns {Record<string, import("./costs/report").VercelFigures>} */
@@ -182,6 +186,12 @@ export function readCharges(jsonl, projectId = VERCEL_PROJECT) {
     } else if (INVOCATION_SKU.test(sku)) {
       days[day] ??= {};
       add(days[day], "invocations", quantity);
+    } else if (REQUEST_SKU.test(sku)) {
+      days[day] ??= {};
+      add(days[day], "requests", quantity);
+    } else if (TRANSFER_SKU.test(sku) && /^(gigabytes?|gb)$/i.test(String(row.ConsumedUnit))) {
+      days[day] ??= {};
+      add(days[day], "transferGb", quantity);
     }
   }
   return days;
@@ -222,6 +232,29 @@ async function vercel(keys, now) {
     throw new Error(`HTTP ${response.status}${code === "" ? "" : ` ${code}`}`);
   }
   return vercelReading(readCharges(text), now);
+}
+
+/** The names on the project, and the most added in one clock hour of the last seven days. */
+async function projectNames(keys, now) {
+  const perHour = {};
+  let count = 0;
+  let until;
+  do {
+    const url = new URL(`https://api.vercel.com/v9/projects/${VERCEL_PROJECT}/domains`);
+    url.searchParams.set("teamId", VERCEL_TEAM);
+    url.searchParams.set("limit", "100");
+    if (until !== undefined) url.searchParams.set("until", String(until));
+    const body = await getJson(url, { Authorization: `Bearer ${keys.VERCEL_TOKEN}` });
+    if (!Array.isArray(body?.domains)) throw new Error("the answer carries no names");
+    count += body.domains.length;
+    for (const { createdAt } of body.domains) {
+      if (createdAt < now.getTime() - 7 * DAY_MS) continue;
+      const hour = Math.floor(createdAt / (60 * 60 * 1000));
+      perHour[hour] = (perHour[hour] ?? 0) + 1;
+    }
+    until = body.pagination?.next ?? undefined;
+  } while (until !== undefined);
+  return { count, addedPeakHour: Math.max(0, ...Object.values(perHour)) };
 }
 
 /** How many sites the daily tick runs for, as the service role counts them. */
@@ -297,6 +330,13 @@ export async function takeSnapshot(keys, now = new Date()) {
     }
   } else {
     problems.push("Vercel: no CLI token");
+  }
+  if (row.vercel !== undefined) {
+    try {
+      row.vercel.names = await projectNames(keys, now);
+    } catch (error) {
+      problems.push(`Vercel's names could not be counted: ${String(error?.message ?? error)}`);
+    }
   }
   if (row.vercel !== undefined && keys.SUPABASE_URL !== undefined && keys.SUPABASE_SERVICE_ROLE_KEY !== undefined) {
     try {

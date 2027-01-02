@@ -72,6 +72,8 @@ export interface VercelFigures {
   cpuSeconds?: number;
   projectCpuSeconds?: number;
   invocations?: number;
+  requests?: number;
+  transferGb?: number;
 }
 
 export interface VercelReading {
@@ -80,6 +82,7 @@ export interface VercelReading {
   monthToDate: VercelFigures;
   sitesOnAutopilot?: number;
   cpuSecondsPerSite?: number;
+  names?: { count: number; addedPeakHour: number };
 }
 
 /** Active CPU from the latest reading that holds one; `null` where none does. */
@@ -96,6 +99,7 @@ export interface VercelCpu {
   budgetSeconds: number;
   sitesOnAutopilot?: number;
   cpuSecondsPerSite?: number;
+  names?: VercelReading["names"];
 }
 
 export interface VendorDay {
@@ -193,7 +197,7 @@ function gapOf(billed: number | null, recorded: number): VendorDay["gap"] {
 function vercelCpu(snapshots: readonly Snapshot[], today: string): VercelCpu | null {
   const latest = snapshots.filter((s) => s.vercel !== undefined).at(-1);
   if (latest?.vercel === undefined) return null;
-  const { days, month, monthToDate, sitesOnAutopilot, cpuSecondsPerSite } = latest.vercel;
+  const { days, month, monthToDate, sitesOnAutopilot, cpuSecondsPerSite, names } = latest.vercel;
   const back = (n: number): string => new Date(startOf(today) - n * DAY_MS).toISOString().slice(0, 10);
   const week = [1, 2, 3, 4, 5, 6, 7].map((n) => days[back(n)]?.cpuSeconds).filter((v): v is number => v !== undefined);
   return {
@@ -206,6 +210,7 @@ function vercelCpu(snapshots: readonly Snapshot[], today: string): VercelCpu | n
     budgetSeconds: ACTIVE_CPU_BUDGET_CPU_HOURS_PER_MONTH * 3600,
     ...(sitesOnAutopilot === undefined ? {} : { sitesOnAutopilot }),
     ...(cpuSecondsPerSite === undefined ? {} : { cpuSecondsPerSite }),
+    ...(names === undefined ? {} : { names }),
   };
 }
 
@@ -302,6 +307,25 @@ export function renderVercel(cpu: VercelCpu | null): string[] {
   ];
 }
 
+/** What the Vercel team and project hold before something has to be raised (`docs/RUNBOOK.md` §8, *Limits*). */
+const LIMITS = { requests: 1_000_000, transferGb: 1_000, names: 100_000, namesAnHour: 120 };
+const LIMIT_WARN = 0.75;
+
+/** Each limit against its latest reading; one not read says so, never 0. */
+function renderLimits(cpu: VercelCpu | null): string[] {
+  const line = (name: string, used: number | undefined, limit: number, unit = ""): string =>
+    used === undefined
+      ? `  ${name}: ${NOT_MEASURED}`
+      : `  ${used >= limit * LIMIT_WARN ? "WARNING: " : ""}${name}: ${used.toLocaleString("en", { maximumFractionDigits: 1 })}${unit} of ${limit.toLocaleString("en")}${unit}${share(used, limit)}`;
+  return [
+    `Vercel limits${cpu === null ? "" : `, ${cpu.month} to date, team-wide (read ${cpu.at})`}`,
+    line("Requests", cpu?.monthToDate?.requests, LIMITS.requests),
+    line("Transfer", cpu?.monthToDate?.transferGb, LIMITS.transferGb, " GB"),
+    line("Names on the project", cpu?.names?.count, LIMITS.names),
+    line("Most names added in one hour, last 7 days", cpu?.names?.addedPeakHour, LIMITS.namesAnHour),
+  ];
+}
+
 /** What `npm run costs` prints. */
 export function render(report: CostsReport): string {
   const { today } = report;
@@ -347,7 +371,7 @@ export function render(report: CostsReport): string {
     ];
     lines.push(`  ${day.day.padEnd(11)} ${cell(day.dataforseo)} ${cell(day.ai)} ${both(day.judgedCents)}${notes.length === 0 ? "" : `  ${notes.join("; ")}`}`);
   }
-  lines.push("", ...renderVercel(report.vercel));
+  lines.push("", ...renderVercel(report.vercel), "", ...renderLimits(report.vercel));
   return lines.join("\n");
 }
 
