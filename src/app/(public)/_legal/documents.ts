@@ -9,7 +9,7 @@
 // document is a fourth entry here and a four-line `page.tsx`, and there is
 // no branch in the renderer to extend.
 import { Ban, Cookie, Database, Download, type LucideIcon } from "lucide-react";
-import { ERASURE_DAYS } from "@/lib/config/constants";
+import { ERASURE_DAYS, NAME_YEAR } from "@/lib/config/constants";
 import { LADDER_SLOTS } from "@/lib/account/offer/launch";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 
@@ -65,7 +65,7 @@ export const TERMS: LegalDocument = Object.freeze({
   title: "legal.terms.title",
   updated: "turn.legal.updated",
   body: "legal.terms.body",
-  vars: Object.freeze({ ...LADDER_SLOTS, service: copy("turn.terms.service"), free: copy("turn.terms.free"), live: ` ${copy("legal.terms.live.body")}`, use: ` ${copy("turn.terms.use")}` }),
+  vars: Object.freeze({ ...LADDER_SLOTS, days: String(NAME_YEAR.windowDays), service: copy("turn.terms.service"), free: copy("turn.terms.free"), live: ` ${copy("legal.terms.live.body")}`, use: ` ${copy("turn.terms.use")}` }),
   path: "/terms",
 });
 
