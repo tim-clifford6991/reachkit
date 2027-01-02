@@ -486,7 +486,8 @@ non-2xx or timeout as down, so the 402 of a Vercel soft-block (2026-11-07), the 
 of a Spend Management pause and the 503 of stale jobs (2026-11-09) or a failed `account/daily` all alert.
 
 **The website alarm.** `rk-health-watch.timer` runs `/root/ops/reachkit/bin/health-watch.sh` on the box, which is outside
-Vercel, every 5 minutes. It opens `reachkit.app`, `/api/health`, one customer's homepage, their sitemap and the newest article on it.
+Vercel, every 5 minutes. It opens `reachkit.app`, `/api/health`, one customer's homepage, the newest article their sitemap names,
+and a search of their article list (`?q=`), which is never cached and so fails when the database does.
 After two failed rounds it tells the coordinator's session, and again every 6 hours; its log is
 `/root/ops/reachkit/log/health-watch.log`. The website is the name in `state/health-watch.site`, or our own
 `content.reachkit.app` while that file is missing. Write the first customer's name there once their homepage and an article
@@ -1016,7 +1017,8 @@ month for Vercel, Supabase, the job platform and Resend with no figure; a figure
 ### Limits
 
 All customers' websites run in one Vercel project and one database. `npm run costs` prints the Vercel rows
-and warns at 75%; the daily check reads the database rows; the weekly review reports them all.
+and warns at 75%; the daily check reads the database size; the weekly review reports both. Nothing reads the connections yet:
+`select count(*), current_setting('max_connections') from pg_stat_activity where backend_type = 'client backend';` in the SQL editor does.
 
 | Limit | Now | Raise at | How |
 |---|---|---|---|

@@ -10,10 +10,13 @@ PANE_FILE=$STATE/coordinator.pane
 FAILS_FILE=$STATE/health-watch.fails
 # The watched website's name. Our own pages are served the same way, and stand in until a customer's is named.
 site=$(cat "$STATE/health-watch.site" 2>/dev/null || echo content.reachkit.app)
-URLS="https://reachkit.app/ https://reachkit.app/api/health https://$site/"
+# A search of its article list is never cached, so it fails when the database does; every other page may be a stored copy.
+# The list is at the root, or at /guides on a bare name, whose root is the homepage.
+case "$site" in *.*.*) list=/ ;; *) list=/guides ;; esac
+URLS="https://reachkit.app/ https://reachkit.app/api/health https://$site/ https://$site$list?q=health"
 now=$(date -u +%Y-%m-%dT%H:%MZ)
 bad=""
-# The sitemap is read from the database on every request, so it fails when the database does; a page's copy may not.
+# The sitemap only names the article to open.
 article=$(curl -sS -m 20 "https://$site/sitemap.xml" 2>/dev/null | grep -oE "https://$site/[^<]+" | grep -vxF "https://$site/guides" | head -1)
 if [ -n "$article" ]; then URLS="$URLS $article"; else bad=" https://$site/sitemap.xml=no article"; fi
 for u in $URLS; do
