@@ -1,4 +1,5 @@
 // A website's name and its money: what is offered, what one checkout sells, and what a payment leaves, however often it is delivered.
+import dns from "node:dns";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { fakeDb } from "../publish/harness";
@@ -15,8 +16,6 @@ const offers = new Map<string, Offer>();
 const asked = vi.fn(async (names: readonly string[]) => new Map(names.map((name) => [name, offers.get(name) ?? "taken"])));
 const verification = vi.fn();
 vi.mock(import("@/lib/vendors/vercel/registrar"), async (original) => ({ ...(await original()), nameOffers: asked as never, contactVerification: verification }));
-const dns = { publicRecordOf: vi.fn(), nameserversOf: vi.fn() };
-vi.mock(import("@/lib/egress"), async (original) => ({ ...(await original()), ...dns }));
 
 const { checkTyped, forgetStarts, mailStart, namesOf, openStart, payFor, readStart, takeInstead } = await import("@/lib/site-start");
 const { checkConfirmation, confirmationsOpen, nameChosen } = await import("@/lib/account/billing");
@@ -175,8 +174,7 @@ it("an unconfirmed email is mailed about once on each of its days and once when 
   billing.users.push(account({ id: "u1", email: "anna@example.com" }));
   db.seed("name_orders", [{ id: "n1", user_id: "u1", name: STEADY, state: "registered", order_id: "ord_1", confirmed_at: null, offline_at: null }]);
   verification.mockResolvedValue({ email: "anna@example.com", by: new Date(AT.getTime() + 15 * DAY_MS) });
-  dns.nameserversOf.mockResolvedValue(null);
-  dns.publicRecordOf.mockResolvedValue({ kind: "none" });
+  const ns = vi.spyOn(dns.promises, "resolveNs"), answers = (code: string) => ns.mockRejectedValue(Object.assign(new Error(code), { code }));
   const day = async (days: number) => {
     vi.setSystemTime(new Date(AT.getTime() + days * DAY_MS));
     for (const id of await confirmationsOpen()) await checkConfirmation(id, new Date());
@@ -190,10 +188,16 @@ it("an unconfirmed email is mailed about once on each of its days and once when 
   expect([await day(14), JSON.stringify(sendCalls).includes("name-order.unconfirmed")]).toEqual([[first, first, last], true]);
   verification.mockRejectedValueOnce(new Error("no answer"));
   await expect(day(15)).rejects.toThrow("no answer");
-  expect([order()!.offline_at, order()!.confirmed_at]).toEqual([null, null]);
+  // Nobody could say, or the name is there without an address: it is not off, and nothing is said.
+  for (const code of ["ETIMEOUT", "ESERVFAIL", "ENODATA"]) {
+    answers(code);
+    expect([await day(15), order()!.offline_at, order()!.confirmed_at]).toEqual([[first, first, last], null, null]);
+  }
+  answers("ENOTFOUND");
   for (const days of [15, 15, 16]) await day(days);
-  expect([await day(16), order()!.offline_at]).not.toContain(null);
+  answers("ETIMEOUT");
+  expect([await day(16), order()!.offline_at === null]).toEqual([[first, first, last, hold], false]);
   verification.mockResolvedValue("confirmed");
-  dns.publicRecordOf.mockResolvedValue({ kind: "addresses", address: "192.0.2.1" });
+  ns.mockResolvedValue(["ns1.vercel-dns.com"]);
   expect([await day(17), order()!.offline_at, order()!.confirm_email]).toEqual([[first, first, last, hold], null, null]);
 });

@@ -3,7 +3,7 @@
 import { NAME_CONFIRM } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
-import { nameserversOf, publicRecordOf } from "@/lib/egress";
+import { nameInDns } from "@/lib/egress";
 import { reportIncident, tellOnce } from "@/lib/mail/ops/incident";
 import { buildNameConfirm, buildNameHold } from "@/lib/mail/templates/account";
 import { formatDate } from "@/lib/presentation/format";
@@ -55,12 +55,6 @@ export async function readConfirmation(order: { readonly id: string; readonly na
   return said;
 }
 
-/** Whether public DNS has lost the name; `null` where it could not say. A name with nameservers is on, whatever it answers. */
-async function switchedOff(name: string): Promise<boolean | null> {
-  const record = await publicRecordOf(name);
-  return record === null ? null : record.kind === "none" && (await nameserversOf(name)) === null;
-}
-
 const dayOf = (at: number): number => Math.floor(at / DAY_MS);
 
 /** One name's day: its state read and kept, then at most one mail to its customer, and from the last reminder on one to us. */
@@ -76,11 +70,11 @@ export async function checkConfirmation(id: string, now: Date): Promise<Settled>
   const said = await readConfirmation(order), { name } = order, open = typeof said === "string" ? null : said;
   if (said === "soon") return DONE;
   let offline = order.offline_at !== null;
-  // Vercel's answer holds no word for a name on hold: it is one past its last day that no longer resolves.
+  // Vercel's answer holds no word for a name on hold: it is one past its last day that public DNS no longer knows. A failed read changes nothing.
   if (offline || (open !== null && open.by <= now)) {
-    const off = await switchedOff(name);
-    if (off !== null && off !== offline) await keep(id, { offline_at: off ? now.toISOString() : null });
-    offline = off ?? offline;
+    const known = await nameInDns(name);
+    if (known === offline) await keep(id, { offline_at: known ? null : now.toISOString() });
+    if (known !== null) offline = !known;
   }
   // Counted back from the registrar's own last day, which moves when the address is corrected.
   const day = open === null ? 0 : dayOf(now.getTime()) - dayOf(open.by.getTime()) + NAME_CONFIRM.days, last = NAME_CONFIRM.mailDays.at(-1)!;
