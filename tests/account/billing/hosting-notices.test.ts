@@ -266,7 +266,7 @@ describe("SPEC §3 — a customer's own name, one year at a time", () => {
     vi.setSystemTime(TONIGHT);
     [invoices, did, refusal, refundError, stripeDown] = [[], [], null, null, false];
     subscription = subscriptionDouble({ id: "sub_1", customer: "cus_1", periodEnd: new Date("2027-12-20T00:00:00Z") });
-    db.seed("sites", [{ id: "s1", user_id: "u1", domain: NAME, "market->homepage": {} }, { id: "s2", user_id: "u2", domain: "reachkit.app", "market->homepage": null }]);
+    db.seed("sites", [{ id: "s1", user_id: "u1", domain: NAME, market: { homepage: {} } }, { id: "s2", user_id: "u2", domain: "reachkit.app", market: null }]);
     state.users.push(account({ id: "u1", email: "anna@example.com", stripe_customer_id: "cus_1", stripe_subscription_id: "sub_1" }));
     setStripe(stripe as never);
     registrar.teamNames.mockReset().mockResolvedValue([{ name: NAME, expiresAt: EXPIRES, autoRenews: false }, { name: "reachkit.app", expiresAt: EXPIRES, autoRenews: true }]);
