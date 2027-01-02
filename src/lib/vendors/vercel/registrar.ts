@@ -41,16 +41,18 @@ export interface NameOffer {
   readonly nextUsd: number;
 }
 
+type Offered = NameOffer | "taken" | "dear";
+
 /** Each name's price for one year, in one search. `taken` is also Vercel's answer where it could not tell; `dear` is a premium name, or one not sold by the single year. Buys nothing. */
-export async function nameOffers(names: readonly string[]): Promise<ReadonlyMap<string, NameOffer | "taken" | "dear">> {
+export async function nameOffers(names: readonly string[]): Promise<ReadonlyMap<string, Offered>> {
   const { results } = (await read("/v1/registrar/domains/search", { domains: names })) as {
     results: { domain: string; available: boolean; years?: number; price?: number; renewalPrice?: number; premium?: boolean }[];
   };
   return new Map(
-    results.map((found) => {
-      if (found.available !== true) return [found.domain, "taken"] as const;
+    results.map((found): [string, Offered] => {
+      if (found.available !== true) return [found.domain, "taken"];
       const usd = Number(found.price), nextUsd = Number(found.renewalPrice);
-      return [found.domain, found.premium === false && found.years === 1 && usd > 0 && nextUsd > 0 ? { usd, nextUsd } : "dear"] as const;
+      return [found.domain, found.premium === false && found.years === 1 && usd > 0 && nextUsd > 0 ? { usd, nextUsd } : "dear"];
     })
   );
 }

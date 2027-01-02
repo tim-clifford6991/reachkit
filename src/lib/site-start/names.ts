@@ -13,7 +13,7 @@ const wordsOf = (text: string, and: string): string[] => text.replace(/&|\+/g, `
 
 const SOLD: ReadonlySet<string> = new Set(NAME_ENDINGS);
 
-/** The exact names looked up for a business, the likeliest first: its own, then with its town, in the endings we sell. */
+/** The exact names looked up for a business, the likeliest first: its own, then with its town, each in the best-known ending before any in the next. */
 export function namesFor(a: { business: string; place: string | null; language: string }): readonly string[] {
   const and = a.language === "de" ? "und" : "and";
   const own = wordsOf(a.business.replace(LEGAL, " "), and), business = own.length === 0 ? wordsOf(a.business, and) : own;
@@ -22,7 +22,7 @@ export function namesFor(a: { business: string; place: string | null; language: 
   const stems = [name, ...(town === "" || name.includes(town) ? [] : [`${name}-${town}`, `${name}${town}`]), business.join("-")].filter((stem) => LABEL.test(stem));
   // `.cafe` is offered to a café alone; anyone may still type it.
   const endings = NAME_ENDINGS.filter((ending) => ending !== "cafe" || /cafe|coffee|kaffee/.test(name));
-  return [...new Set(stems.flatMap((stem) => endings.map((ending) => `${stem}.${ending}`)))];
+  return [...new Set(endings.flatMap((ending) => stems.map((stem) => `${stem}.${ending}`)))];
 }
 
 /** A typed name as the exact names to look up: itself, or each ending we sell where it has none. */

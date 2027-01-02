@@ -76,7 +76,8 @@ export async function siteRefusal(email: string): Promise<SiteRefusal | null> {
 
 export async function openStart(a: { email: string; business: string; locale: Locale; place: string | null }): Promise<string> {
   const { email, business, place, locale } = a;
-  return held("open", await dbAdmin().from("site_starts").insert({ email: normaliseAddress(email), business, place, country: locale.country, language: locale.language }).select("id").single()).id;
+  const row = { email: normaliseAddress(email), business, place, country: locale.country, language: locale.language };
+  return held("open", await dbAdmin().from("site_starts").insert(row).select("id"))[0]!.id;
 }
 
 /** The one mail of a start: its link, or, for an address that has an account, the way to sign in. The screen says nothing of which. */
@@ -89,9 +90,10 @@ export async function mailStart(a: { id: string; email: string; business: string
 }
 
 type Looked = NameChoice | "taken" | "dear";
+type Priced = { readonly said: Looked; readonly usd: number; readonly nextUsd: number };
 
 /** What each exact name costs, in one search that buys nothing. One somebody else has paid for is taken, though the registry has not heard of it yet. */
-async function look(names: readonly string[]): Promise<ReadonlyMap<string, { said: Looked; usd: number; nextUsd: number }>> {
+async function look(names: readonly string[]): Promise<ReadonlyMap<string, Priced>> {
   const [{ nameYearEuros }, offers, paid] = await Promise.all([
     import("@/lib/account/billing"),
     nameOffers(names),
@@ -99,11 +101,11 @@ async function look(names: readonly string[]): Promise<ReadonlyMap<string, { sai
   ]);
   const gone = new Set(held("look", paid).map(({ name }) => name));
   return new Map(
-    names.map((name) => {
+    names.map((name): [string, Priced] => {
       const offer = gone.has(name) ? "taken" : (offers.get(name) ?? "taken");
-      if (typeof offer === "string") return [name, { said: offer, usd: 0, nextUsd: 0 }] as const;
+      if (typeof offer === "string") return [name, { said: offer, usd: 0, nextUsd: 0 }];
       const first = nameYearEuros(offer.usd), later = nameYearEuros(offer.nextUsd);
-      return [name, { said: first === null || later === null ? "dear" : { name, first, later }, ...offer }] as const;
+      return [name, { said: first === null || later === null ? "dear" : { name, first, later }, ...offer }];
     })
   );
 }

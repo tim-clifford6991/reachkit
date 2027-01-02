@@ -115,7 +115,7 @@ async function forgetOnRequest(body: { email: string; confirm?: boolean | undefi
 }
 
 /** The link of a website we start for a business on a call: they choose the name and pay on the same screens as anyone. */
-async function startSite(body: { email: string; business: string; country: string; language: string; place?: string | undefined }): Promise<Answer> {
+async function startSite(body: { kind: "checkout"; email: string; business: string; country: string; language: string; place?: string | undefined }): Promise<Answer> {
   const locale = localeOf(body.country, body.language);
   if (locale === null) return { status: 400, body: { error: "bad_body" } };
   const { openStart, siteRefusal, startPath } = await import("@/lib/site-start");
