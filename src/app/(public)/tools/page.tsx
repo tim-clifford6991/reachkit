@@ -111,7 +111,7 @@ const CARDS: Readonly<Record<ToolSlug, { icon: typeof Search; Example: () => Rea
   },
   "what-chatgpt-says-about-my-business": {
     icon: MessageCircle,
-    Example: () => <p className="rounded-box border-base-300 bg-base-100 line-clamp-4 border p-3 text-sm" data-example>{EXAMPLE_SAID.text}</p>,
+    Example: () => <p className="rounded-box border-base-300 bg-base-100 border p-3 text-sm" data-example>{EXAMPLE_SAID.text.split("\n")[0]}</p>,
   },
   "on-page-check": { icon: ListChecks, Example: OnPageExample },
   "meta-preview": { icon: Eye, Example: () => <GoogleResult tags={EXAMPLE_META} /> },
