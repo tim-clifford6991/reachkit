@@ -176,7 +176,7 @@ function Providers(p: { list: Extract<Block, { kind: "list" }> }): React.JSX.Ele
             const job = inlineText(named ? rest : item).replace(/^\s*—\s*/, "");
             return (
               <tr key={name || job}>
-                <th scope="row" className="align-top whitespace-nowrap">
+                <th scope="row" className="align-top">
                   {name}
                 </th>
                 <td>{job}</td>
