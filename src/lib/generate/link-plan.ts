@@ -1,4 +1,4 @@
-// SPEC §7 *A live page changes five ways only*: which live page of ours links which, planned each day over every live
+// SPEC §7 *A live page changes in these ways only*: which live page of ours links which, planned each day over every live
 // page, so one that found no neighbour the day it went live finds one later. The page with the fewest links in goes
 // first; it is linked from the nearest page whose words already name it, else, while it is short of links, from the
 // nearest page whose See also list has room. A page neither can link waits, and takes none of the run's places. A run

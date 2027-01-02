@@ -1,4 +1,4 @@
-// SPEC §7 *A live page changes five ways only*: ReachKit's own live pages, and the refresh of one. A page is ReachKit's
+// SPEC §7 *A live page changes in these ways only*: ReachKit's own live pages, and the refresh of one. A page is ReachKit's
 // own where a publication's row planned a new page; its refresh is a `refresh_page` at the same address for the same
 // search, carrying that row's volume, band, fit and acceptance test. Causes:
 //   link    another live page is near and not linked (`generate/link-plan.ts`);
