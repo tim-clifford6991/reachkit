@@ -131,16 +131,6 @@ export const EN: LanguagePack = {
   credits: new RegExp(CREDITS, "iu"),
   businessHeading: (name) => `How ${name} does it`,
   madeUp: "An example with made-up names and results, to show how it is filled in:",
-  ownData: {
-    answers(date, count, total, counted, named) {
-      const none = total === 1 ? "no AI answer" : total === 2 ? "neither AI answer" : `none of the ${total} AI answers`;
-      const all = total === 1 ? "the one AI answer" : total === 2 ? "both AI answers" : `all ${total} AI answers`;
-      return `In our measurements on ${date}, ${counted ? `${count} of ${total} AI answers` : count === 0 ? none : all} on this subject named ${named ?? "a competitor"}.`;
-    },
-    ranked: (date, url, position) => `In our measurements on ${date}, our page ${url} was at position ${position} in Google's results for a search on this subject.`,
-    answersSource: (date) => `Our own measurements of AI answers, ${date}`,
-    rankedSource: (date) => `Our own measurements of Google's results, ${date}`,
-  },
   backReferences: ["this", "these", "that", "those", "they", "it", "as mentioned", "also", "the same"],
   pointsBack: /^(?:\p{L}+ ){0,3}(?:each|all|any|both|either|neither|none|some|most) of (?:these|them|those(?! (?:who|that|which|with)))(?!\p{L})/iu,
   subjectBefore: /^(?:its|their|he|she|his|her)(?!\p{L})/iu,

@@ -47,11 +47,6 @@ export const PAGE_COPY_DE = {
   "body.table.label": "Tabelle – seitlich scrollen, um alle Spalten zu sehen",
   "body.guides.heading": "Weitere Ratgeber von {publisher}",
 
-  // Facts from the site's own measurement
-  "fact.report.answers": "Am {date} nannten KI-Antworten {domain} bei {count} von {total} Käuferfragen, die sie in der Messung von ReachKit beantworteten.",
-  "fact.report.rival": "Am {date} zitierten KI-Antworten {rival} bei {count} von {total} Käuferfragen, die sie in der Messung von {domain} durch ReachKit beantworteten.",
-  "fact.report.method": "Für die Messung von {domain} am {date} hat ReachKit die zehn obersten Google-Ergebnisse und die Antworten von {engines} gelesen; Perplexity wird nicht gemessen.",
-
   // The homepage we keep for a business with no website
   "hosted.home.title": "{publisher} in {place}",
   "hosted.home.reach": "So erreichen Sie uns",

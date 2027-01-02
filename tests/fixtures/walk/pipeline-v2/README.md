@@ -5,13 +5,12 @@ The proof of SPEC §7 D41–D43 (#1252), for the owner's read. Each page was wri
 from the site's production export (`scripts/page/snapshot/reachkit.app.json`). Beside each page is
 the context pack it was written from (`<type>.pack.json`).
 
-**Five of the seven types passed every check on 2026-10-04; current insights passed the same day once it read a news search (#1259). The listicle did not, and is not papered over.**
+**Four of the six types passed every check on 2026-10-04; current insights passed the same day once it read a news search (#1259). The listicle did not, and is not papered over.**
 
 | Type | Topic | Outcome | Words | Calls | Cost of the kept run |
 |---|---|---|---|---|---|
 | Documentation | what is the discoverability score | passed, after its one fix call | 864 | write, fix | 12.08¢ |
 | How-to | how to get your business named in ai answers | passed, after its one fix call | 1,337 | 2 research, write, fix | 11.48¢ |
-| Research | ai answer visibility statistics | passed as written (two figures linked in code) | 1,065 | write | 4.67¢ |
 | Q&A | why does chatgpt recommend my competitors | passed as written | 896 | 2 research, write | 5.55¢ |
 | Update | the live page *Best answer engine optimization services for AI visibility* | passed as written | 584 | 2 research, write | 5.37¢ |
 | Listicle | best ai visibility tools for small businesses | **stopped**: `required_blocks` (table) | 1,314 | 2 research, write, fit, fix, fit | 13.28¢ |

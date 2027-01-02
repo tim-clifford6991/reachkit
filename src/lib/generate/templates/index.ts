@@ -10,7 +10,6 @@ import { listicle } from "./listicle";
 import { offering } from "./offering";
 import { pair } from "./pair";
 import { ideas, qa } from "./qa";
-import { research } from "./research";
 import type { ContextPack } from "../pipeline/pack";
 import type { Template, TemplateWords } from "./types";
 
@@ -20,7 +19,6 @@ export const TEMPLATES: Readonly<Record<WrittenType, Template>> = Object.freeze(
   listicle,
   how_to: howTo,
   documentation,
-  research,
   qa,
   insights,
   offering,

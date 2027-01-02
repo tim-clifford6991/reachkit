@@ -2,31 +2,6 @@
 // measured that no source states is stopped by `traceable_numerals` (`./brief.ts`), never by matching the report's counts.
 import { REGISTER_FLOOR } from "@/lib/config/constants";
 
-// SPEC §7: the site's own measurements are stated only on a research page. A measurement is a pair
-// — "4 of the 12", "18 out of 100", "18/100", "4 von 12" — or a score ("a Visibility Score of 18"),
-// and it is matched as that shape, never as a bare number: a register of every number the report
-// holds read "24-hour" as a leak.
-const PAIR_RE = /(?<![\p{L}\d.,])(\d[\d,]*)\s*(?:\/|out of|of(?: the)?|von(?: den)?)\s*(\d[\d,]*)(?![\d])/giu;
-const SCORE_RE = /\bscore\p{L}*\s+(?:of\s+|von\s+)?(\d+)(?![\d])/giu;
-
-const whole = (raw: string): string => String(Number(raw.replace(/,/g, "")));
-
-/** The measurements a text states, each as `count/total`. A score is out of
- *  100. */
-export function measurementsIn(text: string): Array<{ raw: string; key: string }> {
-  const out: Array<{ raw: string; key: string }> = [];
-  for (const match of text.matchAll(PAIR_RE)) out.push({ raw: match[0], key: `${whole(match[1]!)}/${whole(match[2]!)}` });
-  for (const match of text.matchAll(SCORE_RE)) out.push({ raw: match[0], key: `${whole(match[1]!)}/100` });
-  return out;
-}
-
-/** The first of `own` — measurements read off the site's report — that a
- *  sentence states, or `null`. */
-export function ownMeasurementIn(sentence: string, own: ReadonlySet<string>): string | null {
-  if (own.size === 0) return null;
-  return measurementsIn(sentence).find((each) => own.has(each.key))?.raw ?? null;
-}
-
 // A figure read the way its page's language writes it. "$1,597", "1597" and "1.597 €" are one
 // number; so are "5" and "five". The separators are `Intl`'s for the language, and a figure whose
 // separators each stand before three digits is also read with them as grouping — a page in one

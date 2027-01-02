@@ -202,19 +202,6 @@ export const DE: LanguagePack = {
   credits: new RegExp(CREDITS, "iu"),
   businessHeading: (name) => `So macht es ${name}`,
   madeUp: "Ein Beispiel mit erfundenen Namen und Ergebnissen, das zeigt, wie es ausgefüllt wird:",
-  ownData: {
-    answers(date, count, total, counted, named) {
-      const [who, one] = counted
-        ? [`${count} von ${total} KI-Antworten`, count === 1]
-        : count === 0
-          ? [total === 1 ? "keine KI-Antwort" : `keine der ${total} KI-Antworten`, true]
-          : [total === 1 ? "die eine KI-Antwort" : total === 2 ? "beide KI-Antworten" : `alle ${total} KI-Antworten`, total === 1];
-      return `In unseren Messungen am ${date} ${one ? "nannte" : "nannten"} ${who} zu diesem Thema ${named ?? "einen Wettbewerber"}.`;
-    },
-    ranked: (date, url, position) => `In unseren Messungen am ${date} stand unsere Seite ${url} in den Google-Ergebnissen für eine Suche zu diesem Thema auf Position ${position}.`,
-    answersSource: (date) => `Unsere eigenen Messungen von KI-Antworten, ${date}`,
-    rankedSource: (date) => `Unsere eigenen Messungen der Google-Ergebnisse, ${date}`,
-  },
   ownVoice: /\b(?:[Ww]ir|[Uu]ns(?:er|ere|erem|eren|erer|eres)?)\b/,
   backReferences: ["dies", "diese", "dieser", "dieses", "das ist", "das heißt", "das bedeutet", "das macht", "damit", "dadurch", "es", "wie erwähnt", "auch", "derselbe", "dieselbe", "dasselbe"],
   pointsBack: /^(?:\p{L}+ ){0,4}(?:jede[mnrs]?|alle[ns]?|beide[ns]?|keine[mnrs]?) (?:davon|dieser|von (?:diesen|ihnen))(?!\p{L})/iu,

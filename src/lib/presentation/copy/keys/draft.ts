@@ -252,12 +252,6 @@ export const DRAFT_COPY = Object.freeze({
   // SPEC §7: the row of the product an alternatives page lists alternatives to.
   // It is compared against and is not counted.
   "body.table.baseline": "{name} (for comparison)",
-  // The report's measurements, stated as facts a page may quote (SPEC §7). Each
-  // is composed from stored figures only and is sourced to the report's own
-  // address.
-  "fact.report.answers": "On {date}, AI answers mentioned {domain} for {count} of the {total} buyer searches they answered in ReachKit's measurement.",
-  "fact.report.rival": "On {date}, AI answers linked to {rival} for {count} of the {total} buyer searches they answered in ReachKit's measurement of {domain}.",
-  "fact.report.method": "ReachKit's measurement of {domain} on {date} read Google's first page and the answers of {engines}; it does not measure Perplexity.",
 
   // ── SPEC §4: why this topic, the topics set aside, and the two sources a
   // page is written from.

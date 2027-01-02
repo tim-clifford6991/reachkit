@@ -23,10 +23,6 @@
 // says is the *second* pool (SPEC §7, *Two pools of facts*) — read by `./research.ts`, cited beside the
 // sentence that uses it, and never a substitute for this one.
 //
-// **The report's measurements are business facts** (SPEC §7): what the latest complete report
-// measured is stated in sentences by `report-facts.ts` and read here as one more page, sourced to
-// the report's own address and dated by the measurement.
-//
 // **One page is never the whole grounding.** The pages are taken in turn, one passage each per round, the passages that
 // share the target search's topic words first, so the facts come from as many pages as there are and speak to the question.
 import nlp from "compromise";
@@ -39,7 +35,6 @@ import { topicWords } from "@/lib/opportunities/intent";
 import { isReadForFacts, listedPages } from "@/lib/site-profile/knowledge/priority";
 import { derivePurpose } from "@/lib/site-profile/purpose";
 import type { PagePurpose } from "@/lib/site-profile/types";
-import { readReportPage } from "./report-facts";
 import type { GroundedFact } from "../rules/types";
 import { demoStatements } from "../rules/demo";
 import { checkGrounding } from "../rules/grounding";
@@ -186,9 +181,6 @@ export interface SourcedFact {
   sourceText: string;
   /** What its page says just before it (`wordsBefore`), kept only where the customer lets it be said. */
   before?: string;
-  /** Read off the report's own page, not one of the customer's: a measurement, which no page of
-   * theirs states. */
-  report?: true;
 }
 
 /** What a page says just before a passage: the sentence or line there, with the one before it where that is too short to be a
@@ -217,8 +209,8 @@ export async function recordedRead(siteId: string, recorded: { passage: string; 
   const { readBusinessEdits } = await import("@/lib/site-profile/business/edits"), today = facts.find((sourced) => sourced.fact.passage === recorded.passage);
   if (today !== undefined || (await readBusinessEdits(siteId)).factsOff.includes(recorded.passage)) return today;
   const says = (page: MeasuredText | null) => page !== null && urlKey(page.url) === urlKey(recorded.url) && checkGrounding({ grounded: { ...recorded, readAt: page.measuredAt }, sourceText: page.text }) === null;
-  const own = await readPageText(siteId, recorded.url), page = says(own) ? own : await readReportPage(siteId);
-  return page === null || !says(page) ? undefined : { fact: { url: recorded.url, readAt: page.measuredAt, passage: recorded.passage }, sourceText: page.text, ...(page === own ? {} : { report: true as const }) };
+  const page = await readPageText(siteId, recorded.url);
+  return page === null || !says(page) ? undefined : { fact: { url: recorded.url, readAt: page.measuredAt, passage: recorded.passage }, sourceText: page.text };
 }
 
 /** Each URL's newest read only (hard rule 1's source): a sentence an older read had is not on the page now, and a passage
@@ -250,29 +242,19 @@ export interface FactRead {
  * find one the brief chose however deep it sat.
  */
 export async function readAllFacts(a: FactRead): Promise<SourcedFact[]> {
-  const [measured, report, { language }, inventory] = await Promise.all([
+  const [measured, { language }, inventory] = await Promise.all([
     a.latest ? readLatestMeasuredText(a.siteId) : readMeasuredText({ siteId: a.siteId, newest: true, customerOnly: true }),
-    readReportPage(a.siteId),
     import("@/lib/locale/site").then(({ writingLocale }) => writingLocale(a.siteId)),
     siteInventory(a.siteId),
   ]);
-  return factsInOrder({ measured, report, language, inventory, target: a.target });
+  return factsInOrder({ measured, language, inventory, target: a.target });
 }
 
 /** `readAllFacts` once its rows are read: pure, so a stored site replays at no cost. */
-function factsInOrder(a: { measured: readonly MeasuredText[]; report: MeasuredText | null; language: Language; inventory: readonly { url: string }[]; target?: string }): SourcedFact[] {
-  const { report, language } = a;
+function factsInOrder(a: { measured: readonly MeasuredText[]; language: Language; inventory: readonly { url: string }[]; target?: string }): SourcedFact[] {
+  const { language } = a;
   // Freshest first where the site lists no page: `readMeasuredText` orders by read date.
-  const own = sitePassages(listedPages(newestReads(a.measured).reverse(), a.inventory), language);
-  // The report is one more page in the rotation, after the site's own — and
-  // only beside them: a site none of whose pages yields a passage is not
-  // written from its measurements alone.
-  const queues =
-    report === null || own.every((queue) => queue.passages.length === 0)
-      ? own
-      : // Its address is under the gallery's own path on reachkit.app, and it
-        // is composed here, not crawled: it is read as it stands.
-        [...own, { page: report, passages: orderedPassages(report.text) }];
+  const queues = sitePassages(listedPages(newestReads(a.measured).reverse(), a.inventory), language);
   const wanted = topicWords(a.target ?? "", language);
   const shared = (passage: string): number => [...topicWords(passage, language)].filter((word) => wanted.has(word)).length;
   const rows = queues.flatMap((queue, at) => queue.passages.map((passage, round) => ({ queue, passage, round, at, shared: shared(passage) })));
@@ -284,7 +266,7 @@ function factsInOrder(a: { measured: readonly MeasuredText[]; report: MeasuredTe
     out.push({
       fact: { url: queue.page.url, readAt: queue.page.measuredAt, passage },
       sourceText: queue.page.text,
-      ...(report !== null && queue.page.url === report.url ? { report: true as const } : { before: wordsBefore(queue.page.text, passage) }),
+      before: wordsBefore(queue.page.text, passage),
     });
   }
   return out;

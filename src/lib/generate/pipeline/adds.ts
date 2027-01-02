@@ -47,7 +47,7 @@ interface Read {
 function saidElsewhere(a: Read): Said | null {
   if (a.top === null || a.top.length === 0 || a.livePages === null) return null;
   const known = Object.values(a.knowledge ?? {}).flatMap((list: unknown) => (Array.isArray(list) ? list : []).filter((item: { from?: string }) => item.from !== "founder").map((item) => JSON.stringify(item)));
-  const texts = new Set([...a.top.map((page) => `${page.text} ${page.rest ?? ""}`), ...a.livePages.map((page) => renderOf(page.markdown)), ...a.facts.filter((fact) => fact.report !== true).map((fact) => fact.sourceText), ...known]);
+  const texts = new Set([...a.top.map((page) => `${page.text} ${page.rest ?? ""}`), ...a.livePages.map((page) => renderOf(page.markdown)), ...a.facts.map((fact) => fact.sourceText), ...known]);
   const said = new Set<string>();
   // A page may write its prices the English way ("49.90 €" on a German page).
   for (const language of new Set<Language>([a.language, a.spoken, "en"])) {

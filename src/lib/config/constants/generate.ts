@@ -321,15 +321,9 @@ export const PASSAGE_MAX_CHARS = 300;
 export const REPEATED_ON_PAGES = 3;
 export const REPEATED_ON_SHARE = 0.5;
 
-/** Below this many AI answers a share is no finding: the passage says all or none plainly, and a split is not offered. */
-export const SHARE_MIN_ANSWERS = 5;
-
 /** A list page states what the scan's AI answers named or linked only where it read this many `answers` to this many
  *  `questions`. */
 export const MEASURED_PAGE = Object.freeze({ questions: 6, answers: 12 } as const);
-
-/** The most rivals the report's facts name, one sentence each — the ones cited most. */
-export const MAX_RIVAL_FACTS = 3;
 
 /** No outside site is cited on more of a site's pages in one committed week, but for a fact it owns. */
 export const OUTSIDE_SITE_PAGES_A_WEEK = 3;

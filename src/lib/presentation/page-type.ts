@@ -6,7 +6,6 @@ const NEW_TYPE: Readonly<Record<Exclude<ContentType, "update">, CopyKey>> = {
   listicle: "review.page.listicle",
   how_to: "review.page.how_to",
   documentation: "review.page.documentation",
-  research: "review.page.research",
   qa: "review.page.qa",
   insights: "review.page.insights",
   offering: "review.page.offering",

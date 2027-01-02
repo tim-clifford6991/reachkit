@@ -5,8 +5,8 @@
 // used here, so a repair and the check that reads it cannot disagree about where a sentence ends.
 import { literalClaimMatch } from "../claims/literal";
 import { widenNumberLinks } from "../links/text";
-import { pageTraceableNumerals, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
-import { figuresOf, ownMeasurementIn, statedFigures } from "../rules/figures";
+import { pageTraceableNumerals, untraceableIn, type BriefRuleInputs } from "../rules/brief";
+import { figuresOf, statedFigures } from "../rules/figures";
 import { urlKey } from "../links/select";
 import { hostOf } from "@/lib/host";
 import { renumberSteps } from "../rules/blocks";
@@ -171,14 +171,11 @@ function ownSentence(piece: string, page: string, brief: BriefRuleInputs, langua
 
 function repairNumerals(markdown: string, inputs: RepairInputs): string {
   const traceable = pageTraceableNumerals(markdown, inputs.brief);
-  const withheld = withheldMeasurements(inputs.brief), language = inputs.language ?? "en";
+  const language = inputs.language ?? "en";
   const laid = laidWords(inputs.brief.answerCounts);
   let page = markdown;
   return mapSentences(markdown, language, (piece) => {
     if (laid(piece)) return piece;
-    // The site's own measurement on a page that is not research goes with its sentence; linking it
-    // to the report would still state it.
-    if (ownMeasurementIn(wordsOf(piece), withheld) !== null) return null;
     const figures = untraceable(piece, traceable, inputs.brief);
     if (figures.length === 0) return piece;
     const words = wordsOf(piece);
@@ -383,10 +380,9 @@ export function sentencesFor(markdown: string, failure: RuleFailure, brief: Brie
     case "traceable_numerals": {
       const read = pageText({ title, description: "", markdown, faq });
       const traceable = pageTraceableNumerals(read, brief);
-      const withheld = withheldMeasurements(brief);
       return sourceBlocksOf(read)
         .flatMap((block) => splitSentences(block.raw))
-        .filter((piece) => untraceable(piece, traceable, brief).length > 0 || ownMeasurementIn(wordsOf(piece), withheld) !== null)
+        .filter((piece) => untraceable(piece, traceable, brief).length > 0)
         .map(wordsOf);
     }
     case "rival_claim": {

@@ -11,7 +11,7 @@ import type { Opportunity } from "@/lib/opportunities/types";
 import { SHAPES } from "@/lib/locale/language";
 import { bodyWords, lengthRangeFor, typeLength } from "./length";
 import type { BatteryBasis } from "./pipeline/battery";
-import { fold, knowledgeTexts, ownTopicWords, shares, type ContextPack, type PackMeasurements } from "./pipeline/pack";
+import { fold, knowledgeTexts, ownTopicWords, shares, type ContextPack } from "./pipeline/pack";
 import { sourcingUrls } from "./pipeline/original";
 import { comparisonTable } from "./pipeline/table";
 import { citedSources } from "./rules/cites";
@@ -156,7 +156,7 @@ const mustHold = (pack: Pick<ContextPack, "type" | "own" | "pair" | "ofOwn">): r
 /** The business facts a pack holds: its passages and its knowledge base's texts. */
 const factTexts = (pack: Omit<ContextPack, "missing">): string[] => [...pack.facts.map((fact) => fact.passage), ...knowledgeTexts(pack.profile?.knowledge)];
 
-function holds(requirement: PackRequirement, pack: Omit<ContextPack, "missing">, previousResearch: PackMeasurements | null): boolean {
+function holds(requirement: PackRequirement, pack: Omit<ContextPack, "missing">): boolean {
   switch (requirement.need) {
     case "options":
       // The options are the ones code can lay a table out of — the business and that many rivals,
@@ -174,24 +174,15 @@ function holds(requirement: PackRequirement, pack: Omit<ContextPack, "missing">,
     case "outside_sources":
       // Claims off one page more than the body must cite, each read off the target's own research, never a rival's own page.
       return sourcingUrls(pack.claims.filter((claim) => claim.product === undefined)).length > sourcesNeed(pack.type, pack.own);
-    case "measured_questions":
-      return (pack.measurements?.questions.length ?? 0) >= requirement.min;
-    case "changed_figures": {
-      const now = pack.measurements;
-      if (now === null) return false;
-      if (previousResearch === null) return true;
-      const named = (m: PackMeasurements) => m.questions.filter((question) => question.namesBusiness).length;
-      return now.measuredAt > previousResearch.measuredAt && named(now) !== named(previousResearch);
-    }
     case "recent_results":
       return new Set(pack.claims.filter((claim) => claim.kind === "recent").map((claim) => claim.url)).size >= requirement.min;
   }
 }
 
 /** What the template asks of the pack that it does not hold, by handle. */
-export function missingFrom(pack: Omit<ContextPack, "missing">, previousResearch: PackMeasurements | null = null): PackNeed[] {
+export function missingFrom(pack: Omit<ContextPack, "missing">): PackNeed[] {
   const held = mustHold(pack);
-  return held.filter((requirement) => !holds(requirement, pack, previousResearch)).map((requirement) => (requirement.need === "facts_on_topic" && factTexts(pack).length < requirement.min ? "facts_few" : requirement.need));
+  return held.filter((requirement) => !holds(requirement, pack)).map((requirement) => (requirement.need === "facts_on_topic" && factTexts(pack).length < requirement.min ? "facts_few" : requirement.need));
 }
 
 /** How many of a section's facts the pack holds: distinct inclusions, the places the business's own pages state (never
@@ -208,7 +199,7 @@ function factsHeld(facts: SectionFacts, pack: ContextPack): number {
     case "terms":
       return factTexts(pack).filter((text) => !text.trim().endsWith("?") && SHAPES.buyingTerms.test(text)).length;
     case "difference":
-      return holds({ need: "difference" }, pack, null) ? 1 : 0;
+      return holds({ need: "difference" }, pack) ? 1 : 0;
     case "passages": return pack.facts.length;
     case "fit": return pack.fitFact === undefined ? 0 : 1;
   }

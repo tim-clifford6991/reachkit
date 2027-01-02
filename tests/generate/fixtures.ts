@@ -248,9 +248,6 @@ export function memoryStore(over: Partial<MemoryStore> = {}): MemoryStore {
     async livePages() {
       return [];
     },
-    async lastMetaOfType() {
-      return null;
-    },
     ...over,
   };
   return store;
@@ -293,7 +290,6 @@ export function pack(over: Partial<ContextPack> = {}): ContextPack {
     pages: [],
     links: [],
     questions: [1, 2, 3, 4, 5, 6].map((nth) => `What does plan ${nth} cost a small team?`),
-    measurements: null,
     missing: [],
     ...over,
   };

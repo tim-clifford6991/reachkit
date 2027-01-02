@@ -124,8 +124,8 @@ const slugOf = (text: string): string => slugify(text).slice(0, 60);
 
 /** Each type's topic where `--topic` names none, in the site's language. */
 const DEFAULT_TOPIC: Readonly<Record<Language, (category: string) => Record<WrittenType, string>>> = {
-  en: (category) => ({ listicle: `best ${category} tools`, how_to: `how to choose ${category}`, documentation: `what is ${category}`, research: `${category} statistics`, qa: `${category} questions`, insights: `${category} news`, offering: `${category} prices` }),
-  de: (category) => ({ listicle: `beste ${category}`, how_to: `wie finde ich ${category}`, documentation: `was ist ${category}`, research: `${category} statistik`, qa: `${category} fragen`, insights: `${category} neuigkeiten`, offering: `${category} preise` }),
+  en: (category) => ({ listicle: `best ${category} tools`, how_to: `how to choose ${category}`, documentation: `what is ${category}`, qa: `${category} questions`, insights: `${category} news`, offering: `${category} prices` }),
+  de: (category) => ({ listicle: `beste ${category}`, how_to: `wie finde ich ${category}`, documentation: `was ist ${category}`, qa: `${category} fragen`, insights: `${category} neuigkeiten`, offering: `${category} preise` }),
 };
 
 /** The opportunity type a tested page is written as: a new page for its question. */
@@ -133,7 +133,6 @@ const OPPORTUNITY_TYPE: Readonly<Record<WrittenType, OpportunityType>> = {
   listicle: "listed_page",
   how_to: "keyword_page",
   documentation: "keyword_page",
-  research: "keyword_page",
   qa: "answer_page",
   insights: "keyword_page",
   offering: "keyword_page",
@@ -202,9 +201,6 @@ export function memoryStore(snapshot: PageSnapshot, report: ReturnType<typeof re
     },
     async livePages() {
       return [];
-    },
-    async lastMetaOfType() {
-      return null;
     },
   };
 }
