@@ -10,14 +10,6 @@ set -u
 S=${S:-/root/ops/reachkit/state}; L=$S/prod-redeploy.log; DRY=${REDEPLOY_DRY:-}; POLL_S=${REDEPLOY_POLL_S:-20}; MAIN=${REDEPLOY_MAIN:-/root/projects/reachkit}
 # 2026-10-22 (#1802, owner-approved): every line says why and who triggered it
 RETRY=""; URGENT=""; REASON="unspecified"; while [ $# -gt 0 ]; do case "$1" in --retry) RETRY=1;; --urgent) URGENT=1;; --reason) shift; REASON="${1:-unspecified}";; esac; shift; done
-# 2026-12-05 (#3686, #3689): refuse (exit 4) when the team's on-demand budget pauses production and under $1.50 of it is left,
-# read from the hourly rk-vercel-budget state. --urgent overrides. A pause is an outage; a build costs about 5 cents.
-if [ -z "$URGENT" ] && [ -z "$DRY" ] && [ -r "$S/vercel-budget-next.json" ]; then
-  left=$(python3 -c "import json;d=json.load(open('$S/vercel-budget-next.json'));print('%.2f'%(d['amount']-d['lastSpend']) if d.get('pause') else 'x')" 2>/dev/null)
-  if [ -n "$left" ] && [ "$left" != x ] && python3 -c "import sys;sys.exit(0 if float('$left')<1.5 else 1)"; then
-    echo "$(date -u +%F' '%H:%M) redeploy refused: Vercel budget headroom \$$left under \$1.50 with pause on (#3686) trigger=hand reason=\"$REASON\"" | tee -a "$L"; exit 4
-  fi
-fi
 P=prj_QJUivDYYshplvV0enuc2oZNIjcnd; TEAM=team_lFEcKlyuKD5risdEnak7iRIm; REPO=1354731443
 body(){ echo "{\"name\":\"reachkit\",\"project\":\"$P\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"repoId\":$REPO,\"ref\":\"main\",\"sha\":\"$1\"}}"; }
 hm(){ date -u +%H%M; }

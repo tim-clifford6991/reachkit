@@ -26,13 +26,13 @@ owner's digest has one line for it (`{"kind":"build_failed","sha":"<sha>"}` on t
 Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest and runs `scripts/smoke.sh --free` against production (`state/prod-check.last`).
 `redeploy.sh` syncs the same way. A red check files or comments on one
 `[deploy] production check red` issue. `docs/ops/deployer.sh` and
-`docs/ops/redeploy.sh` are exact copies of the box's two scripts, which the box runs from `/root/ops/reachkit/bin/`. To
+`docs/ops/redeploy.sh` are exact copies of the box's scripts, as are `weekly.sh`, `health-watch.sh` and `vercel-budget-next.mjs` beside them; the box runs them from `/root/ops/reachkit/bin/`. To
 recreate one, copy it there with mode 755; a change to one on the box is committed here in the same step.
 `bash docs/ops/deployer-dry.sh docs/ops/deployer.sh` and `bash docs/ops/redeploy-dry.sh docs/ops/redeploy.sh` run their dry cases.
 
 | Command | Does |
 |---|---|
-| `bash /root/ops/reachkit/bin/redeploy.sh --reason "<why>"` | deploys main's head to production by hand, after a reviewed merge; a night's merges go in one deploy. Refuses (exit 3) while `state/deploy-prod.inflight` is under 30 min old, and (exit 4) while the Vercel budget pauses at the cap and under $1.50 of it is left (`state/vercel-budget-next.json`); also (exit 5) 07:30–08:30 UTC, and (exit 6) a commit built twice without a Ready; `--urgent` overrides the budget and the two-build refusal, never the hour |
+| `bash /root/ops/reachkit/bin/redeploy.sh --reason "<why>"` | deploys main's head to production by hand, after a reviewed merge; a night's merges go in one deploy. Refuses (exit 3) while `state/deploy-prod.inflight` is under 30 min old, (exit 5) 07:30–08:30 UTC, and (exit 6) for a commit built twice without a Ready; `--urgent` overrides the two-build refusal, never the hour. The Vercel budget never holds a deploy |
 
 Every production deploy is one line in `/root/ops/reachkit/state/prod-redeploy.log`: UTC time,
 target, SHA, deployment id, trigger and reason. `state/deploy-prod.sha` is the last Ready production
@@ -77,7 +77,7 @@ Never register a self-hosted runner on this repository while it is public.
 | | |
 |---|---|
 | Rule | one Vercel project, one Supabase project, one set of bindings (owner, 2026-09-08) — no duplicate projects, environments or databases |
-| Vercel | team `timclifford` (`team_lFEcKlyuKD5risdEnak7iRIm`), **Pro plan** since 2026-11-07 (#2477); project **`reachkit`** (`prj_QJUivDYYshplvV0enuc2oZNIjcnd`), production branch `main`, Node 24, Next.js preset, no root directory. Spend Management (team, Settings, Billing) is the owner's: an $80 on-demand budget with pause on (owner, 2026-12-05). A pause is an outage: every request answers 503 [`DEPLOYMENT_PAUSED`](https://vercel.com/docs/errors/DEPLOYMENT_PAUSED) (#3686). The hourly `rk-vercel-budget` read (`/root/ops/reachkit/bin/vercel-budget-next.mjs`) opens one `[ops] Vercel on-demand budget at 90%` issue per billing cycle at 90% of the budget and changes no Vercel setting. Hobby's soft-block of 2026-11-07 answered 402 |
+| Vercel | team `timclifford` (`team_lFEcKlyuKD5risdEnak7iRIm`), **Pro plan** since 2026-11-07 (#2477); project **`reachkit`** (`prj_QJUivDYYshplvV0enuc2oZNIjcnd`), production branch `main`, Node 24, Next.js preset, no root directory. Spend Management (team, Settings, Billing) is the owner's: an $80 on-demand budget with the pause off (owner, 2027-01-02), so spend goes on past it and every website stays up. Never turn the pause on: all customers' websites are in this one project, and each would answer 503 [`DEPLOYMENT_PAUSED`](https://vercel.com/docs/errors/DEPLOYMENT_PAUSED). Vercel mails at 50, 75 and 100%, and the hourly `rk-vercel-budget` (`/root/ops/reachkit/bin/vercel-budget-next.mjs`) opens one `[ops] Vercel on-demand budget at N%` issue at each, once a billing cycle; it changes no Vercel setting. Hobby's soft-block of 2026-11-07 answered 402 |
 | Production | `reachkit.app` (and `www.`); `dev.reachkit.app` is retired and redirects here |
 | Demo host | `demo.` before the app host: `demo.reachkit.app`, `demo.localhost` locally. Every `/app` address there is the live demo from the CDN, a copy rendered once a day, by each production deploy and after one of our own pages goes live, framed only by the app host; `scripts/warm-demo.sh` renders the addresses one after another, from the deploy's `scripts/smoke.sh --free` and from `rk-demo-warm.timer` every 15 minutes, which reads the copy and renders only what has expired; every other path 308s to the app host |
 | Preview | none; Git deployments are off |
@@ -483,8 +483,15 @@ crons in `src/jobs/schedule.ts`, which the job files run.
 **The outage alarm.** UptimeRobot, run by the owner outside the box and outside Vercel, probes
 `https://reachkit.app/api/health` and alerts the owner by email. Its HTTP monitor counts any
 non-2xx or timeout as down, so the 402 of a Vercel soft-block (2026-11-07), the 503 `DEPLOYMENT_PAUSED`
-of a Spend Management pause and the 503 of stale jobs (2026-11-09) or a failed `account/daily` all alert. Nothing else probes production continuously; customers' hosted hosts are
-not watched.
+of a Spend Management pause and the 503 of stale jobs (2026-11-09) or a failed `account/daily` all alert.
+
+**The website alarm.** `rk-health-watch.timer` runs `/root/ops/reachkit/bin/health-watch.sh` on the box, which is outside
+Vercel, every 5 minutes. It opens `reachkit.app`, `/api/health`, one customer's homepage, their sitemap and the newest article on it.
+After two failed rounds it tells the coordinator's session, and again every 6 hours; its log is
+`/root/ops/reachkit/log/health-watch.log`. The website is the name in `state/health-watch.site`, or our own
+`content.reachkit.app` while that file is missing. Write the first customer's name there once their homepage and an article
+are live, and another when that customer leaves. All websites share one project and one database, so one
+stands for all; a single customer's broken DNS is the hourly check's to find (§4).
 
 Inside the product the alert is carried by the jobs themselves. One job stopping is caught by the
 others (the 15-minute maintenance tick watches the hourly four, and they watch it). Every job
@@ -907,7 +914,8 @@ appends to `/root/ops/reachkit/vendor-snapshots.jsonl` and logs to
 the Claude Console under Settings, Admin keys), and Vercel's billing charges with the Vercel CLI's
 token (`/root/.local/share/com.vercel.cli/auth.json`). It mails `OWNER_EMAILS` at 50%, 80% and 100%
 of the monthly Active CPU budget in that script; what it mailed is in
-`/root/ops/reachkit/state/cpu-budget.json`. It writes nothing to the database. To recreate it, as root,
+`/root/ops/reachkit/state/cpu-budget.json`. It also keeps the month's requests and transfer and the names on the
+project, for *Limits* below. It writes nothing to the database. To recreate it, as root,
 write these two units, then `systemctl daemon-reload && systemctl enable --now rk-vendor-snapshot.timer`:
 
 ```ini
@@ -937,8 +945,8 @@ AccuracySec=1min
 WantedBy=timers.target
 ```
 
-**`npm run costs`** prints billed beside recorded for today and the last 7 days, and the Vercel
-Active CPU block. The box's `.env.local` has no real database key, so production's side is read by
+**`npm run costs`** prints billed beside recorded for today and the last 7 days, the Vercel
+Active CPU block and the Vercel limits. The box's `.env.local` has no real database key, so production's side is read by
 running this in the SQL editor, saving the JSON array, and passing `npm run costs -- --ledger <file>`:
 
 ```sql
@@ -1004,6 +1012,21 @@ select jsonb_build_object(
 
 `vendor_days` is written by one job, `account/daily`'s `vendor-days` step. It holds a `fixed` row a
 month for Vercel, Supabase, the job platform and Resend with no figure; a figure learned from their dashboards is written into that row by hand in the SQL editor.
+
+### Limits
+
+All customers' websites run in one Vercel project and one database. `npm run costs` prints the Vercel rows
+and warns at 75%; the daily check reads the database rows; the weekly review reports them all.
+
+| Limit | Now | Raise at | How |
+|---|---|---|---|
+| Requests | 1 million a month, with Pro | 750,000 | Vercel, Billing, Flat Rate CDN: $20 a month holds 10 million, $100 holds 50 million, $300 holds 150 million. Past the limit sites stay up and Vercel moves us up a tier the next cycle |
+| Transfer | 1 TB a month, with Pro | 750 GB | the same tiers; each paid one holds 50 TB |
+| Names on the project | 100,000, a soft limit | 75,000 | ask Vercel support |
+| Names added | 120 an hour, the team | 90 in one hour | ask Vercel support; until then spread the adds over hours |
+| Database size | 8 GB, with Pro | 6 GB | Supabase, Organization, Billing: turn the Spend Cap off, and the disk grows by itself at $0.125 a GB a month. With the cap on it stays at 8 GB, and a full disk is read-only |
+| Connections | the compute size's: 60 on Micro, 90 on Small, 120 on Medium | 75% of `max_connections` | Supabase, Project Settings, Compute and Disk: the next size up, about $15 a month for Small, $60 for Medium. It restarts the database, so not 07:30–08:30 UTC |
+| On-demand spend | $80 a month, warns only | each warning | find the cause with `npm run costs`; a higher amount is the owner's |
 
 ---
 
@@ -1117,10 +1140,17 @@ mkdir -p /root/tmp/reachkit-pgmeta && ln -sfn /root/tmp/reachkit-pgmeta /tmp/rea
 last daily backup.
 
 **Restoring** is the owner's: **Database → Backups → Scheduled**, pick a day; it replaces the whole
-database. PITR is a paid add-on and the owner's: it needs at least the Small compute add-on
+database. PITR is a paid add-on and the owner's
 (**Project Settings → Add-ons → Point-in-Time Recovery**); enabling it stops the daily backups, and
-it is not covered by the Spend Cap. A PITR restore is in place; a restore into a fresh project is
+it is not covered by the Spend Cap. Either restore takes the project, and every website with it, offline while it runs. A PITR restore is in place; a restore into a fresh project is
 **Duplicate Project**.
+
+**Proposed to the owner: point-in-time recovery at 25 paying websites.** About $100 a month for 7 days of
+recovery. It cuts what a bad day can lose from up to a day to about two minutes. Not bought.
+
+**To bring customers' websites back after a bad day:** `KILL_SWITCH` on (§5) and redeploy, so nothing is written meanwhile;
+restore as above; open one homepage and one article; then the switch off and redeploy. The names stay on the Vercel
+project through a restore. A page published after the restore point is gone from the database, so its address answers 404 until it is written again.
 
 **After restoring a backup older than the last re-score**, first run `select count(*) from scans where jsonb_typeof(report) <> 'null' and (report->>'version')::int is distinct from <REPORT_VERSION>;`: older reports then read as no report and no build can lift them, so above 0 the way back is to revert the commit that deleted the upgrade chain.
 
@@ -1158,6 +1188,8 @@ Everything after the dump is lost.
 | the site is 500ing | §7 — the runtime log's last `boot_invariants` line |
 | every page 500s and nothing changed | §2 — is the Supabase project up? |
 | nothing has published for days | §4 — is the Inngest app registered? |
+| a limit is near, or a budget warning came | §8 *Limits* |
+| customers' websites are down | §4 *The website alarm*, then §9 *Backups and restore* if data is lost |
 | spend looks wrong | §8 — `fetches` is the truth |
 | stop the spend now | §5 — `KILL_SWITCH=true` on every target, **then redeploy** |
 | a key leaked | §3 — mint, paste both targets, redeploy, verify, revoke |
