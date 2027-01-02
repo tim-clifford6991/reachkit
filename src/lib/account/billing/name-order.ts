@@ -20,7 +20,7 @@ import { endSubscriptionNow } from "./end-now";
 import { nameYearEuros } from "./name-year";
 import { billingStore, type BillingRow } from "./store";
 
-const HELD = "id, user_id, name, state, quote_usd, paid_eur, invoice_id, registrant, order_id, refund_eur, failed_because, lost_mails, details_at, ordered_at, registered_at, placed_at, failed_at, all_back_at, refunded_at" as const;
+const HELD = "id, user_id, name, state, quote_usd, paid_eur, invoice_id, registrant, order_id, refund_eur, failed_because, lost_mails, details_at, terms_accepted_at, ordered_at, registered_at, placed_at, failed_at, all_back_at, refunded_at" as const;
 type Order = Omit<Tables<"name_orders">, "email" | "next_usd" | "chosen_at" | "paid_at">;
 type Settled = { readonly done: true } | { readonly degraded: string };
 const DONE: Settled = { done: true };
@@ -99,6 +99,8 @@ async function payment(order: Order, account: BillingRow): Promise<Payment> {
 }
 
 async function buy(order: Order, account: BillingRow, now: Date): Promise<Settled> {
+  // The registrar's terms are the owner's to accept, and a purchase cannot be undone.
+  if (order.terms_accepted_at === null) return DONE;
   const paid = await payment(order, account);
   if (paid.stands === "unpaid") return DONE;
   if (paid.stands !== "paid" || account.deleted_at !== null) return close(order);

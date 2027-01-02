@@ -384,7 +384,7 @@ Each step is one box trigger call, `{"kind":"homepage","email":"<their sign-in a
 It answers 200, or a 4xx with a reason and changes nothing. After a 5xx, send the same call again.
 
 1. The customer pays through the checkout we open (*Stripe dashboard*, above), and setup asks for its name, kind and place. One who paid on a public page, such as Pricing, needs `start` before they open setup, since only the checkout we open marks their site as having no website: an account with a website answers `has_website`.
-2. The app buys the name: `account/maintenance` takes each `name_orders` row that is paid and has its owner's details, and runs `name` itself once it is registered.
+2. The app buys the name: `account/maintenance` takes each `name_orders` row that is paid and has its owner's details and their OK to the registrar's terms, and runs `name` itself once it is registered.
    It buys at most 10 a UTC day and nothing while the kill switch is on. Where a mail says it got stuck, buy it by hand in Vercel with the customer as the registrant and auto-renew off:
    the next run finds it there. Where a name could not be bought, the customer has 7 days: `another` with `"domain"` buys that name instead, at most as dear, and `refund` gives the whole first payment back and ends the plan,
    which the app does itself after the 7 days. Both answer `nothing_failed` where no name waits for an answer. A payment in Stripe's test mode buys nothing: its row ends `registered` with `order_id` `test`.

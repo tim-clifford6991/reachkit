@@ -21,6 +21,7 @@ create table public.name_orders (
   chosen_at timestamptz default now() not null,
   paid_at timestamptz,
   details_at timestamptz,
+  terms_accepted_at timestamptz,
   ordered_at timestamptz,
   registered_at timestamptz,
   placed_at timestamptz,
@@ -44,6 +45,7 @@ comment on table public.name_orders is 'A customer''s chosen domain name, from t
 comment on column public.name_orders.user_id is 'Null until the payment: a name is chosen before the account exists.';
 comment on column public.name_orders.quote_usd is 'The registry''s price for the first year, as last quoted; next_usd is a later year''s.';
 comment on column public.name_orders.registrant is 'The owner''s name, address, email and phone for the registry. Emptied once the name is registered or the money is back.';
+comment on column public.name_orders.terms_accepted_at is 'When the name''s owner accepted the registrar''s terms. Nothing is bought while it is null.';
 comment on column public.name_orders.order_id is 'The registrar''s order, or `test` where the payment was not a live one and nothing was bought.';
 comment on column public.name_orders.placed_at is 'When the registered name was on the site and its customer told.';
 comment on column public.name_orders.refund_eur is 'A cheaper second name''s difference, owed once that name is registered.';
@@ -70,7 +72,7 @@ begin
     return 'taken';
   end if;
   update public.name_orders set state = 'ordered', ordered_at = p_at, quote_usd = p_usd, order_id = null
-    where id = p_id and state = 'details';
+    where id = p_id and state = 'details' and terms_accepted_at is not null;
   return case when found then 'claimed' else 'held' end;
 end;
 $$;

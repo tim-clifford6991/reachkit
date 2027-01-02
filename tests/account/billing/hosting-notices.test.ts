@@ -394,7 +394,7 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
     [did, notes, creditError] = [[], [], null];
     invoice = { id: "in_1", status: "paid", livemode: true, parent: { subscription_details: { subscription: "sub_1" } } };
     charge = { amount: 10100, amount_refunded: 0, refunded: false, disputed: false };
-    db.seed("name_orders", [{ id: "n1", user_id: "u1", name: NAME, state: "details", quote_usd: 11.9, paid_eur: 23, invoice_id: "in_1", registrant: { phone: "+49401234567" }, order_id: null, refund_eur: null, lost_mails: 0, details_at: AT.toISOString(), placed_at: null, all_back_at: null, refunded_at: null }]);
+    db.seed("name_orders", [{ id: "n1", user_id: "u1", name: NAME, state: "details", quote_usd: 11.9, paid_eur: 23, invoice_id: "in_1", registrant: { phone: "+49401234567" }, order_id: null, refund_eur: null, lost_mails: 0, details_at: AT.toISOString(), terms_accepted_at: AT.toISOString(), placed_at: null, all_back_at: null, refunded_at: null }]);
     db.rpcs.set("name_order_claim", ({ p_id, p_at }) => {
       const row = db.rows("name_orders").find((each) => each.id === p_id && each.state === "details");
       return row === undefined ? "held" : (Object.assign(row, { state: "ordered", ordered_at: p_at }), "claimed");
@@ -421,6 +421,12 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
     await Promise.all([tick(), tick()]);
     await tick();
     expect([did, order().state, order().registrant]).toEqual([[`buy ${NAME} 11.9`], "registered", null]);
+  });
+
+  it("nothing is bought before the owner accepted the registrar's terms", async () => {
+    Object.assign(order(), { terms_accepted_at: null });
+    await tick();
+    expect([did, order().state]).toEqual([[], "details"]);
   });
 
   it("a purchase with no clear answer is looked up, never asked again", async () => {

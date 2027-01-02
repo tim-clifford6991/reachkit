@@ -743,6 +743,7 @@ export type Database = {
           registered_at: string | null
           registrant: Json | null
           state: string
+          terms_accepted_at: string | null
           user_id: string | null
         }
         Insert: {
@@ -768,6 +769,7 @@ export type Database = {
           registered_at?: string | null
           registrant?: Json | null
           state?: string
+          terms_accepted_at?: string | null
           user_id?: string | null
         }
         Update: {
@@ -793,6 +795,7 @@ export type Database = {
           registered_at?: string | null
           registrant?: Json | null
           state?: string
+          terms_accepted_at?: string | null
           user_id?: string | null
         }
         Relationships: [
