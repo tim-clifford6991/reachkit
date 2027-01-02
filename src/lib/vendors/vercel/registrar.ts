@@ -1,5 +1,5 @@
-// SPEC §3 — Vercel as the registrar of our customers' names: the one seam that reads, quotes and renews them.
-// https://vercel.com/docs/domains/registrar-api. Only `renewYear` spends, on the team's card.
+// SPEC §3 — Vercel as the registrar of our customers' names: the one seam that prices, buys, reads and renews them.
+// https://vercel.com/docs/domains/registrar-api. Only `buyYear` and `renewYear` spend, on the team's card.
 import { vercelAnswer } from "./domains";
 
 export interface TeamName {
@@ -12,8 +12,10 @@ export interface TeamName {
 const PAGE = 100;
 const nameUrl = (name: string, what: string): string => `/v1/registrar/domains/${encodeURIComponent(name)}/${what}`;
 
-async function read(path: string): Promise<Record<string, unknown>> {
-  const answer = await vercelAnswer("GET", path);
+const orderUrl = (orderId: string): string => `/v1/registrar/orders/${encodeURIComponent(orderId)}`;
+
+async function read(path: string, body?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const answer = await vercelAnswer(body === undefined ? "GET" : "POST", path, body);
   if (answer?.status !== 200 || typeof answer.body !== "object" || answer.body === null) throw new Error(`vercel registrar: read answered ${answer?.status ?? "nothing"}`);
   return answer.body as Record<string, unknown>;
 }
@@ -31,6 +33,89 @@ export async function teamNames(): Promise<TeamName[]> {
     until = page.pagination?.next ?? null;
   } while (until !== null);
   return names;
+}
+
+/** A name's first year and a later one, in US dollars. */
+export interface NameOffer {
+  readonly usd: number;
+  readonly nextUsd: number;
+}
+
+/** What a new name costs for one year, or `null` where it is taken, premium, sold by more years, or Vercel could not tell. Buys nothing. */
+export async function nameOffer(name: string): Promise<NameOffer | null> {
+  const { results } = (await read("/v1/registrar/domains/search", { domains: [name] })) as {
+    results: { domain: string; available: boolean; years?: number; price?: number; renewalPrice?: number; premium?: boolean }[];
+  };
+  const found = results.find((each) => each.domain === name);
+  if (found?.available !== true || found.premium !== false || found.years !== 1) return null;
+  const usd = Number(found.price), nextUsd = Number(found.renewalPrice);
+  return usd > 0 && nextUsd > 0 ? { usd, nextUsd } : null;
+}
+
+/** Whether the name's ending wants more than `Registrant` holds: Vercel lists an ending's own fields, and none for most. */
+export async function endingAsksMore(name: string): Promise<boolean> {
+  return Object.keys(await read(nameUrl(name, "contact-info/schema"))).length > 0;
+}
+
+/** Who a name is registered to, in Vercel's own fields; `phone` is E.164 and `country` two letters. */
+export interface Registrant {
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly companyName?: string;
+  readonly email: string;
+  readonly phone: string;
+  readonly address1: string;
+  readonly address2?: string;
+  readonly city: string;
+  readonly state: string;
+  readonly zip: string;
+  readonly country: string;
+}
+
+/** Why a purchase bought nothing. `no`: the name itself cannot be had. `held`: our card, account or request, or `contact.<field>`, one of its owner's details; never a value. */
+export type NotBought = { readonly no: "taken" | "refused" } | { readonly held: string };
+
+/** The documented codes that are about the name: the purchase's own, then a failed order's. Any other says nothing of it. */
+const NAME_CODES: Readonly<Record<string, "taken" | "refused">> = Object.freeze({
+  domain_not_available: "taken",
+  domain_too_short: "refused",
+  tld_not_supported: "refused",
+  emoji_tld_not_supported: "refused",
+  additional_contact_info_required: "refused",
+  "unavailable-legal": "refused",
+  "claims-required": "refused",
+  "claims-notice-required": "refused",
+});
+
+const notBought = (code: unknown, otherwise: string): NotBought => {
+  const said = typeof code === "string" && /^[\w-]{1,40}$/.test(code) ? code : otherwise, no = NAME_CODES[said];
+  return no === undefined ? { held: said } : { no };
+};
+
+const contact = (field: unknown): NotBought => ({ held: `contact.${typeof field === "string" && /^\w{1,20}$/.test(field) ? field : "unknown"}` });
+
+/** Registers the name to `registrant` for a year at exactly the quoted price, never to renew by itself. `unclear`: it may have been bought. */
+export async function buyYear(name: string, usd: number, registrant: Registrant): Promise<{ orderId: string } | NotBought | "unclear"> {
+  const answer = await vercelAnswer("POST", nameUrl(name, "buy"), { years: 1, autoRenew: false, expectedPrice: usd, contactInformation: registrant });
+  // A time-out or a conflict may hide a purchase, so neither is a refusal.
+  if (answer === null || answer.status < 400 || answer.status >= 500 || answer.status === 408 || answer.status === 409) {
+    const orderId = (answer?.body as { orderId?: unknown } | null | undefined)?.orderId;
+    return typeof orderId === "string" ? { orderId } : "unclear";
+  }
+  const body = answer.body as { code?: unknown; issues?: { path?: unknown[] }[] } | null;
+  const path = body?.issues?.map((issue) => issue.path ?? []).find((each) => each.includes("contactInformation"));
+  return path === undefined ? notBought(body?.code, `http_${answer.status}`) : contact(path[path.indexOf("contactInformation") + 1]);
+}
+
+/** Where a purchase's order stands. A failed one whose money did not come back to us stays `pending`: asked again, it would be paid twice. */
+export async function purchaseStands(orderId: string): Promise<"completed" | "pending" | NotBought> {
+  type Failure = { code?: unknown; details?: { invalidField?: unknown } };
+  const order = (await read(orderUrl(orderId))) as { status: string; error?: Failure; domains?: { status: string; error?: Failure }[] };
+  const [domain] = order.domains ?? [];
+  if (domain?.status === "refund-failed") return "pending";
+  if (order.status !== "failed" && domain?.status !== "failed" && domain?.status !== "refunded") return order.status === "completed" ? "completed" : "pending";
+  const error = domain?.error ?? order.error;
+  return error?.code === "invalid-contact" ? contact(error.details?.invalidField) : notBought(error?.code, "order_failed");
 }
 
 /** One more year's price in US dollars, or `null` where Vercel sells none by the single year. Buys nothing. */
@@ -53,7 +138,7 @@ export async function renewYear(name: string, usd: number): Promise<{ orderId: s
 
 /** Where a renewal's order stands. */
 export async function renewalOrder(orderId: string): Promise<"completed" | "failed" | "pending"> {
-  const order = (await read(`/v1/registrar/orders/${encodeURIComponent(orderId)}`)) as { status: string; domains?: { status: string }[] };
+  const order = (await read(orderUrl(orderId))) as { status: string; domains?: { status: string }[] };
   if (order.status === "failed" || order.domains?.some((d) => ["failed", "refunded", "refund-failed"].includes(d.status))) return "failed";
   return order.status === "completed" ? "completed" : "pending";
 }

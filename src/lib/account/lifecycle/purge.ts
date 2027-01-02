@@ -101,6 +101,8 @@ const PURGE_ORDER: readonly {
   { table: "sites", column: "user_id", from: "userIds" },
   // The founder place stays counted, without the ids of who took it.
   { table: "offer_spots", column: "user_id", from: "userIds" },
+  // The name chosen for a business with no website, and who it was to be registered to.
+  { table: "name_orders", column: "user_id", from: "userIds" },
   // The live sign-in link, sealed; it refers to `users` with no cascade.
   { table: "signin_links", column: "user_id", from: "userIds" },
   // The sign-in address it was reached at: the account, then the Supabase Auth user whose id it is

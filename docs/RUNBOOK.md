@@ -103,10 +103,9 @@ Each setting is the owner's, in live and in test mode separately unless it says 
   one is fixed with a new price, never an edit.
 - **A business with no website.** Its checkout is ours alone to open: one box trigger call (§4), `{"kind":"checkout","email":"<theirs>"}`,
   answers the address of Stripe's page, good for 24 hours. It sells the plan at the day's price and €29 a month for the site; the €29
-  needs no Price in Stripe. `already_paying` means that address has a running plan, `deleted` a deleted account, `has_website` an ended one that has its own. Then the year's name, by hand: charge the saved
+  needs no Price in Stripe. `already_paying` means that address has a running plan, `deleted` a deleted account, `has_website` an ended one that has its own. A name with a row in `name_orders` is bought by the app (§4). Until the checkout sells the name itself, charge it by hand: the saved
   card twice the registry's yearly price, rounded up to a whole euro, as a **payment** on that customer, never an invoice: our webhook
-  reads every invoice as the subscription's, save the yearly ones `name-years` makes for a renewal. Buy the name only once the charge has succeeded. If the buy fails, refund that payment the
-  same day; their access stays on, and the one *refund by hand* mail it sends you needs nothing more.
+  reads every invoice as the subscription's, save the yearly ones `name-years` makes for a renewal. A name charged by hand has no row, so buy it in Vercel as §4 says for a stuck one, only once the charge has succeeded.
 - **The four Stripe bindings move together.** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`,
   `STRIPE_LIST_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` are replaced as one, on both targets, then redeployed. A live key with a
   test price fails the build; a crossed webhook secret is silent until a payment's webhook answers
@@ -145,7 +144,7 @@ One payment on a real card, watching the production runtime log, in order:
    had to. No mail does not prove the webhook works, since the buyer's return opens the account too; step 1's
    log line does.
 
-ReachKit refunds nothing by itself (owner, 2026-11-06, #2448). A refund made by hand is three
+ReachKit refunds nothing by itself but a name it could not buy or renew (SPEC §3). A refund made by hand is three
 dashboard acts, in `docs/walk/refund.md`.
 
 A full refund of the last paid month, or an opened dispute on any month, ends access at once (SPEC §3): the
@@ -385,7 +384,11 @@ Each step is one box trigger call, `{"kind":"homepage","email":"<their sign-in a
 It answers 200, or a 4xx with a reason and changes nothing. After a 5xx, send the same call again.
 
 1. The customer pays through the checkout we open (*Stripe dashboard*, above), and setup asks for its name, kind and place. One who paid on a public page, such as Pricing, needs `start` before they open setup, since only the checkout we open marks their site as having no website: an account with a website answers `has_website`.
-2. After setup, buy the name by hand in Vercel, with the customer as the registrant and auto-renew off. Then `name` with `"domain"`, and optionally
+2. The app buys the name: `account/maintenance` takes each `name_orders` row that is paid and has its owner's details and their OK to the registrar's terms, and runs `name` itself once it is registered.
+   It buys at most 10 a UTC day and nothing while the kill switch is on. Where a mail says it got stuck, buy it by hand in Vercel with the customer as the registrant and auto-renew off:
+   the next run finds it there. Where Vercel refused for a reason of ours, such as our card, the name waits and is tried every hour; `held_because` holds its code. Where a name could not be bought, the customer has 7 days: `another` with `"domain"` buys that name instead, at most as dear, and `refund` gives the whole first payment back and ends the plan,
+   which the app does itself after the 7 days. Both answer `nothing_failed` where no name waits for an answer. A payment in Stripe's test mode buys nothing: its row ends `registered` with `order_id` `test`.
+   Only to repair one, send `name` with `"domain"`, and optionally
    `"colour":"#rrggbb"` and `"logo"` (base64, at most 500 KB). It puts the name on the site, starts the first pass once, and serves nothing yet. Send it again to change the colour or the logo. A `taken` or mistyped name is put right the same way, with the right `"domain"` and the logo again,
    and the first pass then runs for that name. After `live` another name answers `already_named`.
 3. Open their account and read `/setup/preview` and the first week's pages. Then `live`. Their name is served at once, or from the next hourly check while its records settle.
@@ -458,7 +461,7 @@ publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing o
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link
 not sent, once a day per cause, a payment with no account 30 minutes on, `payment-unprovisioned`, once per checkout), a customer's address whose record is right and whose secure
 connection has not finished in 24 hours (`address-securing`, once per case, never for an owner's or test site), money that needs a person (`payment-dispute` with Stripe's deadline, once
-per dispute; `refund-by-hand`, a second payment or a refund no subscription was found for, once per payment; `name-renewal`, a customer's name that was not renewed: its year is the Stripe invoice whose metadata holds `name_year`, the quote, and Vercel's `order`), `vendor-credit`, once per vendor, each once a UTC day at most, and a refused spend (`reached`, `site-reached`,
+per dispute; `refund-by-hand`, a second payment or a refund no subscription was found for, once per payment; `name-order`, a paid name that could not be bought or needs us (its row in `name_orders` says where it stands), once per name and day; `name-renewal`, a customer's name that was not renewed: its year is the Stripe invoice whose metadata holds `name_year`, the quote, and Vercel's `order`), `vendor-credit`, once per vendor, each once a UTC day at most, and a refused spend (`reached`, `site-reached`,
 `kill-switch-engaged`, `ledger-unreadable`). A row that cannot be written is mailed at once instead.
 `mail-unsent` names a mail that stopped: its tries are its `mail_try` rows in `ops_events`. Delete them to have it tried again; `mail_owed` holds a mail with no tick of its own, still waiting for this one.
 

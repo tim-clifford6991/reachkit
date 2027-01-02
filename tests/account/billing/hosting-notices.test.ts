@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
 import { fakeDb } from "../../publish/harness";
-import { setBillingStore, setRetentionStore, setStripe } from "../../stores";
+import { setAccountStore, setBillingStore, setRetentionStore, setStripe } from "../../stores";
 import { subscriptionDouble } from "../stripe-double";
 
 applyEnvFixture();
@@ -15,15 +15,18 @@ applyEnvFixture();
 vi.mock("@/lib/mail/send", () => sendMock());
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
-const registrar = { teamNames: vi.fn(), renewalQuote: vi.fn(), renewYear: vi.fn(), renewalOrder: vi.fn(), autoRenewOff: vi.fn() };
+const registrar = { teamNames: vi.fn(), renewalQuote: vi.fn(), renewYear: vi.fn(), renewalOrder: vi.fn(), autoRenewOff: vi.fn(), nameOffer: vi.fn(), purchaseStands: vi.fn(), endingAsksMore: vi.fn(), buyYear: vi.fn() };
 vi.mock("@/lib/vendors/vercel/registrar", () => registrar);
+const vercel = vi.fn();
+vi.mock(import("@/lib/vendors/vercel/domains"), async (original) => ({ ...(await original()), vercelAnswer: vercel }));
 
-const { keepName, namesDue, nameYearEuros, onSubscriptionEvent, sendHostingEndNotice, sitesDueHostingEndNotice } = await import(
+const { anotherName, keepName, nameAllBack, namesDue, namesOwed, nameYearEuros, onSubscriptionEvent, settleName, sendHostingEndNotice, sitesDueHostingEndNotice } = await import(
   "@/lib/account/billing"
 );
 const { MAIL_KINDS } = await import("@/lib/mail/kinds");
 const { sendCancellation } = await import("@/lib/mail/retention");
 const { retentionStore } = await import("@/lib/mail/retention/store");
+const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { account, memoryBillingStore, newMemoryBilling, site, storedSite } = await import("./memory-store");
 
 /** The nth recorded item, or a failure that names the index. An optional
@@ -367,4 +370,152 @@ describe("SPEC §3 — a customer's own name, one year at a time", () => {
   });
 
   afterEach(() => setStripe(null));
+});
+
+// Bought once whatever reruns, only for money still with us, and given back once. The claim's own lock is proven on the live schema.
+describe("SPEC §3 — a chosen name is bought once, or its customer gets everything back", () => {
+  const NAME = "cafe-anna.com", AT = new Date("2027-01-10T09:00:00.000Z"), DAY_MS = 24 * 60 * 60 * 1000;
+  let did: string[], invoice: Record<string, unknown>, charge: Record<string, unknown>, notes: { metadata: { name_order: string } }[], creditError: Error | null;
+  const order = () => db.rows("name_orders")[0]!;
+  const stripe = {
+    invoices: { retrieve: async () => invoice },
+    invoicePayments: { list: async () => ({ data: [{ payment: { payment_intent: { latest_charge: charge } } }] }) },
+    subscriptions: { cancel: async (id: string) => void did.push(`end ${id}`) },
+    creditNotes: {
+      list: async () => ({ data: notes }),
+      create: async (note: { refund_amount: number; metadata: { name_order: string } }) => {
+        if (creditError !== null) throw creditError;
+        did.push(`refund ${note.refund_amount}`);
+        notes.push(note);
+      },
+    },
+  };
+
+  beforeEach(() => {
+    vi.setSystemTime(AT);
+    [did, notes, creditError] = [[], [], null];
+    invoice = { id: "in_1", status: "paid", livemode: true, parent: { subscription_details: { subscription: "sub_1" } } };
+    charge = { amount: 10100, amount_refunded: 0, refunded: false, disputed: false };
+    db.seed("name_orders", [{ id: "n1", user_id: "u1", name: NAME, state: "details", quote_usd: 11.9, paid_eur: 23, invoice_id: "in_1", registrant: { phone: "+49401234567" }, order_id: null, refund_eur: null, lost_mails: 0, held_because: null, held_at: null, details_at: AT.toISOString(), terms_accepted_at: AT.toISOString(), placed_at: null, all_back_at: null, refunded_at: null }]);
+    db.rpcs.set("name_order_claim", ({ p_id, p_at }) => {
+      const row = db.rows("name_orders").find((each) => each.id === p_id && each.state === "details");
+      return row === undefined ? "held" : (Object.assign(row, { state: "ordered", ordered_at: p_at }), "claimed");
+    });
+    state.users.push(account({ id: "u1", email: "anna@example.com", stripe_customer_id: "cus_1", stripe_subscription_id: "sub_1" }));
+    const people = newMemoryAccounts();
+    setAccountStore(memoryAccountStore(people));
+    setStripe(stripe as never);
+    registrar.teamNames.mockReset().mockResolvedValue([]);
+    registrar.endingAsksMore.mockReset().mockResolvedValue(false);
+    registrar.nameOffer.mockReset().mockResolvedValue({ usd: 11.9, nextUsd: 11.9 });
+    registrar.buyYear.mockReset().mockImplementation(async (name: string, usd: number) => (did.push(`buy ${name} ${usd}`), { orderId: "ord_1" }));
+    registrar.purchaseStands.mockReset().mockResolvedValue("completed");
+  });
+  afterEach(() => (setStripe(null), setAccountStore(null)));
+
+  const tick = async (days = 0) => {
+    vi.setSystemTime(new Date(AT.getTime() + days * DAY_MS));
+    for (const id of await namesOwed()) await settleName(id, new Date());
+  };
+  const lostMails = () => sendCalls.filter((mail) => mail.subject === "mail.site.lost.subject").length;
+
+  it("two runs at once buy one name, and its owner's details are gone once it is registered", async () => {
+    await Promise.all([tick(), tick()]);
+    await tick();
+    expect([did, order().state, order().registrant]).toEqual([[`buy ${NAME} 11.9`], "registered", null]);
+  });
+
+  it("nothing is bought before the owner accepted the registrar's terms", async () => {
+    Object.assign(order(), { terms_accepted_at: null });
+    await tick();
+    expect([did, order().state]).toEqual([[], "details"]);
+  });
+
+  it("a purchase with no clear answer is looked up, never asked again", async () => {
+    registrar.buyYear.mockImplementation(async () => (did.push("buy"), "unclear"));
+    await tick();
+    await tick(1);
+    expect([did, order().state, JSON.stringify(sendCalls).includes("name-order.unclear")]).toEqual([["buy"], "ordered", true]);
+    registrar.teamNames.mockResolvedValue([{ name: NAME, expiresAt: null, autoRenews: false }]);
+    await tick(1);
+    expect([did, order().state]).toEqual([["buy"], "registered"]);
+  });
+
+  it("our card declined is not the name's fault: the customer hears nothing, and the order waits and is tried again", async () => {
+    const real = await vi.importActual<typeof import("@/lib/vendors/vercel/registrar")>("@/lib/vendors/vercel/registrar");
+    registrar.buyYear.mockImplementation(real.buyYear);
+    registrar.purchaseStands.mockImplementation(real.purchaseStands);
+    const sold = { status: 200, body: { orderId: "ord_1" } }, order_ = (status: string, error?: object) => ({ status: 200, body: { status, domains: [], error } });
+    vercel.mockResolvedValueOnce({ status: 402, body: { code: "payment_required" } });
+    await tick();
+    await tick();
+    expect([vercel.mock.calls.length, order().state, order().held_because]).toEqual([1, "details", "payment_required"]);
+    vercel.mockResolvedValueOnce(sold).mockResolvedValueOnce(order_("failed", { code: "payment-failed" }));
+    await tick(8);
+    expect([order().state, order().held_because, did, lostMails()]).toEqual(["details", "payment-failed", [], 0]);
+    expect(sendCalls.every((mail) => mail.kind === "ops")).toBe(true);
+    vercel.mockResolvedValueOnce(sold).mockResolvedValueOnce(order_("completed"));
+    await tick(9);
+    expect(order().state).toBe("registered");
+  });
+
+  it("one unconfirmed answer after a declined card ends nothing: the name is asked again, bought, and the customer hears nothing", async () => {
+    registrar.buyYear.mockResolvedValueOnce({ held: "payment_required" });
+    await tick();
+    registrar.nameOffer.mockResolvedValueOnce(null);
+    await tick(2 / 24);
+    await tick(2 / 24);
+    expect([order().state, order().held_because, lostMails()]).toEqual(["details", "not-confirmed", 0]);
+    await tick(4 / 24);
+    expect([did, lostMails()]).toEqual([[`buy ${NAME} 11.9`], 0]);
+  });
+
+  it.each([
+    ["unpaid", { status: "open" }, {}, "details"],
+    ["refunded", {}, { refunded: true, amount_refunded: 10100 }, "failed"],
+    ["partly refunded", {}, { amount_refunded: 7800 }, "failed"],
+    ["disputed", {}, { disputed: true }, "failed"],
+  ])("a payment that is %s buys nothing and is given nothing back", async (_what, inv, cha, ends) => {
+    Object.assign(invoice, inv);
+    Object.assign(charge, cha);
+    await tick();
+    await tick(8);
+    expect([did, order().state]).toEqual([[], ends]);
+  });
+
+  it("a payment in Stripe's test mode buys nothing and records what it would have bought", async () => {
+    invoice.livemode = false;
+    await tick();
+    expect([did, order().state, order().order_id, order().name]).toEqual([[], "registered", "test", NAME]);
+  });
+
+  it("with no answer it mails twice, then ends the plan and gives everything back once", async () => {
+    registrar.nameOffer.mockResolvedValue({ usd: 30, nextUsd: 30 });
+    for (const day of [0, 0, 1, 4]) await tick(day);
+    expect([did, lostMails()]).toEqual([[], 1]);
+    for (const day of [5, 5, 6]) await tick(day);
+    expect([did, lostMails()]).toEqual([[], 2]);
+    creditError = new Error("timeout");
+    await expect(tick(7)).rejects.toThrow("timeout");
+    creditError = null;
+    await tick(7);
+    // Died after the refund and before it was stored.
+    Object.assign(order(), { refunded_at: null });
+    Object.assign(charge, { refunded: true, amount_refunded: 10100 });
+    await tick(7);
+    expect([did, lostMails(), order().registrant]).toEqual([["end sub_1", "refund 10100"], 2, null]);
+  });
+
+  it("a cheaper second name is bought, and only its difference goes back; a dearer one is refused", async () => {
+    registrar.buyYear.mockResolvedValueOnce({ no: "refused" });
+    await tick();
+    registrar.nameOffer.mockResolvedValue({ usd: 20, nextUsd: 20 });
+    expect(await anotherName("u1", "anna-cafe.com", new Date())).toBe("dearer");
+    registrar.nameOffer.mockResolvedValue({ usd: 2.99, nextUsd: 38.39 });
+    expect(await anotherName("u1", "anna.shop", new Date())).toBe("asked");
+    expect(await nameAllBack("u1", new Date())).toBe(false);
+    await tick();
+    await tick();
+    expect(did).toEqual(["buy anna.shop 2.99", "refund 1700"]);
+  });
 });
