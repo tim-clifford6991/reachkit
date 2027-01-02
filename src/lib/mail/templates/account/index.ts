@@ -432,7 +432,8 @@ const HOME_REASON = "mail.reason.homeReady" satisfies CopyKey;
 
 /** A homepage waits for its customer: ready to read, still waiting after some days, or short of what it cannot stand without. */
 export function buildHomepageWaits(a: { mail: "ready" | "needs" | "waits"; name: string; needs: readonly ("offers" | "reach")[] }): SiteMail {
-  const { mail, name, needs } = a, two = needs.length > 1, shared = { preheaderVars: {}, reason: HOME_REASON, reasonVars: { days: HOME_WAITS.mailDays } };
+  const { mail, name, needs } = a, two = needs.length > 1;
+  const shared: Pick<SiteMail, "preheaderVars" | "reason" | "reasonVars"> = { preheaderVars: {}, reason: HOME_REASON, reasonVars: { days: HOME_WAITS.mailDays } };
   if (mail === "needs") {
     return {
       ...shared,
