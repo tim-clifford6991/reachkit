@@ -9,7 +9,6 @@ import { answerWords } from "@/lib/first-page/answer-words";
 import { insertVisit } from "@/lib/free-page/store";
 import { takeLimits } from "@/lib/limits";
 import { resolveLocale } from "@/lib/locale/locales";
-import { isOwnDomain } from "@/lib/market/rivals/domains";
 import { failureCode } from "@/lib/ops/events";
 import { copy } from "@/lib/presentation/copy";
 import { networkKeyOf } from "@/lib/scan/admission";
@@ -23,8 +22,6 @@ export interface Said {
   readonly askedOn: string;
   readonly text: string;
   readonly sources: readonly string[];
-  /** The answer names the business, and not only to say it could not find it. */
-  readonly known: boolean;
 }
 
 export type Saying = Said | "limit" | "full" | "failed";
@@ -42,24 +39,6 @@ export function nameOf(raw: string): string | null {
 }
 
 export const questionOf = (a: { business: string; town: string }): string => copy("tools.says.question", a);
-
-/** Only letters, numbers and single spaces, without accents: "joes cafe" is "Joe’s Café". */
-const plain = (text: string): string => text.normalize("NFKD").replace(/[\p{M}'’]/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-
-const NOT_FOUND =
-  /(?:^| )(?:cannot|cant|couldnt|could not|didnt|did not|unable to|not able to|dont have|do not have|no|not)(?: \S+){0,3}? (?:find|locate|identify|familiar|aware|information|details|record|listing|trace)(?: (?!reviews? |ratings? |prices? |pricing |menus? |hours |photos? )\S+){0,8}? $/;
-
-/** Whether an answer knows the business. The question holds its name, so an answer that only repeats it to say it found none does not. */
-export function knows(text: string, business: string): boolean {
-  const name = plain(business);
-  for (const sentence of answerWords(text).split(/(?<=[.!?])\s+|\n+/)) {
-    const said = ` ${plain(sentence)} `, at = said.indexOf(` ${name} `);
-    // "Joe’s Café’s menu" speaks of it, whatever it could not find there.
-    if (said.includes(` ${name}s `)) return true;
-    if (at >= 0) return !NOT_FOUND.test(said.slice(0, at + 1));
-  }
-  return false;
-}
 
 /** Counts this use before it is bought, and a count nobody can read lets nothing through; the day must still hold a whole free page after it. */
 async function refused(requestHeaders: Pick<Headers, "get">): Promise<"limit" | "full" | null> {
@@ -82,7 +61,7 @@ async function ask(a: { business: string; town: string; website?: string }, requ
     const answer = await chatGptAnswer(c, questionOf(a), { name: business, domain, ...locale }, askedOn);
     if (answer === null) return c.degraded() ? "full" : "failed";
     const sources = [...new Set(answer.citedDomains.map((host) => host.replace(/^www\./, "")))].filter((host) => host !== "").slice(0, SOURCES_SHOWN);
-    return { business, town, askedOn, text: answerWords(answer.text).trim(), sources, known: knows(answer.text, business) || answer.citedDomains.some((host) => isOwnDomain(host, domain)) };
+    return { business, town, askedOn, text: answerWords(answer.text).trim(), sources };
   });
 }
 

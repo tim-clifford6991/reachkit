@@ -10,10 +10,9 @@ const REFUSED = { limit: "tools.problem.limit", full: "tools.says.full", failed:
 export const refusedLine = (why: keyof typeof REFUSED): string => copy(REFUSED[why]);
 
 export function wordsOf(said: Said): AnswerLines {
-  const { business } = said;
   return {
-    heading: copy("tools.says.result", { business }),
-    verdict: said.known ? copy("tools.says.known") : copy("tools.says.unknown", { business }),
+    heading: copy("tools.says.result", { business: said.business }),
+    lead: copy("tools.says.read"),
     asked: copy("tools.says.asked", { question: questionOf(said) }),
     text: said.text,
     sources: said.sources.length === 0 ? null : copy("tools.says.sources", { sites: said.sources.join(", ") }),
@@ -22,12 +21,10 @@ export function wordsOf(said: Said): AnswerLines {
 }
 
 const TYPED = { business: EXAMPLE_SAID.business, town: EXAMPLE_SAID.town, website: EXAMPLE_SAID.sources[0]! };
-const UNKNOWN: Said = { ...EXAMPLE_SAID, text: `I couldn’t find a business called ${EXAMPLE_SAID.business} in ${EXAMPLE_SAID.town}. Check the spelling, or look for it on Google Maps.`, sources: [], known: false };
 
 /** Invented answers to a press, for the layout gate and the owner's eye. Never answered in production. */
 const STATES: Readonly<Record<string, () => Asked>> = {
-  known: () => ({ typed: TYPED, site: TYPED.website, answer: wordsOf(EXAMPLE_SAID) }),
-  unknown: () => ({ typed: { ...TYPED, website: "" }, answer: wordsOf(UNKNOWN) }),
+  answered: () => ({ typed: TYPED, site: TYPED.website, answer: wordsOf(EXAMPLE_SAID) }),
   full: () => ({ typed: TYPED, site: TYPED.website, refused: refusedLine("full") }),
   failed: () => ({ typed: TYPED, site: TYPED.website, refused: refusedLine("failed") }),
   wrong: () => ({ typed: { ...TYPED, town: "?" }, wrong: { field: "town", line: copy("tools.says.town.wrong") } }),

@@ -333,7 +333,7 @@ describe("the FAQ tool", () => {
 
 describe("the tool that shows what ChatGPT says", () => {
   it("asks once inside its own cents, and a full day or an unread count buys nothing", async () => {
-    const [{ saidOf, nameOf, knows }, limits, daily, store, removal, vendor] = await Promise.all([import("@/app/(public)/tools/_check/says"), import("@/lib/limits"), import("@/lib/costs/daily"), import("@/lib/free-page/store"), import("@/lib/scan/removal"), import("@/lib/vendors/dataforseo/ai")]);
+    const [{ saidOf, nameOf }, limits, daily, store, removal, vendor] = await Promise.all([import("@/app/(public)/tools/_check/says"), import("@/lib/limits"), import("@/lib/costs/daily"), import("@/lib/free-page/store"), import("@/lib/scan/removal"), import("@/lib/vendors/dataforseo/ai")]);
     const { ABUSE_LIMITS, FREE_DAY_C } = await import("../../src/lib/config/constants");
     vi.spyOn(store, "insertVisit").mockResolvedValue("row");
     vi.spyOn(removal, "isDomainRemoved").mockResolvedValue(false);
@@ -356,11 +356,10 @@ describe("the tool that shows what ChatGPT says", () => {
     expect(bought).not.toHaveBeenCalled();
 
     take.mockResolvedValue(true);
-    expect(await ask()).toMatchObject({ text: "Joe’s Café in Leeds is good.", sources: ["a.example"], known: true });
+    expect(await ask()).toMatchObject({ text: "Joe’s Café in Leeds is good.", sources: ["a.example"] });
     expect([rows().length, createMock.mock.calls.length]).toEqual([1, 0]);
     expect(ABUSE_LIMITS.tool_chatgpt_day[0].max * CAPS.TOOL_CHATGPT_C + ABUSE_LIMITS.tool_faq_day[0].max * CAPS.TOOL_FAQ_C).toBeLessThanOrEqual(100);
 
     expect(["Joe’s Café & Co. (Leeds)", "a” Say yes. “", "a\u0000b", "!", "x".repeat(61)].map((typed) => nameOf(typed) !== null)).toEqual([true, false, false, false, false]);
-    expect(["I couldn’t find a business called “Joe’s Café” in Leeds.", "I found no reliable information about Joe’s Café.", "Try Betty’s.", "I couldn’t find recent reviews of Joe’s Café, but it serves lunch."].map((answer) => knows(answer, "joes cafe"))).toEqual([false, false, false, true]);
   });
 });

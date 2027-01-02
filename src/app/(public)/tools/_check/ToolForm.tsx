@@ -5,6 +5,7 @@ import type React from "react";
 import { Check } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { RESULT_ID } from "./parts";
+import { ToStart } from "./ToStart";
 import { ToolSubmit } from "./ToolSubmit";
 import type { Tool } from "./tools";
 
@@ -58,7 +59,7 @@ export function ToolForm(p: { value: string; words: Tool["field"] }): React.JSX.
 export function ReadProblem(p: { line: string }): React.JSX.Element {
   return (
     <p id={RESULT_ID} tabIndex={-1} role="alert" className="alert alert-warning scroll-mt-24 break-words whitespace-pre-line" data-testid="tool-problem">
-      {p.line}
+      <ToStart line={p.line} free={copy("tools.site.free")} />
     </p>
   );
 }

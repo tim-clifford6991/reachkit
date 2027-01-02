@@ -41,7 +41,7 @@ export default async function WhatChatGptSaysPage(p: { searchParams: Promise<{ e
   );
   const result = (
     <div className={BAND}>
-      <Answered>
+      <Answered free={copy("tools.site.free")}>
         <AnswerCard lines={wordsOf(EXAMPLE_SAID)} tag={<ExampleTag />} />
       </Answered>
     </div>

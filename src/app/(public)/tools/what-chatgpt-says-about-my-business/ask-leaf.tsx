@@ -5,13 +5,14 @@ import type React from "react";
 import { createContext, use, useActionState, useEffect, useId, useRef } from "react";
 import { ArrowRight } from "lucide-react";
 import { PageForm } from "../../_landing/PageForm";
+import { ToStart } from "../_check/ToStart";
 
 const FIELDS = ["business", "town", "website"] as const;
 type Field = (typeof FIELDS)[number];
 
 export interface AnswerLines {
   readonly heading: string;
-  readonly verdict: string;
+  readonly lead: string;
   readonly asked: string;
   readonly text: string;
   readonly sources: string | null;
@@ -78,7 +79,8 @@ export function AskForm(p: { words: Readonly<Record<Field, { label: string; plac
         {p.submit}
         {busy ? <span className="loading loading-spinner loading-xs" aria-hidden /> : <ArrowRight size={20} strokeWidth={1.75} aria-hidden />}
       </button>
-      <p role="status" className="text-sm empty:hidden">{busy ? p.busy : null}</p>
+      {/* Always drawn, so a screen reader hears it change. */}
+      <p role="status" className="text-sm empty:-mt-2.5">{busy ? p.busy : null}</p>
       {p.children}
     </form>
   );
@@ -93,7 +95,7 @@ export function AnswerCard(p: { lines: AnswerLines; tag?: React.ReactNode }): Re
         <h2 className="min-w-0 wrap-anywhere">{lines.heading}</h2>
         {p.tag}
       </div>
-      <p className="wrap-anywhere">{lines.verdict}</p>
+      <p className="wrap-anywhere">{lines.lead}</p>
       <div className="card bg-base-100 shadow-(--shadow-card)">
         <div className="card-body gap-3">
           <p className="text-base-content/70 text-sm wrap-anywhere">{lines.asked}</p>
@@ -107,7 +109,7 @@ export function AnswerCard(p: { lines: AnswerLines; tag?: React.ReactNode }): Re
 }
 
 /** The example until there is an answer, or a line that says why there is none. The reader and the keyboard are moved to either. */
-export function Answered(p: { children: React.ReactNode }): React.JSX.Element {
+export function Answered(p: { free: string; children: React.ReactNode }): React.JSX.Element {
   const { said } = use(Press);
   const place = useRef<HTMLDivElement>(null);
   const shown = said.answer !== undefined || said.refused !== undefined;
@@ -116,7 +118,7 @@ export function Answered(p: { children: React.ReactNode }): React.JSX.Element {
   }, [said, shown]);
   return (
     <div ref={place} tabIndex={-1} className="scroll-mt-24 outline-none">
-      {said.answer !== undefined ? <AnswerCard lines={said.answer} /> : said.refused !== undefined ? <p role="alert" className="alert alert-warning" data-testid="tool-problem">{said.refused}</p> : p.children}
+      {said.answer !== undefined ? <AnswerCard lines={said.answer} /> : said.refused !== undefined ? <p role="alert" className="alert alert-warning" data-testid="tool-problem"><ToStart line={said.refused} free={p.free} /></p> : p.children}
     </div>
   );
 }
