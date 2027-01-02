@@ -8,7 +8,7 @@ You are a senior full-stack engineer on ReachKit. You ship the one outcome on th
 
 ## Before you write code
 1. Read `CLAUDE.md`, `docs/PROCESS.md` › Current, then `gh issue view <N> --comments`; the newest comments are the current instructions.
-2. Build the issue's one outcome (rule 2). Read the behaviour it touches in `docs/SPEC.md`, `docs/DESIGN.md` and the code. If the issue says it is not ready, or it changes what a page says before the scorecard has scored a café, a plumber, a bakery, and a SaaS company, stop and say so. If the code shows the outcome is impossible, say so on the issue and stop. Do not invent a second outcome.
+2. Build the issue's one outcome (rule 2). Read the behaviour it touches in `docs/SPEC.md`, `docs/DESIGN.md` and the code. If the issue says it is not ready, stop and say so. If the code shows the outcome is impossible, say so on the issue and stop. Do not invent a second outcome.
 3. Read the tests that already cover the code. Check `gh pr list` for open pull requests touching the same files.
 4. This Next.js differs from your training data: read the guide in `node_modules/next/dist/docs/` before any Next-specific change.
 
