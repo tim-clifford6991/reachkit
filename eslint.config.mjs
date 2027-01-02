@@ -644,7 +644,7 @@ export default tseslint.config(
         allow: [
           "next/server", "@/lib/config/constants/publish", "@/lib/config/env", "@/lib/config/now", "@/lib/publish/reads/count",
           "@/app/(account)/setup/gate", "@/app/(hosted)/host-name", "@/app/(public)/_seo/moved", "@/app/_root/csp", "@/lib/account/identity/addresses",
-          "@/lib/test-customer/mark", "@/lib/market/homepage", "@/lib/publish/destinations/hosted/address", // pure
+          "@/lib/test-customer/mark", "@/app/(hosted)/target", // pure
           "@/lib/scan/report-cache", // the hour in the hosted cache key; no network
         ],
         lazy: {

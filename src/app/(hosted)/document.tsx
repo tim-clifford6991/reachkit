@@ -72,18 +72,26 @@ export function hostedHead(host: string): Metadata {
   return name === "" ? head : { title: name, ...head };
 }
 
-/**
- * The host's Search Console meta tag: ReachKit verifies every hosted host
- * under its own account by the meta method, which reads the host's index.
- * Nothing for a host that serves no site, or one no token was issued for.
- */
-export const hostedVerification = cache(async (host: string): Promise<Metadata> => {
+/** The host's Search Console token: ReachKit verifies every hosted host under its own account by the meta method, which
+ *  reads the host's root. Nothing for a host that serves no site, or one no token was issued for. */
+export async function hostedVerification(host: string): Promise<Metadata> {
   const disposition = await resolveHost(host).catch(() => null);
   if (disposition?.kind !== "site") return {};
-  const { searchVerificationOfSite } = await import("@/lib/publish/destinations/hosted/store");
-  const google = await searchVerificationOfSite(disposition.siteId).catch(() => null);
+  const google = await verificationOf(disposition.siteId);
   return google === null ? {} : { verification: { google } };
-});
+}
+
+async function verificationOf(siteId: string): Promise<string | null> {
+  return (await import("@/lib/publish/destinations/hosted/store")).searchVerificationOfSite(siteId);
+}
+
+const VERIFICATION = "google-site-verification";
+
+/** The same token as the tag a cached root carries. */
+export async function verificationTag(siteId: string): Promise<React.JSX.Element | null> {
+  const google = await verificationOf(siteId);
+  return google === null ? null : <meta name={VERIFICATION} content={google} />;
+}
 
 export function HostedDocument({
   lang,

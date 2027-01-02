@@ -14,7 +14,7 @@ import { hostOf } from "@/lib/host";
 import { copy, readIn, readerLanguage, readerTag, readingIn } from "@/lib/presentation/copy/reader";
 import { RESULT_DESCRIPTION_MAX } from "@/lib/config/constants";
 import { localeTag, type Locale } from "@/lib/locale/locales";
-import { siteLocale } from "@/lib/locale/site";
+import { writingLocale } from "@/lib/locale/site";
 import {
   guidesBlock,
   headingsUnderTitle,
@@ -79,7 +79,7 @@ export interface Resolved {
 export async function businessOf(site: { siteId: string; domain: string; host?: string }, written?: Locale): Promise<HostedBusiness> {
   // A page is read in the pair it was written for, the listing in its site's. Said here, where the
   // host is resolved, so the screen and its metadata both read it.
-  const locale = written ?? (await siteLocale(site.siteId));
+  const locale = written ?? (await writingLocale(site.siteId));
   readIn(locale.language, localeTag(locale));
   return { ...(await hostedIdentity(site)), domain: site.domain };
 }

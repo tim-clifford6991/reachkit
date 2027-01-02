@@ -48,7 +48,12 @@ import { setBillingStore, setExportStore, setLifecycleStore, setStripe } from ".
 const db: FakeDb = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 const cleared = vi.hoisted(() => [] as string[]); // the hosted cache tags an ending clears
-vi.mock("next/cache", async () => ({ ...(await import("./harness")).nextCache(), revalidateTag: (tag: string) => void cleared.push(tag) }));
+const kept = vi.hoisted(() => [] as string[]); // the tags an answer is cached under
+vi.mock("next/cache", async () => ({
+  ...(await import("./harness")).nextCache(),
+  revalidateTag: (tag: string) => void cleared.push(tag),
+  unstable_cache: (fn: () => unknown, _key: string[], { tags }: { tags: string[] }) => (kept.push(...tags), fn),
+}));
 
 const DOMAIN = "acme.com";
 
@@ -62,6 +67,7 @@ const exportApi = await import("../../src/lib/account/export");
 const { deleteAccount } = await import("../../src/lib/account/lifecycle/delete-account");
 const { resolveHost } = await import("../../src/app/(hosted)/resolve-host");
 const articleRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/[slug]/route");
+const guidesRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/guides.html/[page]/route");
 const { COPY } = await import("../../src/lib/presentation/copy/registry");
 const { copy } = await import("../../src/lib/presentation/copy");
 const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
@@ -310,6 +316,11 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       db.seed("users", [{ id: USER_ID, deleted_at: null }]);
       const serving = await resolveHost(host);
       expect(serving.kind).toBe("site");
+      // The root is kept under the site's tag, which every ending clears, so its next answer is a fresh one.
+      const root = async () => (await guidesRoute.GET(new Request(`https://${host}/`), { params: Promise.resolve({ host, page: "1" }) })).status;
+      kept.length = 0;
+      expect(await root()).toBe(200);
+      expect(kept).toContain(`hosted:site:${SITE_ID}`);
 
       // The account is erased: every address on the host is gone, and the
       // reason travels for an operator without changing the answer.
@@ -321,6 +332,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       expect([response.status, response.headers.get("x-robots-tag")]).toEqual([HOSTED_GONE_STATUS, "noindex"]);
       const body = await response.text();
       expect(body.toLowerCase()).not.toMatch(/reachkit|<a /);
+      expect(await root()).toBe(HOSTED_GONE_STATUS);
 
       // The retention window elapsing is the other ending, and it answers
       // the same way.

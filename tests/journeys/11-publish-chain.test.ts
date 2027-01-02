@@ -42,7 +42,6 @@
 // written, which is where §7's publish chain starts.
 //
 // **The copy registry is a fixture**: the mails are asserted by their keys.
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, installTransitionRpc, type FakeDb, type Row } from "../publish/harness";
 import { captureMail } from "./harness";
@@ -87,11 +86,8 @@ vi.mock("@/lib/presentation/copy", async (importOriginal) => (await import("./ha
 const cleared = vi.hoisted(() => [] as string[]);
 vi.mock("next/cache", async () => ({ ...(await import("./harness")).nextCache(), revalidateTag: (tag: string) => void cleared.push(tag, String(db.rows("publications")[0]?.delivery_state)) }));
 
-/** The Host a request to the hosted edge carries. The page route reads it
- *  through `next/headers`, exactly as it does in the deployment. */
-const serving = { host: "" };
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ host: serving.host }),
+  headers: async () => new Headers(),
   cookies: async () => ({ getAll: () => [], get: () => undefined }),
 }));
 
@@ -143,9 +139,9 @@ const [{ supabaseBillingStore }, { payingStore }] = [await import("../../src/lib
 const { publishRetry } = await import("../../src/jobs/publish-retry");
 const { enterReview } = await import("../../src/lib/publish/attempt/window");
 const { takeDown, putBack } = await import("../../src/lib/publish/attempt/take-down");
-const { GET: sitemapRoute } = await import("../../src/app/(hosted)/sitemap.xml/route");
+const { GET: sitemapRoute } = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/map.xml/route");
 const { GET: robotsRoute } = await import("../../src/app/(hosted)/robots.txt/route");
-const hostedPage = await import("../../src/app/(hosted)/hosted-page/[[...slug]]/page");
+const guidesRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/guides.html/[page]/route");
 const articleRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/[slug]/route");
 const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { HOSTED_GONE_STATUS } = await import("../../src/lib/config/constants");
@@ -304,37 +300,13 @@ function seedTheDatabase(): void {
   db.seed("publications", []);
 }
 
-/** The document the hosted edge serves at one address: an article's own
- *  route answers a page, and the index is composed the way Next composes
- *  it, the route's own `generateMetadata` in the head and its render in the
- *  body. Nothing here writes markup of its own beyond that shell. */
+/** The document the hosted edge serves at one address: an article's, or the index at the root. */
 async function servedDocument(host: string, slug: string | null): Promise<{ status: number; body: string }> {
-  if (slug !== null) {
-    const response = await articleRoute.GET(new Request(`https://${host}/${slug}`), { params: Promise.resolve({ host, hour: "0", slug }) });
-    return { status: response.status, body: await response.text() };
-  }
-
-  const previous = serving.host;
-  serving.host = host;
-  try {
-    const params = Promise.resolve({});
-    const metadata = await hostedPage.generateMetadata({ params });
-    const tree = await hostedPage.default({ params, searchParams: Promise.resolve({}) });
-    const canonical = metadata.alternates?.canonical;
-    return {
-      status: 200,
-      body:
-        `<!doctype html><html lang="en"><head>` +
-        `<title>${String(metadata.title ?? "")}</title>` +
-        (typeof canonical === "string" ? `<link rel="canonical" href="${canonical}">` : "") +
-        `</head><body>${renderToStaticMarkup(tree)}</body></html>`,
-    };
-  } catch {
-    // `notFound()` throws: a host with no index.
-    return { status: 404, body: "" };
-  } finally {
-    serving.host = previous;
-  }
+  const request = new Request(`https://${host}/${slug ?? ""}`);
+  const response = slug === null
+    ? await guidesRoute.GET(request, { params: Promise.resolve({ host, page: "1" }) })
+    : await articleRoute.GET(request, { params: Promise.resolve({ host, hour: "0", slug }) });
+  return { status: response.status, body: await response.text() };
 }
 
 /** Every address the verification reaches, answered by the route that owns
@@ -343,7 +315,7 @@ async function answerFor(url: string): Promise<{ status: number; body: string }>
   const parsed = new URL(url);
   const request = new Request(url, { headers: { host: parsed.host } });
   if (parsed.pathname === "/sitemap.xml") {
-    const response = await sitemapRoute(request);
+    const response = await sitemapRoute(request, { params: Promise.resolve({ host: parsed.host }) });
     return { status: response.status, body: response.status === 200 ? await response.text() : "" };
   }
   if (parsed.pathname === "/sitemap_index.xml") return { status: 404, body: "" };
@@ -385,7 +357,6 @@ beforeEach(async () => {
   runs.length = 0;
   inbox.length = 0;
   fetched.length = 0;
-  serving.host = "";
   await captureMail(inbox);
 });
 
@@ -445,6 +416,9 @@ describe("the publish chain, end to end (issue 888)", () => {
       // A publication read that fails says nothing about the page: it throws, so the cache keeps its last good copy.
       db.unreadable.add("publications");
       await expect(servedDocument(FIRST_HOST, SLUG)).rejects.toThrow();
+      // The index and the sitemap answer 503, which the platform never keeps.
+      expect((await servedDocument(FIRST_HOST, null)).status).toBe(503);
+      expect((await answerFor(`https://${FIRST_HOST}/sitemap.xml`)).status).toBe(503);
       db.unreadable.delete("publications");
       // An address this site never published at is not a page, and is not
       // `gone` either — nothing was ever there.

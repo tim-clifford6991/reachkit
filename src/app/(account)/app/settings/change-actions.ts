@@ -70,6 +70,8 @@ async function site(): Promise<{ siteId: string; domain: string; timeZone: strin
 /** A changed answer is measured at once, one change a week; a refused start says the change is saved and what to do next. The screen re-reads the stored answers either way. */
 async function measureNow(account: { siteId: string; domain: string; timeZone: string | null }, moved = false): Promise<MarketChangeState> {
   revalidatePath(DESTINATION_HREF.settings);
+  // Its hosted pages say what it sells, where and in which language, and are cached.
+  (await import("@/lib/publish/destinations/hosted/cache")).invalidateHosted({ siteId: account.siteId });
   // Before its name is bought there is nothing to check: the first pass measures it as it then stands.
   if (account.domain === "") return { answer: "saved", said: copy("settings.answer.saved") };
   const { startRemeasure } = await import("@/lib/scan/deep/remeasure");

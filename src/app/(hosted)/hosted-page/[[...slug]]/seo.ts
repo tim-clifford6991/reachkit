@@ -18,7 +18,7 @@ import { indexPathOf, LOGO_PATH, mainSiteOf, phoneNumberOf, servesOf, type Hoste
 import { pageAuthorOf } from "./author";
 import { FEED_PATH, indexHref } from "./present";
 
-/** The generated share image (`../share.img`): the index's at the path
+/** The generated share image (`hosted-live/…/share.img`): the index's at the path
  *  itself, a page's one segment under it. The name carries a dot, which no
  *  page's address does, so it can never stand in front of a page. */
 export const SHARE_IMAGE_PATH = "/share.img";
@@ -31,7 +31,7 @@ export function originOf(address: string): string {
   return new URL(address).origin;
 }
 
-/** The customer's icon on their own host (`../icon.img`): their kept logo where it is a square a
+/** The customer's icon on their own host (`hosted-live/…/icon.img`): their kept logo where it is a square a
  * result can show, else the first letter of their name on a tile. Never ours, and never an address
  * that answers 404 on a host that serves a site. */
 export const ICON_PATH = "/icon.img";
@@ -355,41 +355,27 @@ export function shareTags(a: {
   };
 }
 
-/** The address one page of the index declares as its own. Each later page of the list is its own
- * canonical, as Google's guide to paging asks, so the pages it alone links to stay reachable; a
- * search is not a page of the blog and names the index. */
-export function indexCanonical(root: string, query: string, page: number): string {
-  return query !== "" || page === 1 ? root : new URL(indexHref("", page, new URL(root).pathname), root).toString();
+/** What one page of the index says it is. Each later page of the list is its own canonical, as Google's guide to paging
+ *  asks, so the pages it alone links to stay reachable. */
+export function indexHead({ root, business, page, pageCount }: { root: string; business: HostedBusiness; page: number; pageCount: number }): { canonical: string; title: string; description: string; image: string } {
+  const paging = page > 1 ? copy("hosted.index.pageOf", { page: String(page), pages: String(pageCount) }) : "";
+  return {
+    canonical: page === 1 ? root : new URL(indexHref("", page, new URL(root).pathname), root).toString(),
+    title: indexTitle(business, readerLanguage(), paging),
+    description: indexDescription(business, readerLanguage(), paging),
+    image: shareImageUrl(originOf(root), null, business.name),
+  };
 }
 
-export function indexMetadata(a: {
-  /** The index's root on the customer's host. */
-  canonical: string;
-  business: HostedBusiness;
-  query?: string;
-  page?: number;
-  /** How many pages the list runs to. */
-  pageCount: number;
-}): Metadata {
-  const page = a.page ?? 1;
-  // A search names the index, as its canonical does.
-  const paging =
-    (a.query ?? "") === "" && page > 1 ? copy("hosted.index.pageOf", { page: String(page), pages: String(a.pageCount) }) : "";
-  const title = indexTitle(a.business, readerLanguage(), paging);
-  const description = indexDescription(a.business, readerLanguage(), paging);
-  const canonical = indexCanonical(a.canonical, a.query ?? "", page);
-  const share = shareTags({
-    canonical,
-    title,
-    description,
-    business: a.business,
-    image: shareImageUrl(originOf(a.canonical), null, a.business.name),
-  });
+/** A search is not a page of the blog, so its head is the index's own. */
+export function searchMetadata(a: { canonical: string; business: HostedBusiness }): Metadata {
+  const head = indexHead({ root: a.canonical, business: a.business, page: 1, pageCount: 1 });
+  const share = shareTags({ ...head, business: a.business });
   return {
     ...HEAD_SIGNALS,
-    title,
-    description,
-    alternates: alternatesOf(canonical, a.business),
+    title: head.title,
+    description: head.description,
+    alternates: alternatesOf(head.canonical, a.business),
     openGraph: { ...share.openGraph, type: "website" },
     twitter: share.twitter,
   };

@@ -13,48 +13,35 @@
 // card is the base surface and the base ink, as the header is.
 //
 // **The logo is drawn only where Satori can draw it.** A PNG, a JPEG or a
-// GIF; any other kept format, a read that fails and a read that is slow all
-// draw the first-letter tile the header draws for a business with no logo.
-// A share image is never the reason a link has no card.
+// GIF; any other kept format draws the first-letter tile the header draws for
+// a business with no logo.
 //
 // **One card, four shapes**: the 1200×630 a pasted link unfurls as, and `?shape=16x9`,
 // `?shape=4x3` and `?shape=1x1`, which the article's structured data offers as Google's article
-// markup asks. The same card at each: only the canvas is taller. Any other `shape` is the card's
-// own.
+// markup asks and the middleware puts in this route's path. The same card at each: only the canvas
+// is taller. Any other `shape` is the card's own.
 import type React from "react";
-import { siteLocale } from "@/lib/locale/site";
+import { writingLocale } from "@/lib/locale/site";
 import { copyInto } from "@/lib/presentation/copy/reader";
 import { token } from "@/lib/mail/shell/tokens";
 import { hostedIdentity, livePagesForSite } from "@/lib/publish/destinations/hosted";
 import { cutAtWord } from "@/lib/presentation/cut";
 import { readSiteLogo } from "@/lib/site-profile";
 import { FONT_FAMILY, Headline, drawn, fitted } from "@/app/(public)/_seo/og-card";
-import { resolveHost } from "../../../resolve-host";
-import { SHARE_SHAPES, SHARE_SHAPE_PARAM, type ShareShape } from "../../[[...slug]]/seo";
+import { cachedAnswer } from "../../../../../../cached-answer";
+import { SHARE_SHAPES, type ShareShape } from "../../../../../../hosted-page/[[...slug]]/seo";
 
-export const dynamic = "force-dynamic";
-
-const NOT_FOUND = (): Response =>
-  new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+export const dynamic = "force-static";
+export const revalidate = 3600;
+export const generateStaticParams = (): [] => [];
 
 /** The formats Satori rasterises from bytes. */
 const DRAWABLE: readonly string[] = ["image/png", "image/jpeg", "image/gif"];
 
-/** How long the logo read may take before the tile is drawn instead. */
-const LOGO_DEADLINE_MS = 1_500;
-
 /** The logo as a `data:` address, or `null` for the tile. */
 async function logoFor(domain: string): Promise<string | null> {
-  try {
-    const logo = await Promise.race([
-      readSiteLogo(domain),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), LOGO_DEADLINE_MS)),
-    ]);
-    if (logo === null || !DRAWABLE.includes(logo.type)) return null;
-    return `data:${logo.type};base64,${logo.bytes.toString("base64")}`;
-  } catch {
-    return null;
-  }
+  const logo = await readSiteLogo(domain);
+  return logo === null || !DRAWABLE.includes(logo.type) ? null : `data:${logo.type};base64,${logo.bytes.toString("base64")}`;
 }
 
 /** The most of a title the card sets. */
@@ -66,12 +53,6 @@ const PAD = 72;
 const MARK = 80;
 /** Decorative: the name is written beside it. */
 const LOGO_ALT = "";
-
-/** The shape a request asks for, or the card's own. */
-function shapeOf(request: Request): { width: number; height: number } {
-  const asked = new URL(request.url).searchParams.get(SHARE_SHAPE_PARAM) ?? "";
-  return Object.hasOwn(SHARE_SHAPES, asked) ? SHARE_SHAPES[asked as ShareShape] : SHARE_SHAPES.wide;
-}
 
 function Card(p: {
   size: { width: number; height: number };
@@ -135,35 +116,16 @@ function Card(p: {
   );
 }
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ slug?: string[] }> }
-): Promise<Response> {
-  const disposition = await resolveHost(request.headers.get("host") ?? "");
-  if (disposition.kind !== "site") return NOT_FOUND();
-
-  const { slug = [] } = await params;
-  if (slug.length > 1) return NOT_FOUND();
-
-  const [identity, logo] = await Promise.all([hostedIdentity(disposition), logoFor(disposition.domain)]);
-  const [segment] = slug;
-  let card: { title: string; line: string | null };
-  if (segment === undefined) {
-    card = { title: copyInto((await siteLocale(disposition.siteId)).language, "hosted.index.heading"), line: identity.line };
-  } else {
-    // A picture only for a page that is live on this host: the same list
-    // the page is found in.
-    const pages = await livePagesForSite(disposition.siteId, disposition.host);
-    const page = pages.find((candidate) => candidate.slug === segment);
-    if (page === undefined) return NOT_FOUND();
-    card = { title: page.title, line: null };
-  }
-
-  const size = shapeOf(request);
-  return drawn(
-    <Card size={size} name={identity.name} logo={logo} host={disposition.host} {...card} />,
-    size,
-    // An hour, as the logo beside it; the renderer's own default is a year.
-    { "Cache-Control": "public, max-age=3600" }
-  );
+export async function GET(_request: Request, { params }: { params: Promise<{ host: string; shape: string; slug?: string[] }> }): Promise<Response> {
+  const { host, shape, slug = [] } = await params;
+  return cachedAnswer(host, async (site) => {
+    const [segment] = slug;
+    const [identity, logo, pages] = await Promise.all([hostedIdentity(site), logoFor(site.domain), segment === undefined ? null : livePagesForSite(site.siteId, site.host)]);
+    // A picture only for a page that is live on this host: the same list the page is found in.
+    const page = pages?.find((candidate) => candidate.slug === segment);
+    if (segment !== undefined && page === undefined) return new Response(null, { status: 404 });
+    const card = page === undefined ? { title: copyInto((await writingLocale(site.siteId)).language, "hosted.index.heading"), line: identity.line } : { title: page.title, line: null };
+    const size = Object.hasOwn(SHARE_SHAPES, shape) ? SHARE_SHAPES[shape as ShareShape] : SHARE_SHAPES.wide;
+    return drawn(<Card size={size} name={identity.name} logo={logo} host={site.host} {...card} />, size);
+  });
 }
