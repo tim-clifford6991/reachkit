@@ -13,14 +13,14 @@ import type { OpsIncident } from "@/lib/mail/templates/ops";
 import { mailWaits, noteUnsent } from "@/lib/mail/unsent";
 import { formatDate } from "@/lib/presentation/format";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { buyYear, endingAsksMore, nameOffer, orderStands, teamNames, type Registrant } from "@/lib/vendors/vercel/registrar";
+import { buyYear, endingAsksMore, nameOffer, purchaseStands, teamNames, type NotBought, type Registrant } from "@/lib/vendors/vercel/registrar";
 import { stripe, type Stripe } from "../stripe/client";
 import { accountMode } from "../stripe/mode";
 import { endSubscriptionNow } from "./end-now";
 import { nameYearEuros } from "./name-year";
 import { billingStore, type BillingRow } from "./store";
 
-const HELD = "id, user_id, name, state, quote_usd, paid_eur, invoice_id, registrant, order_id, refund_eur, failed_because, lost_mails, details_at, terms_accepted_at, ordered_at, registered_at, placed_at, failed_at, all_back_at, refunded_at" as const;
+const HELD = "id, user_id, name, state, quote_usd, paid_eur, invoice_id, registrant, order_id, refund_eur, held_because, held_at, failed_because, lost_mails, details_at, terms_accepted_at, ordered_at, registered_at, placed_at, failed_at, all_back_at, refunded_at" as const;
 type Order = Omit<Tables<"name_orders">, "email" | "next_usd" | "chosen_at" | "paid_at">;
 type Settled = { readonly done: true } | { readonly degraded: string };
 const DONE: Settled = { done: true };
@@ -55,7 +55,10 @@ async function move(order: Order, change: TablesUpdate<"name_orders">): Promise<
 }
 
 type Because = Extract<OpsIncident, { occasion: "name-order" }>["because"];
-const tell = (name: string, because: Because): Promise<boolean> => tellOnce("name-order", `${name}/${because}`, (event) => reportIncident({ occasion: "name-order", name, because }, undefined, event));
+const tell = (name: string, because: Because, why?: string): Promise<boolean> =>
+  tellOnce("name-order", `${name}/${because}`, (event) => reportIncident({ occasion: "name-order", name, because, ...(why === undefined ? {} : { why }) }, undefined, event));
+
+const isContact = (why: string): boolean => why.startsWith("contact.");
 
 /** Takes one name as far as it can go now. */
 export async function settleName(id: string, now: Date): Promise<Settled> {
@@ -104,6 +107,12 @@ async function buy(order: Order, account: BillingRow, now: Date): Promise<Settle
   const paid = await payment(order, account);
   if (paid.stands === "unpaid") return DONE;
   if (paid.stands !== "paid" || account.deleted_at !== null) return close(order);
+  if (order.held_because !== null && isContact(order.held_because) && Date.parse(order.held_at!) >= Date.parse(order.details_at!)) {
+    // The same details would be refused again, so it waits for new ones.
+    await tell(order.name, "contact", order.held_because);
+    return DONE;
+  }
+  if (since(order.held_at, now) < NAME_ORDER.retryMin && order.held_because !== null && !isContact(order.held_because)) return DONE;
 
   const [{ isOwnHost }, { accountStore }] = await Promise.all([import("@/lib/publish/destinations/hosted/label"), import("../store")]);
   const holders = await accountStore().domainHeld(order.name, account.id);
@@ -124,31 +133,27 @@ async function buy(order: Order, account: BillingRow, now: Date): Promise<Settle
 
   const claimed: Order = { ...order, state: "ordered", ordered_at: now.toISOString(), quote_usd: offer.usd, order_id: null };
   const bought = paid.live ? await buyYear(order.name, offer.usd, order.registrant as unknown as Registrant) : { orderId: TEST_ORDER };
-  if (bought === "busy") {
-    await move(claimed, { state: "details", ordered_at: null });
-    throw new Error("vercel registrar: the purchase was not taken");
-  }
-  if (bought === "refused") return fail(claimed, "refused");
   if (bought === "unclear") return DONE;
+  if (!("orderId" in bought)) return refused(claimed, bought, now);
   await move(claimed, { order_id: bought.orderId });
   return follow({ ...claimed, order_id: bought.orderId }, account, now);
 }
 
 /** An ordered name: by its order, or, where no answer gave one, by whether the team holds it now. */
 async function follow(order: Order, account: BillingRow, now: Date): Promise<Settled> {
-  const stands =
-    order.order_id === TEST_ORDER ? "completed"
-    : order.order_id !== null ? await orderStands(order.order_id)
-    : (await teamNames()).some(({ name }) => name === order.name) ? "completed" : "pending";
-  if (stands === "failed") return fail(order, "refused");
+  const late = since(order.ordered_at, now) >= NAME_ORDER.patienceMin;
+  let stands = order.order_id === TEST_ORDER ? "completed" : order.order_id === null ? "pending" : await purchaseStands(order.order_id);
+  if (typeof stands === "object") return refused(order, stands, now);
+  // With no order to read, or one that never ends, the team's own names decide.
+  if (stands === "pending" && (late || order.order_id === null) && (await teamNames()).some(({ name }) => name === order.name)) stands = "completed";
   if (stands === "completed") {
     // The address and phone go the moment the registry has them.
-    const change = { state: "registered", registered_at: stamp(), registrant: null };
+    const change = { state: "registered", registered_at: stamp(), registrant: null, held_because: null };
     return (await move(order, change)) ? place({ ...order, ...change }, account) : DONE;
   }
-  if (since(order.ordered_at, now) < NAME_ORDER.patienceMin) return DONE;
+  if (!late) return DONE;
   // We settle a lost answer by hand: bought in Vercel, which the next run finds, or refunded in Stripe, which ends it here.
-  if (order.order_id === null && (await payment(order, account)).stands !== "paid") return close(order);
+  if ((await payment(order, account)).stands !== "paid") return close(order);
   await tell(order.name, "unclear");
   return DONE;
 }
@@ -177,6 +182,14 @@ async function place(order: Order, account: BillingRow): Promise<Settled> {
   }
   if (waits !== "rests") await move(order, { placed_at: stamp() });
   return difference(order, account);
+}
+
+/** Nothing was bought. Only the name's own fault ends it: for ours, or a detail of its owner, it waits in `details` and the customer hears of no lost name. */
+async function refused(order: Order, why: NotBought, now: Date): Promise<Settled> {
+  if ("no" in why) return fail(order, why.no);
+  await move(order, { state: "details", ordered_at: null, order_id: null, held_because: why.held, held_at: now.toISOString() });
+  await tell(order.name, isContact(why.held) ? "contact" : "ours", why.held);
+  return DONE;
 }
 
 /** Not possible: the customer chooses another name or takes all of it back. Their details stay for the next try. */
@@ -250,7 +263,7 @@ export async function anotherName(userId: string, name: string, now: Date): Prom
   if (offer === null) return "not_available";
   const asks = nameYearEuros(offer.usd);
   if (asks === null || asks > order.paid_eur!) return "dearer";
-  return (await choose(order, { state: "details", name, quote_usd: offer.usd, next_usd: offer.nextUsd, details_at: now.toISOString(), refund_eur: order.paid_eur! - asks })) ? "asked" : "nothing_failed";
+  return (await choose(order, { state: "details", name, quote_usd: offer.usd, next_usd: offer.nextUsd, details_at: now.toISOString(), held_because: null, refund_eur: order.paid_eur! - asks })) ? "asked" : "nothing_failed";
 }
 
 /** All of the first payment back and the plan ended, for a name that could not be bought; the next run does both. */

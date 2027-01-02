@@ -30,7 +30,7 @@ export type OpsIncident =
   // A customer's own name was not renewed, or may renew on our card, and a person must act before `expires`. Owner-only, so the name is given.
   | { occasion: "name-renewal"; name: string; expires: string; because: "card" | "price" | "refunded" | "unclear" | "auto-renew" | "last-week" }
   // A customer's paid name was not bought, or we must look at it. Owner-only, so the name is given and nothing of its owner.
-  | { occasion: "name-order"; name: string; because: "failed" | "unclear" | "payment" | "day-limit" | "site" }
+  | { occasion: "name-order"; name: string; because: "failed" | "unclear" | "ours" | "contact" | "payment" | "day-limit" | "site"; why?: string }
   // A model or data vendor refused a paid call for lack of credit.
   | { occasion: "vendor-credit"; vendor: string }
   // No error: the market was read and was too small. The scan's tier, never the domain.
@@ -271,7 +271,10 @@ function factsOf(incident: AtOnce): FactRow[] {
         { label: "mail.ops.incident.fact.expires", value: closedDate(incident.expires) },
       ];
     case "name-order":
-      return [{ label: "mail.ops.incident.fact.name", value: closedDomain(incident.name) }];
+      return [
+        { label: "mail.ops.incident.fact.name", value: closedDomain(incident.name) },
+        ...(incident.why === undefined ? [] : [{ label: "mail.ops.incident.fact.cause", value: closedReason(incident.why) } as const]),
+      ];
     case "vendor-credit":
       return [{ label: "mail.ops.incident.fact.vendor", value: closedName(incident.vendor) }];
     case "job-failed":

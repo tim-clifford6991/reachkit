@@ -15,8 +15,10 @@ applyEnvFixture();
 vi.mock("@/lib/mail/send", () => sendMock());
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
-const registrar = { teamNames: vi.fn(), renewalQuote: vi.fn(), renewYear: vi.fn(), orderStands: vi.fn(), autoRenewOff: vi.fn(), nameOffer: vi.fn(), endingAsksMore: vi.fn(), buyYear: vi.fn() };
+const registrar = { teamNames: vi.fn(), renewalQuote: vi.fn(), renewYear: vi.fn(), renewalOrder: vi.fn(), autoRenewOff: vi.fn(), nameOffer: vi.fn(), purchaseStands: vi.fn(), endingAsksMore: vi.fn(), buyYear: vi.fn() };
 vi.mock("@/lib/vendors/vercel/registrar", () => registrar);
+const vercel = vi.fn();
+vi.mock(import("@/lib/vendors/vercel/domains"), async (original) => ({ ...(await original()), vercelAnswer: vercel }));
 
 const { anotherName, keepName, nameAllBack, namesDue, namesOwed, nameYearEuros, onSubscriptionEvent, settleName, sendHostingEndNotice, sitesDueHostingEndNotice } = await import(
   "@/lib/account/billing"
@@ -270,7 +272,7 @@ describe("SPEC §3 — a customer's own name, one year at a time", () => {
     registrar.teamNames.mockReset().mockResolvedValue([{ name: NAME, expiresAt: EXPIRES, autoRenews: false }, { name: "reachkit.app", expiresAt: EXPIRES, autoRenews: true }]);
     registrar.renewalQuote.mockReset().mockResolvedValue(11.9);
     registrar.renewYear.mockReset().mockImplementation(async (_name: string, usd: number) => (did.push(`renew ${usd}`), { orderId: "ord_1" }));
-    registrar.orderStands.mockReset().mockResolvedValue("completed");
+    registrar.renewalOrder.mockReset().mockResolvedValue("completed");
     registrar.autoRenewOff.mockReset().mockResolvedValue(true);
   });
 
@@ -340,9 +342,9 @@ describe("SPEC §3 — a customer's own name, one year at a time", () => {
   });
 
   it("reads a slow order before anything else is paid, and refunds it if it fails", async () => {
-    registrar.orderStands.mockResolvedValue("pending");
+    registrar.renewalOrder.mockResolvedValue("pending");
     expect(await night()).toEqual([{ degraded: "name-order-pending" }]);
-    registrar.orderStands.mockResolvedValue("failed");
+    registrar.renewalOrder.mockResolvedValue("failed");
     await night();
     expect(did).toEqual(["charge 2300", "renew 11.9", "refund 2300"]);
   });
@@ -394,7 +396,7 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
     [did, notes, creditError] = [[], [], null];
     invoice = { id: "in_1", status: "paid", livemode: true, parent: { subscription_details: { subscription: "sub_1" } } };
     charge = { amount: 10100, amount_refunded: 0, refunded: false, disputed: false };
-    db.seed("name_orders", [{ id: "n1", user_id: "u1", name: NAME, state: "details", quote_usd: 11.9, paid_eur: 23, invoice_id: "in_1", registrant: { phone: "+49401234567" }, order_id: null, refund_eur: null, lost_mails: 0, details_at: AT.toISOString(), terms_accepted_at: AT.toISOString(), placed_at: null, all_back_at: null, refunded_at: null }]);
+    db.seed("name_orders", [{ id: "n1", user_id: "u1", name: NAME, state: "details", quote_usd: 11.9, paid_eur: 23, invoice_id: "in_1", registrant: { phone: "+49401234567" }, order_id: null, refund_eur: null, lost_mails: 0, held_because: null, held_at: null, details_at: AT.toISOString(), terms_accepted_at: AT.toISOString(), placed_at: null, all_back_at: null, refunded_at: null }]);
     db.rpcs.set("name_order_claim", ({ p_id, p_at }) => {
       const row = db.rows("name_orders").find((each) => each.id === p_id && each.state === "details");
       return row === undefined ? "held" : (Object.assign(row, { state: "ordered", ordered_at: p_at }), "claimed");
@@ -407,7 +409,7 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
     registrar.endingAsksMore.mockReset().mockResolvedValue(false);
     registrar.nameOffer.mockReset().mockResolvedValue({ usd: 11.9, nextUsd: 11.9 });
     registrar.buyYear.mockReset().mockImplementation(async (name: string, usd: number) => (did.push(`buy ${name} ${usd}`), { orderId: "ord_1" }));
-    registrar.orderStands.mockReset().mockResolvedValue("completed");
+    registrar.purchaseStands.mockReset().mockResolvedValue("completed");
   });
   afterEach(() => (setStripe(null), setAccountStore(null)));
 
@@ -437,6 +439,24 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
     registrar.teamNames.mockResolvedValue([{ name: NAME, expiresAt: null, autoRenews: false }]);
     await tick(1);
     expect([did, order().state]).toEqual([["buy"], "registered"]);
+  });
+
+  it("our card declined is not the name's fault: the customer hears nothing, and the order waits and is tried again", async () => {
+    const real = await vi.importActual<typeof import("@/lib/vendors/vercel/registrar")>("@/lib/vendors/vercel/registrar");
+    registrar.buyYear.mockImplementation(real.buyYear);
+    registrar.purchaseStands.mockImplementation(real.purchaseStands);
+    const sold = { status: 200, body: { orderId: "ord_1" } }, order_ = (status: string, error?: object) => ({ status: 200, body: { status, domains: [], error } });
+    vercel.mockResolvedValueOnce({ status: 402, body: { code: "payment_required" } });
+    await tick();
+    await tick();
+    expect([vercel.mock.calls.length, order().state, order().held_because]).toEqual([1, "details", "payment_required"]);
+    vercel.mockResolvedValueOnce(sold).mockResolvedValueOnce(order_("failed", { code: "payment-failed" }));
+    await tick(8);
+    expect([order().state, order().held_because, did, lostMails()]).toEqual(["details", "payment-failed", [], 0]);
+    expect(sendCalls.every((mail) => mail.kind === "ops")).toBe(true);
+    vercel.mockResolvedValueOnce(sold).mockResolvedValueOnce(order_("completed"));
+    await tick(9);
+    expect(order().state).toBe("registered");
   });
 
   it.each([
@@ -476,7 +496,7 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
   });
 
   it("a cheaper second name is bought, and only its difference goes back; a dearer one is refused", async () => {
-    registrar.buyYear.mockResolvedValueOnce("refused");
+    registrar.buyYear.mockResolvedValueOnce({ no: "refused" });
     await tick();
     registrar.nameOffer.mockResolvedValue({ usd: 20, nextUsd: 20 });
     expect(await anotherName("u1", "anna-cafe.com", new Date())).toBe("dearer");

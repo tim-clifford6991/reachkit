@@ -727,6 +727,8 @@ export type Database = {
           email: string
           failed_at: string | null
           failed_because: string | null
+          held_at: string | null
+          held_because: string | null
           id: string
           invoice_id: string | null
           lost_mails: number
@@ -753,6 +755,8 @@ export type Database = {
           email: string
           failed_at?: string | null
           failed_because?: string | null
+          held_at?: string | null
+          held_because?: string | null
           id?: string
           invoice_id?: string | null
           lost_mails?: number
@@ -779,6 +783,8 @@ export type Database = {
           email?: string
           failed_at?: string | null
           failed_because?: string | null
+          held_at?: string | null
+          held_because?: string | null
           id?: string
           invoice_id?: string | null
           lost_mails?: number

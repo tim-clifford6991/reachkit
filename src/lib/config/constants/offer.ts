@@ -29,5 +29,6 @@ export const LAST_HOURS_MS = 72 * 3_600_000;
 export const NAME_YEAR = { windowDays: 30, urgentDays: 7, registryCapEur: 40 } as const;
 
 /** Buying a name: at most `perDay` a UTC day, and an answer still missing after `patienceMin` is taken as it stands or told to us.
+ *  One refused for a reason of ours is tried again after `retryMin`.
  *  A name that could not be bought is mailed on each of `lostMailDays` after it, and with no answer all of it goes back on `allBackDays`. */
-export const NAME_ORDER = { perDay: 10, patienceMin: 30, lostMailDays: [0, 5], allBackDays: 7 } as const;
+export const NAME_ORDER = { perDay: 10, patienceMin: 30, retryMin: 60, lostMailDays: [0, 5], allBackDays: 7 } as const;

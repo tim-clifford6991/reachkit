@@ -16,12 +16,14 @@ create table public.name_orders (
   registrant jsonb,
   order_id text,
   refund_eur integer,
+  held_because text,
   failed_because text,
   lost_mails smallint default 0 not null,
   chosen_at timestamptz default now() not null,
   paid_at timestamptz,
   details_at timestamptz,
   terms_accepted_at timestamptz,
+  held_at timestamptz,
   ordered_at timestamptz,
   registered_at timestamptz,
   placed_at timestamptz,
@@ -49,6 +51,7 @@ comment on column public.name_orders.terms_accepted_at is 'When the name''s owne
 comment on column public.name_orders.order_id is 'The registrar''s order, or `test` where the payment was not a live one and nothing was bought.';
 comment on column public.name_orders.placed_at is 'When the registered name was on the site and its customer told.';
 comment on column public.name_orders.refund_eur is 'A cheaper second name''s difference, owed once that name is registered.';
+comment on column public.name_orders.held_because is 'Why the last try bought nothing though the name is free: Vercel''s code, or `contact.<field>` for a detail of the owner the registry refused, which waits for new details. Never a value.';
 comment on column public.name_orders.lost_mails is 'How many of the two mails about a name that could not be bought have gone.';
 comment on column public.name_orders.all_back_at is 'When it was settled that the whole first payment goes back and the plan ends; stored before either.';
 
