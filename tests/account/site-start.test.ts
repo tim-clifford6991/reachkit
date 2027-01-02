@@ -13,10 +13,13 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 type Offer = { usd: number; nextUsd: number } | "taken" | "dear";
 const offers = new Map<string, Offer>();
 const asked = vi.fn(async (names: readonly string[]) => new Map(names.map((name) => [name, offers.get(name) ?? "taken"])));
-vi.mock(import("@/lib/vendors/vercel/registrar"), async (original) => ({ ...(await original()), nameOffers: asked as never }));
+const verification = vi.fn();
+vi.mock(import("@/lib/vendors/vercel/registrar"), async (original) => ({ ...(await original()), nameOffers: asked as never, contactVerification: verification }));
+const dns = { publicRecordOf: vi.fn(), nameserversOf: vi.fn() };
+vi.mock(import("@/lib/egress"), async (original) => ({ ...(await original()), ...dns }));
 
 const { checkTyped, forgetStarts, mailStart, namesOf, openStart, payFor, readStart, takeInstead } = await import("@/lib/site-start");
-const { nameChosen } = await import("@/lib/account/billing");
+const { checkConfirmation, confirmationsOpen, nameChosen } = await import("@/lib/account/billing");
 const { turnStarts } = await import("@/lib/site-start/switch");
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
 const { issuingLinks, resetLinks } = await import("./identity/issuing");
@@ -165,4 +168,32 @@ it("another name is looked up only for a customer whose name was not bought", as
   Object.assign(order()!, { user_id: "u1", state: "details", paid_eur: 23, paid_at: NOW.toISOString(), registrant: {}, all_back_at: null, refunded_at: null });
   asked.mockClear();
   expect([await takeInstead("u1", { ...shown, name: SHOP, first: 6, later: 77 }, NOW), asked.mock.calls.length]).toEqual([false, 0]);
+});
+
+it("an unconfirmed email is mailed about once on each of its days and once when the name goes off, however often the day's job runs", async () => {
+  const AT = new Date("2027-01-10T09:00:00.000Z"), DAY_MS = 24 * 60 * 60 * 1000;
+  billing.users.push(account({ id: "u1", email: "anna@example.com" }));
+  db.seed("name_orders", [{ id: "n1", user_id: "u1", name: STEADY, state: "registered", order_id: "ord_1", confirmed_at: null, offline_at: null }]);
+  verification.mockResolvedValue({ email: "anna@example.com", by: new Date(AT.getTime() + 15 * DAY_MS) });
+  dns.nameserversOf.mockResolvedValue(null);
+  dns.publicRecordOf.mockResolvedValue({ kind: "none" });
+  const day = async (days: number) => {
+    vi.setSystemTime(new Date(AT.getTime() + days * DAY_MS));
+    for (const id of await confirmationsOpen()) await checkConfirmation(id, new Date());
+    return sendCalls.filter((mail) => mail.kind === "account").map((mail) => mail.subject);
+  };
+  const [first, last, hold] = ["mail.site.confirm.subject", "mail.site.confirm.subject.last", "mail.site.hold.subject"];
+  expect(await day(2)).toEqual([]);
+  for (const days of [3, 3, 7, 8, 8, 11]) await day(days);
+  expect([await day(11), sendCalls.length]).toEqual([[first, first], 2]);
+  for (const days of [12, 12, 14]) await day(days);
+  expect([await day(14), JSON.stringify(sendCalls).includes("name-order.unconfirmed")]).toEqual([[first, first, last], true]);
+  verification.mockRejectedValueOnce(new Error("no answer"));
+  await expect(day(15)).rejects.toThrow("no answer");
+  expect([order()!.offline_at, order()!.confirmed_at]).toEqual([null, null]);
+  for (const days of [15, 15, 16]) await day(days);
+  expect([await day(16), order()!.offline_at]).not.toContain(null);
+  verification.mockResolvedValue("confirmed");
+  dns.publicRecordOf.mockResolvedValue({ kind: "addresses", address: "192.0.2.1" });
+  expect([await day(17), order()!.offline_at, order()!.confirm_email]).toEqual([[first, first, last, hold], null, null]);
 });
