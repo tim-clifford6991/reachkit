@@ -30,8 +30,8 @@ export interface Asked {
 
 const Press = createContext<{ said: Asked; run: (form: FormData) => void; busy: boolean }>({ said: {}, run: () => undefined, busy: false });
 
-export function Ask(p: { action: (said: Asked, form: FormData) => Promise<Asked>; children: React.ReactNode }): React.JSX.Element {
-  const [said, run, busy] = useActionState(p.action, {});
+export function Ask(p: { action: (said: Asked, form: FormData) => Promise<Asked>; initial: Asked; children: React.ReactNode }): React.JSX.Element {
+  const [said, run, busy] = useActionState(p.action, p.initial);
   return <Press value={{ said, run, busy }}>{p.children}</Press>;
 }
 

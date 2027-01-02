@@ -15,7 +15,7 @@ import { ToolFrame } from "../_check/ToolPage";
 import { toolOf } from "../_check/tools";
 import { askChatGptAboutMe } from "./actions";
 import { AnswerCard, Answered, Ask, AskForm, NextField } from "./ask-leaf";
-import { wordsOf } from "./words";
+import { exampleAsked, wordsOf } from "./words";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.chatgptSays);
 
@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 const NEXT = "tools.says.next";
 const TOOL = toolOf("what-chatgpt-says-about-my-business");
 
-export default function WhatChatGptSaysPage(): React.JSX.Element {
+export default async function WhatChatGptSaysPage(p: { searchParams: Promise<{ example?: string | string[] }> }): Promise<React.JSX.Element> {
   const form = (
     <AskForm
       words={{
@@ -47,7 +47,7 @@ export default function WhatChatGptSaysPage(): React.JSX.Element {
     </div>
   );
   return (
-    <Ask action={askChatGptAboutMe}>
+    <Ask action={askChatGptAboutMe} initial={exampleAsked((await p.searchParams).example)}>
       <ToolFrame tool={TOOL} form={form} result={result}>
         {(["missing", "wrong", "others"] as const).map((each) => (
           <Explained key={each} name={`tools.says.${each}`}>

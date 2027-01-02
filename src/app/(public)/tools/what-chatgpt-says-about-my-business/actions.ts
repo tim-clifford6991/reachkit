@@ -7,11 +7,10 @@ import { checkedDomain } from "../../_library/parts";
 import { countUse } from "../_check/count";
 import { nameOf, saidOf } from "../_check/says";
 import { toolOf } from "../_check/tools";
-import { wordsOf } from "./words";
+import { refusedLine, wordsOf } from "./words";
 import type { Asked } from "./ask-leaf";
 
 const TOOL = toolOf("what-chatgpt-says-about-my-business");
-const REFUSED = { limit: TOOL.field.problem.limit, full: "tools.says.full", failed: "tools.says.failed" } as const;
 
 export async function askChatGptAboutMe(_: Asked, form: FormData): Promise<Asked> {
   const field = (name: string): string => {
@@ -25,7 +24,7 @@ export async function askChatGptAboutMe(_: Asked, form: FormData): Promise<Asked
   if (site === undefined && typed.website.trim() !== "") return { typed, wrong: { field: "website", line: copy(TOOL.field.problem.address) } };
   const requestHeaders = await headers();
   const said = await saidOf({ business, town, ...(site === undefined ? {} : { website: site }) }, requestHeaders);
-  if (typeof said === "string") return { typed, site, refused: copy(REFUSED[said]) };
+  if (typeof said === "string") return { typed, site, refused: refusedLine(said) };
   countUse(TOOL.tag, requestHeaders);
   return { typed, site, answer: wordsOf(said) };
 }
