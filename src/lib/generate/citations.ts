@@ -124,7 +124,8 @@ function knownOf(pack: ContextPack | null, earlier: readonly EarlierPack[], save
     if (held !== undefined && held.keptFrom === keptFrom && (held.dated === null || held.dated === "undated")) held.dated = sourceDate(dates) ?? held.dated;
   };
   for (const { pack: from, at } of [...(pack === null ? [] : [{ pack, at: null }]), ...earlier]) {
-    for (const fact of from.facts) add("site", fact.url, fact.passage, fact.readAt, null, at);
+    // A report measurement is not a page of the site's.
+    for (const fact of from.facts) if (fact.report !== true) add("site", fact.url, fact.passage, fact.readAt, null, at);
     for (const claim of from.claims) add("public", claim.url, claim.passage, claim.readAt, claim.title, at, claim);
   }
   if (saved?.fact != null) add("site", saved.fact.url, saved.fact.passage, saved.fact.readAt ?? "", null, null);

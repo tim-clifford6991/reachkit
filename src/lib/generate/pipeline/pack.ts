@@ -51,6 +51,7 @@ import { missingFrom } from "../standard";
 export interface PackFact {
   passage: string; url: string; readAt: string;
   /** What its page says just before it. */ before?: string;
+  /** On a stored pack, a measurement of the report's own, not a page of theirs. No new pack holds one. */ report?: true;
 }
 
 /** A market fact as the pack stores it: its read time as an ISO string. */
