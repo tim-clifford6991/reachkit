@@ -459,6 +459,17 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
     expect(order().state).toBe("registered");
   });
 
+  it("one unconfirmed answer after a declined card ends nothing: the name is asked again, bought, and the customer hears nothing", async () => {
+    registrar.buyYear.mockResolvedValueOnce({ held: "payment_required" });
+    await tick();
+    registrar.nameOffer.mockResolvedValueOnce(null);
+    await tick(2 / 24);
+    await tick(2 / 24);
+    expect([order().state, order().held_because, lostMails()]).toEqual(["details", "not-confirmed", 0]);
+    await tick(4 / 24);
+    expect([did, lostMails()]).toEqual([[`buy ${NAME} 11.9`], 0]);
+  });
+
   it.each([
     ["unpaid", { status: "open" }, {}, "details"],
     ["refunded", {}, { refunded: true, amount_refunded: 10100 }, "failed"],

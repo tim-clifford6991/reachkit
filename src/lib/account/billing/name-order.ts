@@ -28,6 +28,9 @@ const DONE: Settled = { done: true };
 /** The order id of a name paid for in Stripe's test mode, which is never bought. */
 const TEST_ORDER = "test";
 
+/** Held once on an answer that may only mean Vercel could not tell. */
+const NOT_CONFIRMED = "not-confirmed";
+
 const since = (at: string | null, now: Date): number => (at === null ? Infinity : (now.getTime() - Date.parse(at)) / 60_000);
 const stamp = () => new Date().toISOString();
 
@@ -120,8 +123,13 @@ async function buy(order: Order, account: BillingRow, now: Date): Promise<Settle
   if (isOwnHost(order.name) || holders.by.length > 0) return fail(order, "taken");
   if (await endingAsksMore(order.name)) return fail(order, "refused");
   const offer = await nameOffer(order.name);
-  // "Not available" is also Vercel's answer where it could not tell, so one answer does not end it.
-  if (offer === null) return since(order.details_at, now) < NAME_ORDER.patienceMin ? DONE : fail(order, "taken");
+  // "Not available" is also Vercel's answer where it could not tell, so only the next hourly try saying it again ends the order.
+  if (offer === null) {
+    if (order.held_because === NOT_CONFIRMED) return fail(order, "taken");
+    await move(order, { held_because: NOT_CONFIRMED, held_at: now.toISOString() });
+    return DONE;
+  }
+  if (order.held_because === NOT_CONFIRMED) await move(order, { held_because: null, held_at: null });
   const asks = nameYearEuros(offer.usd);
   if (asks === null || asks > order.paid_eur! - (order.refund_eur ?? 0)) return fail(order, "price");
 
@@ -255,7 +263,8 @@ async function giveBack(order: Order, account: BillingRow, paid: Payment, amount
   return DONE;
 }
 
-/** Another name for one that could not be bought, at most as dear; a cheaper one's difference goes back once it is registered. */
+/** Another name for one that could not be bought, at most as dear; a cheaper one's difference goes back once it is registered.
+ *  `not_available` may only mean Vercel could not tell, and it ends nothing: the customer may ask again. */
 export async function anotherName(userId: string, name: string, now: Date): Promise<"asked" | "nothing_failed" | "not_available" | "dearer"> {
   const order = await one("user_id", userId);
   if (order === null || order.state !== "failed") return "nothing_failed";
