@@ -1,6 +1,6 @@
 # Refunding the tester
 
-**ReachKit refunds nothing by itself** (owner, 2026-11-06, `docs/SPEC.md` §3 Nothing refunded by itself):
+**ReachKit refunds nothing by itself but a name it could not buy or renew** (`docs/SPEC.md` §3 *Refund or dispute ends access*):
 the plan is month to month, and a cancel keeps access to the end of the paid period. These steps are
 for a refund made by hand, such as one the law requires, the tester's own, or the 30-day money back
 on a first payment (`docs/SPEC.md` §1 *30-day money back and founder places*). Only the owner can do

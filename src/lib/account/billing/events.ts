@@ -11,8 +11,8 @@
 // paid. This module writes those two and **nothing else**.
 //
 // **It invents no behaviour for a failed renewal, and refunds nothing.**
-// The 30-day money back is given by hand; the one refund the app makes is a
-// name's year that could not be renewed (`name-year.ts`). So
+// The 30-day money back is given by hand; the app refunds only for a name it
+// could not buy or renew (`name-order.ts`, `name-year.ts`). So
 // `invoice.payment_failed` records `plan_status = past_due` and returns:
 // no retry, no dunning, no downgrade, no revocation, and no
 // mail to the customer: Stripe's own retries and mails recover the payment.

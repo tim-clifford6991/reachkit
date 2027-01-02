@@ -5,7 +5,7 @@
 // no threshold and no domain logic lives here. What falls due once a day is `account-daily.ts`'s.
 //
 // Not in the kill switch's scope: halting it would hold a purge, withhold a hosting notice and strand a paid customer
-// waiting for a sign-in link, none of which is spend.
+// waiting for a sign-in link, none of which is spend. The names it buys ask the switch themselves.
 //
 // **What makes a second delivery harmless.** Each obligation asks what is due and hands it off inside one step, and at
 // most one step of this job runs at a time, so a second tick asks after the first has stamped its row. A step that is
@@ -160,6 +160,12 @@ const OBLIGATIONS: readonly Obligation[] = Object.freeze([
       await (await import("@/lib/scan/deep/remeasure")).pickUpPass(scanId);
       return { done: true as const };
     },
+  },
+  // SPEC §3: a paid name is bought, followed to the registry and put on its site, or its price given back.
+  {
+    name: "names",
+    due: () => import("@/lib/account/billing").then((b) => b.namesOwed()),
+    handOff: async (id) => (await import("@/lib/account/billing")).settleName(id, new Date()),
   },
   // SPEC §8: the cancellation mail, re-decided at send time.
   { name: "cancellation", due: accountsDueCancellation, handOff: noticeCancellation },

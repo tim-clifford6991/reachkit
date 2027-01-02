@@ -13,7 +13,7 @@ import type { OpsIncident } from "@/lib/mail/templates/ops";
 import { mailWaits, noteUnsent } from "@/lib/mail/unsent";
 import { copy } from "@/lib/presentation/copy";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { autoRenewOff, renewalOrder, renewalQuote, renewYear, teamNames } from "@/lib/vendors/vercel/registrar";
+import { autoRenewOff, orderStands, renewalQuote, renewYear, teamNames } from "@/lib/vendors/vercel/registrar";
 import { stripe, type Stripe } from "../stripe/client";
 import { accountMode } from "../stripe/mode";
 import { isTransient, unlessMissing } from "../stripe/transient";
@@ -219,7 +219,7 @@ async function renewPaid(n: HeldName, invoice: Stripe.Invoice): Promise<Stands> 
     order = renewed.orderId;
     await stripe().invoices.update(invoice.id, { metadata: { order } });
   }
-  const stands = await renewalOrder(order);
+  const stands = await orderStands(order);
   if (stands === "failed") return refund(n, invoice);
   return stands === "completed" ? "renewed" : "order-pending";
 }

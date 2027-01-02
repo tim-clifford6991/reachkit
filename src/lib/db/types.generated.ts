@@ -719,6 +719,92 @@ export type Database = {
           },
         ]
       }
+      name_orders: {
+        Row: {
+          all_back_at: string | null
+          chosen_at: string
+          details_at: string | null
+          email: string
+          failed_at: string | null
+          failed_because: string | null
+          id: string
+          invoice_id: string | null
+          lost_mails: number
+          name: string
+          next_usd: number
+          order_id: string | null
+          ordered_at: string | null
+          paid_at: string | null
+          paid_eur: number | null
+          placed_at: string | null
+          quote_usd: number
+          refund_eur: number | null
+          refunded_at: string | null
+          registered_at: string | null
+          registrant: Json | null
+          state: string
+          user_id: string | null
+        }
+        Insert: {
+          all_back_at?: string | null
+          chosen_at?: string
+          details_at?: string | null
+          email: string
+          failed_at?: string | null
+          failed_because?: string | null
+          id?: string
+          invoice_id?: string | null
+          lost_mails?: number
+          name: string
+          next_usd: number
+          order_id?: string | null
+          ordered_at?: string | null
+          paid_at?: string | null
+          paid_eur?: number | null
+          placed_at?: string | null
+          quote_usd: number
+          refund_eur?: number | null
+          refunded_at?: string | null
+          registered_at?: string | null
+          registrant?: Json | null
+          state?: string
+          user_id?: string | null
+        }
+        Update: {
+          all_back_at?: string | null
+          chosen_at?: string
+          details_at?: string | null
+          email?: string
+          failed_at?: string | null
+          failed_because?: string | null
+          id?: string
+          invoice_id?: string | null
+          lost_mails?: number
+          name?: string
+          next_usd?: number
+          order_id?: string | null
+          ordered_at?: string | null
+          paid_at?: string | null
+          paid_eur?: number | null
+          placed_at?: string | null
+          quote_usd?: number
+          refund_eur?: number | null
+          refunded_at?: string | null
+          registered_at?: string | null
+          registrant?: Json | null
+          state?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "name_orders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       offer_spots: {
         Row: {
           place: number
@@ -1733,6 +1819,10 @@ export type Database = {
           p_wall_ms: number
         }
         Returns: undefined
+      }
+      name_order_claim: {
+        Args: { p_at: string; p_cap: number; p_id: string; p_usd: number }
+        Returns: string
       }
       publish_delivered: {
         Args: { p_id: string; p_replaced: string[]; p_row: Json }

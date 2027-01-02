@@ -4,9 +4,15 @@
 // `src/lib/account/checkout/**` import.
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { measured } from "@/lib/measure/measured";
-import type { CopyKey } from "@/lib/presentation/copy";
+import type { CopyKey, CopyVars } from "@/lib/presentation/copy";
 import { appHref } from "../../retention/mail";
 import { paidOpening, signInAction, type AccountMail } from "../magic-link";
+
+/** A mail about a customer's own name, with its own footer reason. */
+interface SiteMail extends AccountMail {
+  preheaderVars: CopyVars;
+  reason: CopyKey;
+}
 
 /** Which of the two notices this is: two subjects, one body. */
 export type HostingEndOccasion = "access_ended" | "seven_days";
@@ -81,6 +87,19 @@ const HOSTING_END_EXPORT_STAYS = "mail.account.hosting_end.export_stays" satisfi
 const HOSTING_END_UNPAID = "mail.account.hosting_end.unpaid" satisfies CopyKey;
 const NOTHING_CHARGED = "mail.cancellation.preheader" satisfies CopyKey;
 const START_AGAIN = "mail.winback.action" satisfies CopyKey;
+const SITE_NAMED_SUBJECT = "mail.site.named.subject" satisfies CopyKey;
+const SITE_NAMED_PREHEADER = "mail.site.named.preheader.confirmed" satisfies CopyKey;
+const SITE_NAMED_HEADING = "mail.site.named.heading" satisfies CopyKey;
+const SITE_NAMED_BODY = "mail.site.named.body" satisfies CopyKey;
+const SITE_NAMED_ACTION = "mail.site.named.action" satisfies CopyKey;
+const SITE_NAMED_REASON = "mail.reason.siteNamed" satisfies CopyKey;
+const SITE_LOST_SUBJECT = "mail.site.lost.subject" satisfies CopyKey;
+const SITE_LOST_PREHEADER = "mail.site.lost.preheader" satisfies CopyKey;
+const SITE_LOST_HEADING = "mail.site.lost.heading" satisfies CopyKey;
+const SITE_LOST_CHOICE = "overview.site.lost.choice" satisfies CopyKey;
+const SITE_LOST_BY = "mail.site.lost.by" satisfies CopyKey;
+const SITE_LOST_ACTION = "mail.site.lost.action" satisfies CopyKey;
+const SITE_LOST_REASON = "mail.reason.siteLost" satisfies CopyKey;
 const NAME_YEAR_SUBJECT = "mail.account.name_year.subject" satisfies CopyKey;
 const NAME_YEAR_PREHEADER = "mail.account.name_year.preheader" satisfies CopyKey;
 const NAME_YEAR_HEADING = "mail.account.name_year.heading" satisfies CopyKey;
@@ -210,6 +229,46 @@ export function buildDestinationBroken(a: { held: number; href: string; at: Date
       { block: "paragraph", text: BROKEN_LINE, vars: { host: a.host } },
       ...signInAction(BROKEN_ACTION, a.href),
       { block: "paragraph", text: REACH_A_PERSON },
+    ],
+  };
+}
+
+/** The name the customer paid for is registered to them and on their site. `until`, the day its year ends. */
+export function buildNameRegistered(a: { name: string; until: string }): SiteMail {
+  return {
+    subject: SITE_NAMED_SUBJECT,
+    subjectVars: { name: a.name },
+    preheader: SITE_NAMED_PREHEADER,
+    preheaderVars: { until: a.until },
+    reason: SITE_NAMED_REASON,
+    blocks: [
+      { block: "heading", text: SITE_NAMED_HEADING },
+      { block: "paragraph", text: SITE_NAMED_BODY, vars: a },
+      { block: "action", label: SITE_NAMED_ACTION, href: appHref("/app"), variant: "primary" },
+      { block: "notice", text: REACH_A_PERSON },
+    ],
+  };
+}
+
+/** Why a paid name could not be bought. */
+export type LostBecause = "taken" | "price" | "refused";
+
+/** A paid name could not be bought. `price`, all they paid; `by`, the day all of it goes back without an answer. */
+export function buildNameLost(a: { name: string; because: LostBecause; price: string; by: string }): SiteMail {
+  return {
+    subject: SITE_LOST_SUBJECT,
+    subjectVars: { name: a.name },
+    preheader: SITE_LOST_PREHEADER,
+    preheaderVars: { price: a.price },
+    reason: SITE_LOST_REASON,
+    blocks: [
+      { block: "pill", text: NEEDS_YOU },
+      { block: "heading", text: SITE_LOST_HEADING },
+      { block: "paragraph", text: `overview.site.lost.${a.because}`, vars: { name: a.name } },
+      { block: "paragraph", text: SITE_LOST_CHOICE, vars: { price: a.price } },
+      { block: "paragraph", text: SITE_LOST_BY, vars: { date: a.by } },
+      { block: "action", label: SITE_LOST_ACTION, href: appHref("/app"), variant: "primary" },
+      { block: "notice", text: REACH_A_PERSON },
     ],
   };
 }

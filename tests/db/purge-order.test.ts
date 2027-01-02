@@ -58,6 +58,18 @@ it("a date holds one draft whatever its state, dateless drafts are no duplicates
   draft("d", "generating", "null");
   expect(() => psql(["-v", "ON_ERROR_STOP=1", "-c", `update drafts set grounded_fact = '{"passage":"Two.","url":"https://a.example"}' where id = '${first}';`])).toThrow();
 });
+it("a name is claimed by one of two runs, never for two customers, and never past the day's limit", () => {
+  const one = (sql: string): string => psqlRows(sql)[0]![0]!;
+  const paid = (who: string, name: string): string => {
+    const user = one(`insert into users (email, plan_status) values ('${who}@example.com', 'active') returning id;`);
+    return one(`insert into name_orders (user_id, email, name, quote_usd, next_usd, state, paid_eur, invoice_id, registrant, details_at) values ('${user}', '${who}@example.com', '${name}', 11.90, 11.90, 'details', 23, 'in_${who}', '{}', now()) returning id;`);
+  };
+  const claim = (id: string, cap = 10): string => one(`select name_order_claim('${id}', 11.90, now(), ${cap});`);
+  const [anna, same, next] = [paid("name-a", "cafe-anna.com"), paid("name-b", "cafe-anna.com"), paid("name-c", "cafe-next.com")];
+  expect([claim(anna), claim(anna), claim(same), claim(next, 1), claim(next, 2)]).toEqual(["claimed", "held", "taken", "capped", "claimed"]);
+  // A registered name keeps no address or phone.
+  expect(() => psql(["-v", "ON_ERROR_STOP=1", "-c", `update name_orders set state = 'registered' where id = '${anna}';`])).toThrow(/registrant_is_forgotten/);
+});
 it("the access gate: the owner's account has access with its term over, a customer's in the same state has none, and the day's count agrees", async () => {
   reloadRestSchema();
   const seed = (email: string, status: string, through: string, deleted = "null"): string => {

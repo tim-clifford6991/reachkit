@@ -1,5 +1,6 @@
-// SPEC §5 — our three steps for a business with no website, each after one of ours by hand: the account is marked once it has
-// paid, its bought name is put on the site, and its homepage goes live once a person has read the preview. Nothing is bought here.
+// SPEC §5 — our steps for a business with no website: the account is marked once it has paid, its bought name is put on the
+// site, and its homepage goes live once a person has read the preview. The job that buys the name takes `name` itself; by hand
+// it repairs a name that got stuck, and `another` and `refund` give a customer's answer to one that could not be bought.
 import { z } from "zod";
 import { accountStore } from "@/lib/account/store";
 import { dbAdmin } from "@/lib/db";
@@ -13,8 +14,8 @@ import type { Answer } from "./trigger";
 export const HomepageBody = z.strictObject({
   kind: z.literal("homepage"),
   email: z.email(),
-  step: z.enum(["start", "name", "live"]),
-  /** With `name`: the name as bought, its one colour, and its logo as base64. */
+  step: z.enum(["start", "name", "another", "refund", "live"]),
+  /** With `name`: the name as bought, its one colour, and its logo as base64. With `another`: the name to buy instead. */
   domain: z.string().min(1).optional(),
   colour: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
   logo: z.base64().max(700_000).optional(),
@@ -30,10 +31,21 @@ export async function homepageStep(body: z.infer<typeof HomepageBody>): Promise<
   const userId = found.account.id, held = await store.siteForAccount(userId);
   if (!held.ok) return refused("unavailable", 503);
   if (body.step === "start") return start(userId, held);
+  if (body.step === "another" || body.step === "refund") return answerFailed(userId, body);
 
   const siteId = held.siteId, home = siteId === null ? null : await readHomepage(siteId);
   if (siteId === null || home === null) return refused("not_started");
   return body.step === "name" ? name(siteId, userId, home, body) : live(siteId, home.domain);
+}
+
+/** What the customer told us to do about a name that could not be bought. The job does it within a quarter of an hour. */
+async function answerFailed(userId: string, body: z.infer<typeof HomepageBody>): Promise<Answer> {
+  const { anotherName, nameAllBack } = await import("@/lib/account/billing");
+  if (body.step === "refund") return (await nameAllBack(userId, new Date())) ? done("refund") : refused("nothing_failed");
+  const parsed = parseDomain(body.domain ?? "");
+  if (!parsed.ok || !isBareName(parsed.domain)) return refused("bad_domain", 400);
+  const asked = await anotherName(userId, parsed.domain, new Date());
+  return asked === "asked" ? done("another", { domain: parsed.domain }) : refused(asked);
 }
 
 async function marketOf(siteId: string) {
@@ -84,6 +96,7 @@ async function name(siteId: string, userId: string, held: HomepageSite, body: z.
   }
   const { stored, homepage } = await marketOf(siteId);
   await writeSiteMarket(siteId, { stored: { ...stored, homepage: { ...homepage, ...(body.colour === undefined ? {} : { colour: body.colour }) } }, domain });
+  await (await import("@/lib/account/billing")).nameBoughtByHand(userId, domain);
   // Pages are written and wait for it; it serves nothing until the `live` step.
   await attach(destinationId);
   if (logo !== null && type !== null) {
