@@ -2,7 +2,7 @@
 // money that left a bank. Every one names a way to reach a person, appended by the builders here so
 // no mail can drop it. The chase never asks for payment again: no checkout URL, price key or
 // `src/lib/account/checkout/**` import.
-import { WEEK_PLAN } from "@/lib/config/constants";
+import { HOME_WAITS, WEEK_PLAN } from "@/lib/config/constants";
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { appHref } from "../../retention/mail";
@@ -13,6 +13,7 @@ import { paidOpening, signInAction, type AccountMail } from "../magic-link";
 interface SiteMail extends AccountMail {
   preheaderVars: CopyVars;
   reason: CopyKey;
+  reasonVars?: CopyVars;
 }
 
 /** Which of the two notices this is: two subjects, one body. */
@@ -421,6 +422,40 @@ export function buildNameOwner(a: { name: string; paidOn: string | null }): Site
       { block: "paragraph", text: SITE_OWNER_RISK },
       { block: "action", label: SITE_OWNER_ACTION, href: appHref("/setup/owner"), variant: "primary" },
       { block: "notice", text: SITE_BACK_HELP },
+    ],
+  };
+}
+
+const HOME_PAGES = "mail.home.ready.pages" satisfies CopyKey;
+const HOME_HELP = "mail.home.ready.help" satisfies CopyKey;
+const HOME_REASON = "mail.reason.homeReady" satisfies CopyKey;
+
+/** A homepage waits for its customer: ready to read, still waiting after some days, or short of what it cannot stand without. */
+export function buildHomepageWaits(a: { mail: "ready" | "needs" | "waits"; name: string; needs: readonly ("offers" | "reach")[] }): SiteMail {
+  const { mail, name, needs } = a, two = needs.length > 1, shared = { preheaderVars: {}, reason: HOME_REASON, reasonVars: { days: HOME_WAITS.mailDays } };
+  if (mail === "needs") {
+    return {
+      ...shared,
+      subject: two ? "mail.home.needs.subject.two" : "mail.home.needs.subject",
+      preheader: "mail.home.needs.preheader",
+      blocks: [
+        { block: "heading", text: two ? "setup.preview.needs.title.two" : "setup.preview.needs.title" },
+        ...needs.map((need) => ({ block: "paragraph", text: `setup.preview.needs.${need}` }) as const),
+        { block: "action", label: "mail.home.needs.action", href: appHref(`/app/business?add=${needs[0]}`), variant: "primary" },
+        { block: "notice", text: HOME_HELP },
+      ],
+    };
+  }
+  return {
+    ...shared,
+    subject: `mail.home.${mail}.subject`,
+    preheader: `mail.home.${mail}.preheader`,
+    blocks: [
+      { block: "heading", text: `mail.home.${mail}.heading` },
+      { block: "paragraph", text: `mail.home.${mail}.body`, ...(mail === "waits" ? { vars: { name } } : {}) },
+      ...(mail === "ready" ? [{ block: "paragraph", text: HOME_PAGES } as const] : []),
+      { block: "action", label: `mail.home.${mail}.action`, href: appHref("/setup/preview"), variant: "primary" },
+      { block: "notice", text: HOME_HELP },
     ],
   };
 }

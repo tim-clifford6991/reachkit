@@ -9,7 +9,7 @@ export interface Homepage {
   readonly kind?: BusinessKind;
   /** Its one colour, `#rrggbb`. */
   readonly colour?: string;
-  /** A person has read its preview: until then its name is not served. */
+  /** Its customer, or we on their word, put it live: until then its name is not served. */
   readonly approved?: true;
 }
 

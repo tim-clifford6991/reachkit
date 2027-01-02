@@ -37,6 +37,9 @@ export const NAME_ORDER = { perDay: 10, patienceMin: 30, retryMin: 60, lostMailD
 /** A bought name is switched off unless its owner's email address is confirmed within `days`. They are mailed on each of `mailDays`, and we are told from the last of them on. */
 export const NAME_CONFIRM = { days: 15, mailDays: [3, 8, 12] } as const;
 
+/** A homepage that is ready and not put live: its customer is reminded once after `mailDays`, and we are told once after `callDays`, to call. */
+export const HOME_WAITS = { mailDays: 3, callDays: 7 } as const;
+
 /** The endings we sell a name in, the best known first. Each renews within `NAME_YEAR.registryCapEur` and its registry asks for no field of its own
  *  (read at Vercel, 2027-01-02); `.studio`, `.store` and `.co` cost more, and Vercel sells no `.de` or `.co.uk`. */
 export const NAME_ENDINGS = ["com", "net", "org", "shop", "cafe"] as const;

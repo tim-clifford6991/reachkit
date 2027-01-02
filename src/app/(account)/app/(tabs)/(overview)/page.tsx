@@ -39,7 +39,8 @@ import { spare } from "../../_session/demo";
 import { nameStands, nameToConfirm } from "@/lib/account/billing";
 import { ConfirmName } from "../../../_site/ConfirmName";
 import { SiteProgress } from "../../../_site/SiteProgress";
-import { hostedHostFor } from "@/lib/publish/destinations/store";
+import { HomeLive, HomeStep } from "../../../_site/HomeStep";
+import { homeStands } from "@/lib/site-start/going-live";
 
 export const metadata: Metadata = { title: copy("meta.app.overview.title") };
 
@@ -92,13 +93,13 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   // Until its homepage is live the screen says how far it is, and asks for what only the customer can give.
   const { userId, siteId, homepage } = await requireSetUpAccount();
   const toConfirm = homepage === undefined ? null : await nameToConfirm(userId).catch(spare(null));
-  const live = homepage === undefined || (await hostedHostFor(siteId))?.state === "live";
-  const confirmName = toConfirm === null ? null : <ConfirmName ask={toConfirm} live={live} />;
-  if (!live) {
+  const home = homepage === undefined ? null : await homeStands(siteId);
+  const confirmName = toConfirm === null ? null : <ConfirmName ask={toConfirm} live={home?.at === "live"} />;
+  if (home !== null && home.at !== "live") {
     return (
       <div className={OVERVIEW} data-testid="overview">
         {confirmName}
-        <SiteProgress stand={await nameStands(userId)} />
+        {home.at === "unnamed" ? <SiteProgress stand={await nameStands(userId)} /> : <HomeStep stand={home} />}
         {overview.waitingPage === null ? null : <WaitingPageCard page={overview.waitingPage} timeZone={timeZone} now={overview.today} />}
       </div>
     );
@@ -168,6 +169,8 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   return (
     <div className={OVERVIEW} data-testid="overview">
       {confirmName}
+      {/* News until its first page is live as well, and never beside a name that is switched off. */}
+      {home === null || overview.lastLive !== null || toConfirm?.at === "offline" ? null : <HomeLive siteId={siteId} host={home.name} timeZone={timeZone} now={overview.today} />}
       <div className={HEAD}>
         {steps}
         <ReleaseNoticeLine noticeKey={notice} saved={notice === MARKET_TOO_SMALL ? await readSavedChange().catch(spare(null)) : null} due={formatDate(nextDueOn, timeZone)} />

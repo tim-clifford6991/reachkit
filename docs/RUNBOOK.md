@@ -407,7 +407,8 @@ It answers 200, or a 4xx with a reason and changes nothing. After a 5xx, send th
 3. The registrar mails the name's owner a link to confirm their address. Unconfirmed after 15 days, the name is switched off and the website with it. ReachKit reads it daily, mails them on days 3, 8 and 12, and tells us from day 12 on: call them.
    Vercel's interface can do neither of these, so they are done in its dashboard. To send that mail again: **Domains**, the name, **Resend** in the alert. To correct the address: the name's **Registrant** tab, the new address, **Save**; that mails the new address and starts 15 new days.
    Once the address is confirmed ReachKit no longer asks, so after changing a confirmed one empty `confirmed_at` in its `name_orders` row. A name still off after it was confirmed is for Vercel's support ([their steps](https://vercel.com/docs/domains/troubleshooting#pending-verification)).
-4. Open their account and read `/setup/preview` and the first week's pages. Then `live`. Their name is served at once, or from the next hourly check while its records settle.
+4. The customer is mailed that their homepage is ready, reads it at `/setup/preview` and presses *Put It Live*. They are reminded once after 3 days, and we are told after 7, to call. On a call, and only on their word, `live` is the same step. Their name is served at once, or from the next hourly check while its records settle.
+   One with nothing it offers, or no phone number or address, answers `needs_offers`, `needs_reach` or both, and is not put live: add it with them in Your Business first.
 
 Release it to them on request, after a refund too (`docs/walk/refund.md`). Where, after `live`,
 its name still does not open 24 hours after the first failed check, the owner gets one mail.

@@ -34,7 +34,10 @@ vi.mock("@/lib/vendors/vercel/domains", () => ({
     vendor.asked.push(hostname);
     return vendor.answer;
   },
+  domainPointsHere: async () => true,
 }));
+const cleared = vi.hoisted(() => [] as unknown[]);
+vi.mock("next/cache", () => ({ revalidateTag: (...a: unknown[]) => void cleared.push(a), unstable_cache: <F>(fn: F) => fn }));
 
 function answers(answer: Answer): void {
   vendor.answer = answer;
@@ -282,4 +285,26 @@ describe("the job that refreshes hosted health, run twice", () => {
     await expect(checkHealth("dest-1")).resolves.toMatchObject({ health: "expired", reason: "dns_elsewhere" });
     await expect(destinationsDueHealth(new Date(Date.now() + 3_600_000))).resolves.toEqual(["dest-1"]);
   });
+});
+
+it("a homepage nobody has put live is never served, whoever asks; put live, it is served and its host's cached answers are cleared", async () => {
+  const name = "cornerbakery.com", homepage = { kind: "shop" };
+  seedDestination({ hostname: name });
+  db.seed("users", [{ id: "u1", deleted_at: null }]);
+  db.seed("sites", [{ id: "site-1", user_id: "u1", domain: name, market: { homepage }, hosted_serving_ends_at: null }]);
+  db.seed("site_profile_edits", [{ site_id: "site-1", answers: { own: { phone: "(512) 555-0142" } } }]);
+  answers({ ok: true, attached: true, verified: true });
+  const [{ putLive }, { checkHostnameNow }, { checkHealth }, { resolveHost }] = await Promise.all([import("@/lib/site-start/going-live"), import("@/lib/publish/destinations/hosted/hostname"), import("@/lib/publish/destinations/health/check"), import("@/app/(hosted)/resolve-host")]);
+
+  await checkHealth("dest-1");
+  await checkHostnameNow({ siteId: "site-1", hostname: name, destinationId: "dest-1" });
+  // With nothing it offers there is no homepage to put live, for us either.
+  expect(await putLive("site-1")).toEqual({ at: "needs", name, needs: ["offers"] });
+  expect([vendor.asked, await resolveHost(name)]).toEqual([[], { kind: "unknown" }]);
+
+  db.rows("site_profile_edits")[0]!.answers = { own: { phone: "(512) 555-0142", offers: [{ name: "Country sourdough" }] } };
+  cleared.length = 0;
+  expect(await putLive("site-1")).toEqual({ at: "live", name });
+  expect(await resolveHost(name)).toMatchObject({ kind: "site", siteId: "site-1", host: name });
+  expect(cleared).toEqual(expect.arrayContaining([["hosted:site:site-1", { expire: 0 }], [`hosted:host:${name}`, { expire: 0 }]]));
 });

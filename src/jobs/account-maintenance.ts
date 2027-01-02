@@ -167,6 +167,12 @@ const OBLIGATIONS: readonly Obligation[] = Object.freeze([
     due: () => import("@/lib/account/billing").then((b) => b.namesOwed()),
     handOff: async (id) => (await import("@/lib/account/billing")).settleName(id, new Date()),
   },
+  // SPEC §5: a homepage that waits for its customer.
+  {
+    name: "homepages",
+    due: () => import("@/lib/site-start/going-live").then((h) => h.homesWaiting(new Date())),
+    handOff: async (siteId) => (await import("@/lib/site-start/going-live")).tellOfHomepage(siteId, new Date()),
+  },
   // SPEC §8: the cancellation mail, re-decided at send time.
   { name: "cancellation", due: accountsDueCancellation, handOff: noticeCancellation },
   // A mail whose own moment passed before it could be sent: the Goodbye, the onboarding and broken-destination mails.

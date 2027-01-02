@@ -22,3 +22,10 @@ export async function markHomepage(siteId: string): Promise<void> {
   if (error !== null) throw new Error(`markHomepage: ${error.message}`);
   if (homepageOf(data.market) === null) await writeSiteMarket(siteId, { stored: { ...parseStoredMarket(data.market), homepage: {} } });
 }
+
+/** Its customer, or we on their word, put it live: from here on its name may be served. */
+export async function approveHomepage(siteId: string): Promise<void> {
+  const { data, error } = await dbAdmin().from("sites").select("market").eq("id", siteId).single();
+  if (error !== null) throw new Error(`approveHomepage: ${error.message}`);
+  await writeSiteMarket(siteId, { stored: { ...parseStoredMarket(data.market), homepage: { ...homepageOf(data.market), approved: true } } });
+}
