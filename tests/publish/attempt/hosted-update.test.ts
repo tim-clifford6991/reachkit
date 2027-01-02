@@ -182,6 +182,17 @@ describe("a hosted site cannot update a page outside ReachKit", () => {
 describe("the blog's list read", () => {
   beforeEach(() => seed(OWN_PAGE));
 
+  it("draws the business's own name as it spells it, in a See also line too, and leaves a title its customer typed", async () => {
+    const [first] = db.rows("drafts"), [live] = db.rows("publications");
+    db.seed("site_profiles", [{ domain: "example.com", site_name: "ExAmple" }]);
+    Object.assign(first!, { title: "Example vs Acme", meta: { heading: "Example vs Acme" } });
+    db.seed("drafts", [first!, { ...first!, id: "d2", title: "Why Example", body_md: "See also:\n\n- [Example vs Acme](https://blog.example.com/onboarding-checklist)", meta: { first_edited_at: "2026-09-16T00:00:00.000Z" } }]);
+    db.seed("publications", [live!, { ...live!, id: "pub-2", draft_id: "d2", live_url: "https://blog.example.com/why" }]);
+    const why = await livePageBySlug("s1", "why", "blog.example.com");
+    expect([why?.page.title, why?.others[0]?.title, why?.others[0]?.heading]).toEqual(["Why Example", "ExAmple vs Acme", "ExAmple vs Acme"]);
+    expect(why?.page.bodyMd).toContain("[ExAmple vs Acme](");
+  });
+
   it("throws on a failed read, never an empty blog", async () => {
     db.unreadable.add("publications");
     await expect(livePagesForSite("s1", "blog.example.com")).rejects.toThrow();

@@ -13,6 +13,7 @@ import { hostedHostIn, readLiveDestinations } from "../store";
 import { liveUrlOnHost } from "./address";
 import { REPLACED, slugOf } from "./moved";
 import type { OwnPage } from "./home";
+import { holdOf } from "../../take-down/standing";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { siteZone } from "@/lib/scan/weekly/week";
@@ -56,6 +57,8 @@ export interface HostedListing {
   siteId: string;
   slug: string;
   title: string;
+  /** The stored title, where the business's own name is drawn in another spelling: a *See also* line written before carries it. */
+  storedTitle?: string;
   /** The H1 (SPEC §7) from `drafts.meta.heading`, or `null` where the title is the heading. */
   heading: string | null;
   /** The pair the page was written for, which its title, dates and surrounding words follow. */
@@ -126,7 +129,7 @@ interface PublicationRow {
  *  body, the grounded fact or the whole meta, since every list read would carry each page's text. */
 const SITE_COLUMNS = "sites!inner(domain, category, timezone)";
 const DRAFT_COLUMNS =
-  "title, attribution, heading:meta->>heading, description:meta->>description, dated_as:meta->>datedAs, corrected_at:meta->>correctedAt, content_type:meta->>contentType, locale:meta->pack->locale";
+  "title, attribution, heading:meta->>heading, description:meta->>description, dated_as:meta->>datedAs, corrected_at:meta->>correctedAt, first_edited_at:meta->>first_edited_at, content_type:meta->>contentType, locale:meta->pack->locale";
 const LIST_HEAD = `id, site_id, live_url, published_at, unpublished_at, ${SITE_COLUMNS}, drafts!inner(${DRAFT_COLUMNS}, ` as const;
 const LIST_TAIL = "opportunities!inner(target_query, business_fit))";
 const LIST_COLUMNS = `${LIST_HEAD}${LIST_TAIL}` as const;
@@ -154,7 +157,14 @@ export async function hostedSiteForHostname(host: string): Promise<HostedSite | 
   return { siteId: row.site_id, domain, host: name };
 }
 
-function toListing(row: PublicationRow, host: string): HostedListing | null {
+/** A title with the business's own name as its page's header spells it. Loaded as a page is drawn: the word list behind it is heavy. */
+async function ownSpelling(a: { siteId: string; domain: string; host: string }): Promise<(title: string) => string> {
+  const [{ ownSpelled }, { name }] = await Promise.all([import("@/lib/generate/rules/own-name"), hostedIdentity(a)]);
+  // A business with no name held goes by its domain, which is no spelling.
+  return (title) => (name === a.domain ? title : ownSpelled(title, name));
+}
+
+function toListing(row: PublicationRow, host: string, spelled: (title: string) => string): HostedListing | null {
   const draft = row.drafts;
   const opportunity = draft?.opportunities ?? null;
   if (draft === null || opportunity === null) return null;
@@ -171,13 +181,19 @@ function toListing(row: PublicationRow, host: string): HostedListing | null {
   const meta = { heading: draft.heading, description: draft.description, datedAs: draft.dated_as, correctedAt: draft.corrected_at ?? null };
   const heading = readHeading(meta);
   const locale = measuredLocale(draft as Parameters<typeof measuredLocale>[0]);
+  const stored = (draft.title ?? "").trim();
+  // An edit that changes the title drops the heading written beside it, so an edited page still holding its own was not retitled.
+  const typed = holdOf({ meta: draft, url: row.live_url }, new Set()) === "edited" && heading !== stored;
+  const shown = (text: string): string => (typed ? pageTitle(text, locale.language) : spelled(pageTitle(text, locale.language)));
+  const title = shown(draft.title ?? "");
 
   return {
     publicationId: row.id,
     siteId: row.site_id,
     slug,
-    title: pageTitle(draft.title ?? "", locale.language),
-    heading: heading === null ? null : pageTitle(heading, locale.language),
+    title,
+    ...(title === pageTitle(draft.title, locale.language) ? {} : { storedTitle: stored }),
+    heading: heading === null ? null : shown(heading),
     locale,
     description: readDescription(meta),
     publisher: {
@@ -293,11 +309,13 @@ export async function livePagesForSite(siteId: string, host: string, a?: { withB
   });
   if (read.error !== null) throw new Error("hosted pages read failed");
   const data = read.data as PublicationRow[];
+  if (data.length === 0) return [];
+  const spelled = await ownSpelling({ siteId, domain: data[0]!.sites?.domain ?? "", host });
   // The live row at a slug is the page, newest first so it leads; the versions it replaced give its first date.
   const bySlug = new Map<string, HostedListing>();
   const live = (row: PublicationRow): boolean => (row.unpublished_at ?? null) === null;
   for (const row of data.sort((x, y) => Number(live(y)) - Number(live(x)))) {
-    const listing = toListing(row, host);
+    const listing = toListing(row, host, spelled);
     if (listing === null) continue;
     const page = a?.withBody === true ? { ...listing, bodyMd: row.drafts?.body_md ?? "" } : listing;
     const newest = bySlug.get(page.slug);
@@ -327,15 +345,16 @@ export async function livePageBySlug(
   if (error !== null) throw new Error("hosted page read failed");
   const draft = data?.[0]?.drafts ?? null;
   if (draft === null) return null;
-  return { page: wholePage(listing, draft), others: pages.filter((other) => other !== listing) };
+  const others = pages.filter((other) => other !== listing);
+  return { page: wholePage(listing, draft, others), others };
 }
 
-/** A listing with what only its own article draws. */
-function wholePage(listing: HostedListing, draft: { body_md: string | null; meta: unknown; grounded_fact: unknown }): HostedPage {
+/** A listing with what only its own article draws; a link whose words are another page's stored title reads as that page does. */
+function wholePage(listing: HostedListing, draft: { body_md: string | null; meta: unknown; grounded_fact: unknown }, others: readonly HostedListing[]): HostedPage {
   const meta = draft.meta as Record<string, unknown> | null;
   return {
     ...listing,
-    bodyMd: draft.body_md ?? "",
+    bodyMd: others.reduce((body, { storedTitle, title }) => (storedTitle === undefined ? body : body.replaceAll(`[${storedTitle}](`, () => `[${title}](`)), draft.body_md ?? ""),
     faq: readFaq(meta),
     grounded: readRecordedFact(draft.grounded_fact),
     made: madeCounts(meta, listing.publisher.name, draft.body_md ?? ""),
@@ -380,11 +399,13 @@ export async function draftAsPage(a: {
       sites: draft.sites,
       drafts: { ...draft, opportunities: { target_query: draft.opportunities?.target_query ?? "", business_fit: draft.opportunities?.business_fit ?? null } },
     },
-    a.host
+    a.host,
+    await ownSpelling({ siteId: a.siteId, domain: draft.sites?.domain ?? "", host: a.host })
   );
   if (listing === null) return null;
   const firstPublishedAt = new Date(Math.min(listing.firstPublishedAt.getTime(), standing?.firstPublishedAt.getTime() ?? Infinity));
-  return { page: wholePage({ ...listing, firstPublishedAt }, draft), others: pages.filter((other) => other !== standing) };
+  const others = pages.filter((other) => other !== standing);
+  return { page: wholePage({ ...listing, firstPublishedAt }, draft, others), others };
 }
 
 /** The draft's site and its host, since `deliver` is handed neither. No host is `null`: a destination with no hostname has
