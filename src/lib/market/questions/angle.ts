@@ -2,6 +2,7 @@
 // proposes an angle in one of five patterns; code keeps the one with the fewest faults that
 // promises most of what the top results miss. Only a name no source holds
 // excludes one. The week's judgement and the hot-topic lane both call `pickAngle`.
+import { ownSpelled } from "@/lib/generate/rules/brand";
 import { carriesAsk, names, plannedTitleFaults, undated } from "@/lib/generate/rules/title";
 import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
@@ -49,6 +50,8 @@ export interface AngleContext {
   ranks: readonly string[];
   /** How many knowledge passages were shown; an angle's `fact` must be one of them. Absent, any passage or none is shown. */
   passages?: number;
+  /** The business's own name as it spells it, which outranks every casing the texts above hold. */
+  name?: string | null;
   /** The rivals' names and domains: a comparison's title names none beyond the search's own. */
   rivals?: readonly string[];
   /** The site's language: the writer's wording rules and its casing are that language's. Absent is English. */
@@ -144,9 +147,9 @@ export function angleGates(angle: ProposedAngle, a: AngleContext): string[] {
   return gates.filter((gate) => gate !== false);
 }
 
-/** `text` in Title Case with no year, each name in the casing the sources, the top results' titles or the promises write it. */
+/** `text` in Title Case with no year, each name in the casing the sources, the top results' titles or the promises write it, and the business's own as it does. */
 export function casedTitle(text: string, a: AngleContext, promises: readonly string[] = []): string {
-  return pageTitle(undated(text), a.language ?? "en", ownCasings([...a.sources, ...a.ranks, ...promises]));
+  return ownSpelled(pageTitle(undated(text), a.language ?? "en", ownCasings([...a.sources, ...a.ranks, ...promises])), a.name);
 }
 
 /** An angle that neither sells the business nor restates its search: it outranks every `claim`, whatever their fault counts. */

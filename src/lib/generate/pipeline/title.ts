@@ -2,6 +2,7 @@
 // planned with; a row with none, or whose title states a figure no source holds, takes its search (`../rules/title.ts`).
 import { SHAPES } from "@/lib/locale/language";
 import { brandOf } from "@/lib/market/questions/select";
+import { ownSpelled } from "../rules/brand";
 import { namedRivals } from "../rules/rivals";
 import { figuresOf as figuresIn } from "../rules/figures";
 import { figuresHeld, figureUnowned, names, undated, withoutSerials, type TitleRuleInputs } from "../rules/title";
@@ -111,12 +112,12 @@ export function targetOf(pack: ContextPack): ContextPack["target"] {
 }
 
 /** The page's title and its H1: the planned one, else its search. One still as typed, no capital past its first letter,
- *  takes each name as the pack writes it ("ai" is "AI"). Never empty, 0¢. */
+ *  takes each name as the pack writes it ("ai" is "AI"); the business's own is always as it spells it. Never empty, 0¢. */
 export function titleOf(pack: ContextPack): string {
   const target = targetOf(pack), search = target.question.trim();
   const title = plannedTitle({ target }) ?? (unclaimedSuperlatives(pack)(undated(search)) || search);
   const typed = !/\p{Lu}/u.test(title.slice(1));
-  return pageTitle(typed ? ownCased(title, [...pack.facts, ...pack.claims].map((each) => each.passage)) : title, pack.locale?.language);
+  return ownSpelled(pageTitle(typed ? ownCased(title, [...pack.facts, ...pack.claims].map((each) => each.passage)) : title, pack.locale?.language), pack.business.name);
 }
 
 /** The figures a title states that are the business's own promise, offer or price: a promise figure

@@ -114,6 +114,8 @@ export interface OpportunityStore {
    *  measured against, as registrable domains; `quoted` marks the digest's passages no page says, for a caller that stores a fit fact. */
   marketFor(siteId: string, a?: { quoted: true }): Promise<{
     market: MarketConclusion | null;
+    /** The name the customer gave the business. Absent or `null` where they gave none. */
+    name?: string | null;
     competitors: readonly string[];
     /** The site's knowledge base as fit is shown it. Absent or `null` reads as none. */
     knowledge?: KnowledgeDigest | null;
