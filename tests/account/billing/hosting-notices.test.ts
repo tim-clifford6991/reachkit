@@ -17,12 +17,10 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
 const registrar = { teamNames: vi.fn(), renewalQuote: vi.fn(), renewYear: vi.fn(), renewalOrder: vi.fn(), autoRenewOff: vi.fn(), nameOffer: vi.fn(), purchaseStands: vi.fn(), endingAsksMore: vi.fn(), buyYear: vi.fn(), contactVerification: vi.fn() };
 vi.mock("@/lib/vendors/vercel/registrar", () => registrar);
-const dns = { publicRecordOf: vi.fn(), nameserversOf: vi.fn() };
-vi.mock(import("@/lib/egress"), async (original) => ({ ...(await original()), ...dns }));
 const vercel = vi.fn();
 vi.mock(import("@/lib/vendors/vercel/domains"), async (original) => ({ ...(await original()), vercelAnswer: vercel }));
 
-const { anotherName, askForOwner, checkConfirmation, confirmationsOpen, keepName, nameAllBack, namesDue, namesOwed, nameYearEuros, onRefundOrDispute, onSubscriptionEvent, ownerSaved, ownersMissing, settleName, sendHostingEndNotice, sitesDueHostingEndNotice } = await import(
+const { anotherName, askForOwner, keepName, nameAllBack, namesDue, namesOwed, nameYearEuros, onRefundOrDispute, onSubscriptionEvent, ownerSaved, ownersMissing, settleName, sendHostingEndNotice, sitesDueHostingEndNotice } = await import(
   "@/lib/account/billing"
 );
 const { MAIL_KINDS } = await import("@/lib/mail/kinds");
@@ -459,32 +457,6 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
     expect(await night(6)).toEqual(["mail.site.details.subject"]);
     for (const day of [7, 7, 8]) await night(day);
     expect([await night(9), did]).toEqual([["mail.site.details.subject", "mail.ops.incident.subject.name-order"], []]);
-  });
-
-  it("an unconfirmed email is mailed about once on each of its days and once when the name goes off, however often the day's job runs", async () => {
-    Object.assign(order(), { state: "registered", registrant: null, confirmed_at: null, offline_at: null });
-    registrar.contactVerification.mockReset().mockResolvedValue({ email: "anna@example.com", by: new Date(AT.getTime() + 15 * DAY_MS) });
-    dns.nameserversOf.mockResolvedValue(null);
-    dns.publicRecordOf.mockResolvedValue({ kind: "none" });
-    const day = async (days: number) => {
-      vi.setSystemTime(new Date(AT.getTime() + days * DAY_MS));
-      for (const id of await confirmationsOpen()) await checkConfirmation(id, new Date());
-      return sendCalls.filter((mail) => mail.kind === "account").map((mail) => mail.subject);
-    };
-    const [first, last, hold] = ["mail.site.confirm.subject", "mail.site.confirm.subject.last", "mail.site.hold.subject"];
-    expect(await day(2)).toEqual([]);
-    for (const days of [3, 3, 7, 8, 8, 11]) await day(days);
-    expect([await day(11), sendCalls.length]).toEqual([[first, first], 2]);
-    for (const days of [12, 12, 14]) await day(days);
-    expect([await day(14), JSON.stringify(sendCalls).includes("name-order.unconfirmed")]).toEqual([[first, first, last], true]);
-    registrar.contactVerification.mockRejectedValueOnce(new Error("no answer"));
-    await expect(day(15)).rejects.toThrow("no answer");
-    expect([order().offline_at, order().confirmed_at]).toEqual([null, null]);
-    for (const days of [15, 15, 16]) await day(days);
-    expect([await day(16), order().offline_at]).not.toContain(null);
-    registrar.contactVerification.mockResolvedValue("confirmed");
-    dns.publicRecordOf.mockResolvedValue({ kind: "addresses", address: "192.0.2.1" });
-    expect([await day(17), order().offline_at, order().confirm_email]).toEqual([[first, first, last, hold], null, null]);
   });
 
   it("a purchase with no clear answer is looked up, never asked again", async () => {
