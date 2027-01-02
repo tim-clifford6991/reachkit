@@ -116,6 +116,13 @@ export async function askAgain(order: { id: string; name: string; details_at: st
   return mailOnce(`name-refused/${order.id}/${order.details_at}`, email, buildNameOwner({ name: order.name, paidOn: null }));
 }
 
+/** Whether `mailOnce` has sent the mail for `event`. A read that fails throws, so nobody is charged on a guess. */
+export async function wasMailed(event: string): Promise<boolean> {
+  const { data, error } = await dbAdmin().from("job_error_mails").select("job_id").eq("job_id", "name-owner").eq("error_name", event).eq("day", EVER);
+  if (error !== null) throw new Error(`wasMailed: ${error.message}`);
+  return data.length > 0;
+}
+
 /** One mail for each `event`, whatever reruns; one that fails is tried again until it stops (SPEC §8). */
 export async function mailOnce(event: string, to: string, mail: AccountMail): Promise<Settled> {
   if ((await mailWaits(event)) !== null) return { done: true };

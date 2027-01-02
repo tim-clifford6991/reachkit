@@ -308,10 +308,12 @@ describe("SPEC §3 — a customer's own name, one year at a time", () => {
     expect(did).toEqual(["charge 2300", "renew 11.9"]);
   });
 
-  it("over our limit charges nothing, tells us, and mails the customer the price once", async () => {
+  it("over our limit charges nothing, tells us, and mails the customer the price once, and a lower price later is not charged unasked", async () => {
     registrar.renewalQuote.mockResolvedValue(60);
     await night();
     vi.setSystemTime(new Date("2027-12-02T00:10:00.000Z"));
+    await night();
+    registrar.renewalQuote.mockResolvedValue(11.9);
     await night();
     const asked = sendCalls.filter((mail) => mail.subject === "mail.account.name_price.subject");
     expect([did, invoices, says("price"), asked.map((mail) => mail.to)]).toEqual([[], [], true, ["anna@example.com"]]);
