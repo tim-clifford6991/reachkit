@@ -55,7 +55,7 @@ Pinned numbers live in `src/lib/config/constants/`. A row states the current out
 | Only what it does today | warn | Public pages state only what the product does today, and describe autopilot: a page goes live on its own, and the customer may edit or stop it first. | owner, 2026-10-10 |
 | Every old address answers | warn | Every address an earlier ReachKit published answers again: 301 to today's page, or 410. A customer's hosted page is never moved by it. | owner, 2026-10-15 |
 
-**Done when** At `/scan/{domain}`, `Example.com` and `EXAMPLE.COM` open the same report. `/pricing` states the price of a checkout started now and has one checkout control; `/website-setup` has none, one mail button (owner, 2026-12-24; 2026-12-31).
+**Done when** At `/scan/{domain}`, `Example.com` and `EXAMPLE.COM` open the same report. `/pricing` states the price of a checkout started now and has one checkout control; `/website-setup` opens §3's name step or, closed, mail (owner, 2027-01-02).
 
 ## §2 Free scan
 

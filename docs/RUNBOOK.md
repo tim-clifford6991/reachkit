@@ -101,7 +101,7 @@ Each setting is the owner's, in live and in test mode separately unless it says 
 - **The prices:** `unit_amount` 4900 for `STRIPE_PRICE_ID` and 7900 for `STRIPE_LIST_PRICE_ID` · `eur` · `month` · `tax_behavior inclusive`, the four fields
   `scripts/check-price.mjs` compares on every build. They are immutable on a Stripe price: a wrong
   one is fixed with a new price, never an edit.
-- **A business with no website.** It starts at `/website-setup/start`, which nothing links to yet and which answers only while its switch is on (§4), or with one box trigger call (§4),
+- **A business with no website.** It starts at `/website-setup/start`, which `/website-setup` opens while its switch is on (§4), or with one box trigger call (§4),
   `{"kind":"checkout","email":"<theirs>","business":"<name>","country":"DE","language":"de","place":"<town>"}` (`place` may be left out), which
   mails nothing and answers the link of their name screen, good for 30 days. There they choose the name and go on to Stripe, whose page closes after
   an hour. It sells the plan at the day's price, €29 a month for the site, and the name's first year once; neither needs a Price in Stripe. `already_paying` means that address has a running plan, `deleted` a deleted account, `has_website` an ended one that has its own, `has_name` an ended one that holds a name. A name with a row in `name_orders` is bought by the app (§4). Only one agreed outside this checkout is charged by hand: the saved
@@ -286,8 +286,9 @@ page then shows the removal line; the address answers 410 from the next producti
 
 **Opening and closing Website Setup.** `{"kind":"website_setup","open":true}` lets visitors start a website alone; `false` stops it.
 It answers 200 before the switch and the window, costs 0¢ and needs no deploy: one `website_setup` row in `ops_events`, whose newest `code` is the
-answer (none is closed). Closed, `/website-setup/start` leads to `/website-setup`, and only a start that `checkout` opened goes on to payment;
-a checkout already open at Stripe can still be paid until its hour ends. A 5xx: send it again.
+answer (none is closed), and `/website-setup` is drawn again at its next visit. Closed, that page offers *Do It With Us* alone,
+`/website-setup/start` leads to it, and only a start that `checkout` opened goes on to payment; a checkout already open at Stripe can still be
+paid until its hour ends. A 5xx: send it again.
 
 ```bash
 curl -sS -X POST https://reachkit.app/api/ops/trigger \

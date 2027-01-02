@@ -53,10 +53,11 @@ export function NameForm(p: { id: string; state: NameState; pagesCents: number; 
     event.preventDefault();
     if (checking) return;
     startChecking(async () => {
-      const answer = await checkName(typed.current?.value ?? "").catch(() => "unread" as const);
+      const answer = await checkName(p.id, typed.current?.value ?? "").catch(() => "unread" as const);
+      if (answer === "gone") return router.refresh();
       const free = typeof answer === "object" && "free" in answer ? answer.free : [];
       setFound(free);
-      if (answer === "limit" || answer === "unread") setOwn({ ok: false, line: w[`site.name.${answer}`] });
+      if (answer === "limit" || answer === "busy" || answer === "unread") setOwn({ ok: false, line: w[`site.name.${answer}`] });
       else if (answer === "letters") setOwn({ ok: false, line: w["site.name.own.letters"] });
       else if ("ending" in answer) setOwn({ ok: false, line: fill(w["site.name.own.ending"], { ending: answer.ending, endings: p.endings }) });
       else if ("no" in answer) setOwn({ ok: false, line: fill(w[`site.name.own.${answer.no}`], { name: answer.name }) });
@@ -94,10 +95,9 @@ export function NameForm(p: { id: string; state: NameState; pagesCents: number; 
         setFound(left);
         setChosen(null);
         setRefusal({ line: fill(w[went.no === "taken" ? "site.name.refused.taken" : "site.name.own.dear"], { name: choice.name }) });
-      } else if (went.no === "ended" || went.no === "paid") router.refresh();
-      else if (went.no === "closed") setRefusal({ line: fill(w["site.name.refused.closed"], { address }) });
+      } else if (went.no === "ended" || went.no === "paid" || went.no === "closed") router.refresh();
       else if (went.no === "account") setRefusal({ line: w["site.name.refused.account"], account: true });
-      else setRefusal({ line: w[({ none: "site.name.refused.none", unread: "site.name.unread", checkout: "offer.checkout.refused", limit: "offer.checkout.refused.limit" } as const)[went.no]] });
+      else setRefusal({ line: w[({ none: "site.name.refused.none", busy: "site.name.busy", unread: "site.name.unread", checkout: "offer.checkout.refused", limit: "offer.checkout.refused.limit" } as const)[went.no]] });
     });
   }
 

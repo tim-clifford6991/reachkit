@@ -17,7 +17,7 @@ const asked = vi.fn(async (names: readonly string[]) => new Map(names.map((name)
 const verification = vi.fn();
 vi.mock(import("@/lib/vendors/vercel/registrar"), async (original) => ({ ...(await original()), nameOffers: asked as never, contactVerification: verification }));
 
-const { checkTyped, forgetStarts, mailStart, namesOf, openStart, payFor, readStart, takeInstead } = await import("@/lib/site-start");
+const { SearchesUsed, checkTyped, forgetStarts, mailStart, namesOf, openStart, payFor, readStart, takeInstead } = await import("@/lib/site-start");
 const { checkConfirmation, confirmationsOpen, nameChosen, nameToConfirm } = await import("@/lib/account/billing");
 const { turnStarts } = await import("@/lib/site-start/switch");
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
@@ -34,6 +34,7 @@ const start = () => db.rows("site_starts")[0]!;
 const shown = { name: STEADY, first: 23, later: 23 };
 let id = "";
 const pay = (of: string, name = shown, now = NOW) => payFor({ id: of, shown: name, pagesCents: 4900 }, now);
+const typed = (name: string) => checkTyped(id, name, NOW);
 const HART = { email: "Hart@Example.com", business: "Bäckerei Hart GmbH", locale: { country: "DE", language: "de" }, place: "Köln" } as const;
 
 beforeEach(async () => {
@@ -68,8 +69,8 @@ it("offers only names we can buy and renew, the steady price first, each at its 
   expect(asked).toHaveBeenCalledTimes(1);
   // Somebody else's name from the moment it is paid for.
   db.seed("name_orders", [{ id: "other", name: STEADY, state: "paid", user_id: "u9" }]);
-  expect(await checkTyped(" https://www.Bäckerei Hart.com/start ")).toEqual({ no: "taken", name: STEADY });
-  expect([await checkTyped("hart.de"), await checkTyped("hart.studio"), await checkTyped("h@rt"), await checkTyped("baeckereihart.net")]).toEqual([{ ending: ".de" }, { ending: ".studio" }, "letters", { no: "dear", name: "baeckereihart.net" }]);
+  expect(await typed(" https://www.Bäckerei Hart.com/start ")).toEqual({ no: "taken", name: STEADY });
+  expect([await typed("hart.de"), await typed("hart.studio"), await typed("h@rt"), await typed("baeckereihart.net")]).toEqual([{ ending: ".de" }, { ending: ".studio" }, "letters", { no: "dear", name: "baeckereihart.net" }]);
 });
 
 it("one checkout sells the pages, the site and the name; choosing again closes the one before", async () => {
@@ -131,9 +132,18 @@ it("the pages' price that rose since the screen was opened is said before Stripe
   expect(await payFor({ id, shown, pagesCents: 7900 }, after)).toMatchObject({ url: expect.any(String) });
 });
 
+it("a busy hour is said as such, and a start we opened goes on", async () => {
+  db.rpcs.set("take_rate_limits", () => false);
+  await expect(typed("hart.com")).rejects.toThrow(SearchesUsed);
+  expect(await pay(id)).toEqual({ no: "busy" });
+  start().ours = true;
+  expect([await typed(STEADY), await pay(id)]).toEqual([{ free: [shown] }, { url: expect.any(String) }]);
+});
+
 it("while starts are closed only one we opened goes on, and an address is mailed for its first starts alone", async () => {
   await turnStarts(false);
-  expect(await pay(id)).toEqual({ no: "closed" });
+  asked.mockClear();
+  expect([await pay(id), await typed("hart.com"), asked.mock.calls.length]).toEqual([{ no: "closed" }, "gone", 0]);
   start().ours = true;
   expect(await pay(id)).toMatchObject({ url: expect.any(String) });
   for (let n = 1; n <= 4; n += 1) {

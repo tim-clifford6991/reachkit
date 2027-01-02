@@ -4,9 +4,10 @@
 
 export const LIMITS = { sentence: 15, heading: 6, paragraph: 2 };
 // Owner ruling 2026-12-05 (#3695): the compare index title, and its title tag, may run to seven words.
+// Website Setup's title is the owner's pick of 2027-01-02.
 // The free first page asks for the address in its field's own question, which is that screen's heading.
 /** @type {Readonly<Record<string, number>>} */
-export const LONG_TITLES = Object.freeze({ "compare.title": 7, "meta.compare.title": 7, "flow.email.title": 10 });
+export const LONG_TITLES = Object.freeze({ "compare.title": 7, "meta.compare.title": 7, "website.title": 7, "flow.email.title": 10 });
 
 // One entry per match: the key, its value, and where the value's literal sits in the file.
 export const ENTRY_RE = /"([\w$.-]+)"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
