@@ -1017,8 +1017,7 @@ month for Vercel, Supabase, the job platform and Resend with no figure; a figure
 ### Limits
 
 All customers' websites run in one Vercel project and one database. `npm run costs` prints the Vercel rows
-and warns at 75%; the daily check reads the database size; the weekly review reports both. Nothing reads the connections yet:
-`select count(*), current_setting('max_connections') from pg_stat_activity where backend_type = 'client backend';` in the SQL editor does.
+and warns at 75%; the daily check reads the database size and the connections; the weekly review reports them all.
 
 | Limit | Now | Raise at | How |
 |---|---|---|---|
