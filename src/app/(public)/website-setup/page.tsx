@@ -96,7 +96,7 @@ function Begin(p: { open: boolean }): React.JSX.Element {
       <div className={`${SOFT} flex min-w-0 flex-col gap-1 text-sm`}>
         {p.open ? <p>{copy("website.start.line")}</p> : null}
         <p>
-          <WriteTo line={wordsOf(["site.help.line"])["site.help.line"]} address={address} />
+          <WriteTo line={p.open ? "{address}" : wordsOf(["site.help.line"])["site.help.line"]} address={address} />
         </p>
       </div>
     </div>
@@ -118,7 +118,7 @@ function Address(): React.JSX.Element {
         </div>
         <p className="flex min-w-0 items-center gap-3">
           <Globe size={24} strokeWidth={1.75} aria-hidden className="text-primary shrink-0" />
-          <span className="min-w-0 font-mono text-xl font-semibold wrap-anywhere sm:text-3xl lg:text-2xl xl:text-3xl" data-example>
+          <span className="min-w-0 font-mono text-xl leading-normal font-semibold wrap-anywhere sm:text-3xl lg:text-2xl xl:text-3xl" data-example>
             {NAME.name.slice(0, dot)}
             <span className="text-primary">{NAME.name.slice(dot)}</span>
           </span>
