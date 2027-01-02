@@ -37,5 +37,5 @@ export const NAME_ORDER = { perDay: 10, patienceMin: 30, retryMin: 60, lostMailD
  *  (read at Vercel, 2027-01-02); `.studio`, `.store` and `.co` cost more, and Vercel sells no `.de` or `.co.uk`. */
 export const NAME_ENDINGS = ["com", "net", "org", "shop", "cafe"] as const;
 
-/** A website started before its payment: kept `keepDays`, `names` offered at once, and its checkout closes after `checkoutMin`, so no price on it goes stale. */
-export const SITE_START = { keepDays: 30, names: 6, checkoutMin: 60 } as const;
+/** A website started before its payment: kept `keepDays`, `names` offered at once, its address mailed for its first `mails` in those days, and its checkout closes after `checkoutMin`, so no price on it goes stale. */
+export const SITE_START = { keepDays: 30, names: 6, mails: 3, checkoutMin: 60 } as const;

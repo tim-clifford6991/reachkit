@@ -26,9 +26,9 @@ export const metadata: Metadata = publicMetadata({ seo: PUBLIC_ROUTE_SEO.website
 const nameWords = () =>
   wordsOf([
     "chrome.footer.contact.address", "site.name.title", "site.name.line", "site.name.list", "site.name.price", "site.name.price.two", "site.name.price.note", "site.name.own",
-    "site.name.own.placeholder", "site.name.own.action", "site.name.own.free", "site.name.own.taken", "site.name.own.ending", "site.name.own.dear", "site.name.own.letters",
+    "site.name.own.placeholder", "site.name.own.action", "site.name.own.free", "site.name.own.above", "site.name.own.taken", "site.name.own.ending", "site.name.own.dear", "site.name.own.letters",
     "site.name.unsure", "site.name.unsure.line", "site.name.none", "site.name.unread", "site.name.limit", "site.name.today", "site.name.today.parts", "site.name.then",
-    "site.name.spelling", "site.name.held", "site.name.action", "site.name.refused.none", "site.name.refused.taken", "site.name.refused.price", "site.name.refused.account",
+    "site.name.spelling", "site.name.held", "site.name.action", "site.name.refused.none", "site.name.refused.taken", "site.name.refused.price", "site.name.refused.pages", "site.name.refused.closed", "site.name.refused.account",
     "site.back.unpaid", "site.back.taken", "site.back.paid.action", "offer.checkout.refused", "offer.checkout.refused.limit",
   ]);
 export type NameWords = ReturnType<typeof nameWords>;

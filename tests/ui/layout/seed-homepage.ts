@@ -15,6 +15,8 @@ export function seedHomepageAccount(): void {
   const { userId, siteId } = HOMEPAGE_ACCOUNT;
   sql(
     `insert into users (id, email, plan_status, paid_through) values ('${userId}', 'layout-sweep-homepage@example.com', 'active', '${ACCESS_ENDS_ON}'); ` +
-      `insert into sites (id, user_id, market) values ('${siteId}', '${userId}', '{"homepage":{}}'::jsonb);`
+      `insert into sites (id, user_id, market) values ('${siteId}', '${userId}', '{"homepage":{}}'::jsonb); ` +
+      // Website Setup open to visitors, so its first screen is swept and not its redirect.
+      `insert into ops_events (kind, code, read) values ('website_setup', 'open', 'starts');`
   );
 }

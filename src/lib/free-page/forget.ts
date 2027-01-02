@@ -179,6 +179,8 @@ export interface AccountPages {
   readonly leads: readonly GoingLead[];
   /** The visits its sites came from. */
   readonly visits: readonly string[];
+  /** The websites its address started and never paid for. */
+  readonly starts: readonly string[];
 }
 
 /** What an account being purged brought from the flow: read before its site goes, which names it. A lead another account bought from stays. */
@@ -196,7 +198,8 @@ export async function pagesOfAccount(a: { userId: string; siteIds: readonly stri
     const site = bought.get(lead.scan_id);
     return site === undefined || a.siteIds.includes(site);
   });
-  return { leads: [...new Map(own.map((lead) => [lead.id, going(lead)])).values()], visits, siteIds: a.siteIds };
+  const starts = email === undefined ? [] : await (await import("@/lib/site-start")).unpaidStartsOf(normaliseAddress(email));
+  return { starts, leads: [...new Map(own.map((lead) => [lead.id, going(lead)])).values()], visits, siteIds: a.siteIds };
 }
 
 const goingWith = (pages: AccountPages) => visitsWith(pages.leads, pages.visits, pages.siteIds);
@@ -205,4 +208,7 @@ const goingWith = (pages: AccountPages) => visitsWith(pages.leads, pages.visits,
 export const emptyAccountPages = async (pages: AccountPages): Promise<void> => emptyVisits(await goingWith(pages));
 
 /** Once its site is gone. */
-export const forgetAccountPages = async (pages: AccountPages): Promise<void> => dropVisits(await goingWith(pages));
+export async function forgetAccountPages(pages: AccountPages): Promise<void> {
+  await dropVisits(await goingWith(pages));
+  await (await import("@/lib/site-start")).dropStarts(pages.starts);
+}

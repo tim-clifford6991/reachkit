@@ -27,6 +27,7 @@ const whole = (euros: number): string => money(euros * 100);
 export function NameForm(p: { id: string; state: NameState; pagesCents: number; siteCents: number; endings: string; words: NameWords }): React.JSX.Element {
   const w = p.words, id = useId(), router = useRouter(), address = w["chrome.footer.contact.address"];
   const [names, setNames] = useState(p.state.names);
+  const [pagesCents, setPages] = useState(p.pagesCents);
   const [found, setFound] = useState<readonly NameChoice[]>([]);
   // A first visit chooses nothing for them; back from Stripe or the mail, their own choice stands.
   const [chosen, setChosen] = useState(p.state.back === "free" ? p.state.chosen : null);
@@ -62,7 +63,12 @@ export function NameForm(p: { id: string; state: NameState; pagesCents: number; 
       else if (answer === "letters") setOwn({ ok: false, line: w["site.name.own.letters"] });
       else if ("ending" in answer) setOwn({ ok: false, line: fill(w["site.name.own.ending"], { ending: answer.ending, endings: p.endings }) });
       else if ("no" in answer) setOwn({ ok: false, line: fill(w[`site.name.own.${answer.no}`], { name: answer.name }) });
-      else setOwn({ ok: true, line: free.length === 1 ? fill(w["site.name.own.free"], { name: free[0]!.name }) : w["site.name.list"] });
+      else {
+        const above = free.every(({ name }) => names.some((each) => each.name === name));
+        setOwn({ ok: true, line: free.length > 1 && !above ? w["site.name.list"] : fill(w[free.length === 1 ? "site.name.own.free" : "site.name.own.above"], { name: free[0]!.name }) });
+        // The one they typed is the one they want.
+        if (free.length === 1) setChosen(free[0]!.name);
+      }
       if (free.length === 0) typed.current?.focus();
       else setRefusal(null);
     });
@@ -73,7 +79,7 @@ export function NameForm(p: { id: string; state: NameState; pagesCents: number; 
     if (choice === null) return setRefusal({ line: w["site.name.refused.none"] });
     setRefusal(null);
     startGoing(async () => {
-      const went = await continueToPayment(p.id, choice).catch(() => ({ no: "checkout" }) as const);
+      const went = await continueToPayment(p.id, choice, pagesCents).catch(() => ({ no: "checkout" }) as const);
       if ("url" in went) {
         setLeaving(true);
         window.location.assign(went.url);
@@ -82,6 +88,9 @@ export function NameForm(p: { id: string; state: NameState; pagesCents: number; 
         setNames(dearer);
         setFound(dearer);
         setRefusal({ line: fill(w["site.name.refused.price"], { name: now.name, first: whole(now.first), later: whole(now.later) }) });
+      } else if ("pages" in went) {
+        setPages(went.pages);
+        setRefusal({ line: fill(w["site.name.refused.pages"], { price: money(went.pages) }) });
       } else if (went.no === "taken" || went.no === "dear") {
         const left = (list: readonly NameChoice[]) => list.filter((each) => each.name !== choice.name);
         setNames(left);
@@ -89,6 +98,7 @@ export function NameForm(p: { id: string; state: NameState; pagesCents: number; 
         setChosen(null);
         setRefusal({ line: fill(w[went.no === "taken" ? "site.name.refused.taken" : "site.name.own.dear"], { name: choice.name }) });
       } else if (went.no === "ended" || went.no === "paid") router.refresh();
+      else if (went.no === "closed") setRefusal({ line: fill(w["site.name.refused.closed"], { address }) });
       else if (went.no === "account") setRefusal({ line: w["site.name.refused.account"], account: true });
       else setRefusal({ line: w[({ none: "site.name.refused.none", unread: "site.name.unread", checkout: "offer.checkout.refused", limit: "offer.checkout.refused.limit" } as const)[went.no]] });
     });
@@ -120,7 +130,7 @@ export function NameForm(p: { id: string; state: NameState; pagesCents: number; 
 
   const said = p.state.said === null ? (names.length === 0 ? w["site.name.none"] : null) : w[`site.name.${p.state.said}`];
   const back = p.state.back === null || p.state.chosen === null ? null : fill(w[p.state.back === "free" ? "site.back.unpaid" : "site.back.taken"], { name: p.state.chosen });
-  const today = choice === null ? null : fill(w["site.name.today"], { total: money(p.pagesCents + p.siteCents + choice.first * 100) });
+  const today = choice === null ? null : fill(w["site.name.today"], { total: money(pagesCents + p.siteCents + choice.first * 100) });
 
   return (
     <>
@@ -158,8 +168,8 @@ export function NameForm(p: { id: string; state: NameState; pagesCents: number; 
                 <p>
                   <strong>{today}</strong>
                 </p>
-                <p className="text-sm">{fill(w["site.name.today.parts"], { price: money(p.pagesCents), sitePrice: money(p.siteCents), first: whole(choice.first) })}</p>
-                <p className="text-sm">{fill(w["site.name.then"], { monthly: money(p.pagesCents + p.siteCents), later: whole(choice.later) })}</p>
+                <p className="text-sm">{fill(w["site.name.today.parts"], { price: money(pagesCents), sitePrice: money(p.siteCents), first: whole(choice.first) })}</p>
+                <p className="text-sm">{fill(w["site.name.then"], { monthly: money(pagesCents + p.siteCents), later: whole(choice.later) })}</p>
                 <p className={QUIET}>{w["site.name.spelling"]}</p>
                 <p className={QUIET}>{w["site.name.held"]}</p>
               </div>

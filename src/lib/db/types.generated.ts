@@ -1523,6 +1523,7 @@ export type Database = {
           email: string
           id: string
           language: string
+          ours: boolean
           place: string | null
           user_id: string | null
         }
@@ -1534,6 +1535,7 @@ export type Database = {
           email: string
           id?: string
           language: string
+          ours?: boolean
           place?: string | null
           user_id?: string | null
         }
@@ -1545,6 +1547,7 @@ export type Database = {
           email?: string
           id?: string
           language?: string
+          ours?: boolean
           place?: string | null
           user_id?: string | null
         }

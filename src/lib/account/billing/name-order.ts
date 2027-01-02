@@ -78,7 +78,9 @@ export async function namePaid(a: { userId: string; email: string; name: SoldNam
   await nameChosen(a);
   const { error } = await dbAdmin().from("name_orders").update({ state: "paid", user_id: a.userId, invoice_id: a.invoiceId, paid_eur: a.name.first, paid_at: stamp() }).eq("id", a.name.start).eq("state", "chosen");
   if (error !== null) throw new Error(`name order: ${error.message}`);
-  return true;
+  // The row as it reads now is the answer.
+  const now = await one("id", a.name.start);
+  return now !== null && now.state !== "chosen";
 }
 
 /** The names a step is owed on. Under the kill switch none is bought, and one already ordered is still followed. */

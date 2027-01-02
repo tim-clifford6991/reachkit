@@ -2,6 +2,7 @@
 // `site_starts` holds the person; the name they chose is the `name_orders` row of the same id, which their payment moves to `paid`.
 import { createCheckoutSession } from "@/lib/account/checkout/session";
 import type { SoldName } from "@/lib/account/checkout/origin";
+import { priceCentsAt } from "@/lib/account/offer/launch";
 import { accountStore } from "@/lib/account/store";
 import { stripe } from "@/lib/account/stripe/client";
 import { env } from "@/lib/config/env";
@@ -17,6 +18,7 @@ import { readHomepage } from "@/lib/market/homepage-store";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { nameOffers } from "@/lib/vendors/vercel/registrar";
 import { isSellable, namesFor, typedNames } from "./names";
+import { startsOpen } from "./switch";
 
 export interface SiteStart {
   readonly id: string;
@@ -26,6 +28,8 @@ export interface SiteStart {
   readonly place: string | null;
   readonly paid: boolean;
   readonly checkoutId: string | null;
+  /** We opened it, for a business on a call. */
+  readonly ours: boolean;
   /** The name their last checkout was for. */
   readonly chosen: string | null;
 }
@@ -51,11 +55,11 @@ function held<T>(what: string, { data, error }: { data: T | null; error: { messa
 /** `null` for a link that leads nowhere: never issued, deleted, or past its days unpaid. */
 export async function readStart(id: string, now: Date): Promise<SiteStart | null> {
   if (!ID.test(id)) return null;
-  const [row] = held("read", await dbAdmin().from("site_starts").select("id, user_id, email, business, country, language, place, checkout_id, created_at").eq("id", id).limit(1));
+  const [row] = held("read", await dbAdmin().from("site_starts").select("id, user_id, email, business, country, language, place, checkout_id, ours, created_at").eq("id", id).limit(1));
   const locale = localeOf(row?.country, row?.language);
   if (row === undefined || locale === null || (row.user_id === null && Date.parse(row.created_at) < now.getTime() - SITE_START.keepDays * DAY_MS)) return null;
   const [order] = held("chosen", await dbAdmin().from("name_orders").select("name").eq("id", id).limit(1));
-  return { id, email: row.email, business: row.business, locale, place: row.place, paid: row.user_id !== null, checkoutId: row.checkout_id, chosen: order?.name ?? null };
+  return { id, email: row.email, business: row.business, locale, place: row.place, paid: row.user_id !== null, checkoutId: row.checkout_id, ours: row.ours, chosen: order?.name ?? null };
 }
 
 export type SiteRefusal = "unavailable" | "deleted" | "already_paying" | "has_website" | "has_name";
@@ -74,15 +78,17 @@ export async function siteRefusal(email: string): Promise<SiteRefusal | null> {
   return (await nameOf(found.account.id)) === null ? null : "has_name";
 }
 
-export async function openStart(a: { email: string; business: string; locale: Locale; place: string | null }): Promise<string> {
+export async function openStart(a: { email: string; business: string; locale: Locale; place: string | null; ours?: boolean }): Promise<string> {
   const { email, business, place, locale } = a;
-  const row = { email: normaliseAddress(email), business, place, country: locale.country, language: locale.language };
+  const row = { email: normaliseAddress(email), business, place, country: locale.country, language: locale.language, ours: a.ours === true };
   return held("open", await dbAdmin().from("site_starts").insert(row).select("id"))[0]!.id;
 }
 
 /** The one mail of a start: its link, or, for an address that has an account, the way to sign in. The screen says nothing of which. */
 export async function mailStart(a: { id: string; email: string }): Promise<void> {
-  if (!(await takeLimits("site_start_mail", { email: a.email }))) return;
+  // Counted from the starts themselves: a limit's own counts are kept for a day.
+  const lately = held("mails", await dbAdmin().from("site_starts").select("id").eq("email", a.email).eq("ours", false).limit(SITE_START.mails + 1));
+  if (lately.length > SITE_START.mails || !(await takeLimits("site_start_mail", {}, false))) return;
   const why = await siteRefusal(a.email), event = `site-start/${a.id}`;
   const mail = why === "already_paying" || why === "has_website" || why === "has_name" ? buildSiteHave() : buildSiteBack({ path: startPath(a.id) });
   const sent = await sendEmail({ kind: "account", to: a.email, event, ...mail });
@@ -94,6 +100,7 @@ type Priced = { readonly said: Looked; readonly usd: number; readonly nextUsd: n
 
 /** What each exact name costs, in one search that buys nothing. One somebody else has paid for is taken, though the registry has not heard of it yet. */
 async function look(names: readonly string[]): Promise<ReadonlyMap<string, Priced>> {
+  if (!(await takeLimits("name_search_all", {}))) throw new Error("site-start.look: the hour's searches are used");
   const [{ nameYearEuros }, offers, paid] = await Promise.all([
     import("@/lib/account/billing"),
     nameOffers(names),
@@ -136,17 +143,20 @@ export async function checkTyped(typed: string): Promise<Checked> {
   return free.length > 0 ? { free } : { no: said[0] === "dear" ? "dear" : "taken", name: read.names[0]! };
 }
 
-/** `price`: it costs more than the screen said, so they see the new price before they go on. */
-export type Went = { readonly url: string } | { readonly price: NameChoice } | { readonly no: "ended" | "paid" | "account" | "checkout" | "unread" | "none" | "taken" | "dear" };
+/** `price` and `pages`, in cents: the name or the pages cost more than the screen said, so they see the new price before they go on. */
+export type Went = { readonly url: string } | { readonly price: NameChoice } | { readonly pages: number } | { readonly no: "ended" | "paid" | "closed" | "account" | "checkout" | "unread" | "none" | "taken" | "dear" };
 
-/** Asks the name and its price again, then opens the one checkout of this start; any before it is closed first. */
-export async function payFor(a: { id: string; shown: NameChoice }, now: Date): Promise<Went> {
+/** Asks the prices again, then opens the one checkout of this address: any before it, of this start or another, is closed. */
+export async function payFor(a: { id: string; shown: NameChoice; pagesCents: number }, now: Date): Promise<Went> {
   const start = await readStart(a.id, now);
   if (start === null) return { no: "ended" };
   if (start.paid) return { no: "paid" };
+  if (!start.ours && !(await startsOpen())) return { no: "closed" };
   if (!isSellable(a.shown.name)) return { no: "none" };
   const why = await siteRefusal(start.email);
   if (why !== null) return { no: why === "unavailable" ? "checkout" : "account" };
+  const pages = priceCentsAt(now);
+  if (pages > a.pagesCents) return { pages };
   const looked = await look([a.shown.name]).catch(() => null), found = looked?.get(a.shown.name);
   if (found === undefined) return { no: "unread" };
   if (!can(found.said)) return { no: found.said };
@@ -160,9 +170,21 @@ export async function payFor(a: { id: string; shown: NameChoice }, now: Date): P
   // Two tabs at once each open one: the one stored is the one that can be paid.
   const mine = dbAdmin().from("site_starts").update({ checkout_id: opened.sessionId }).eq("id", start.id);
   const stored = await (start.checkoutId === null ? mine.is("checkout_id", null) : mine.eq("checkout_id", start.checkoutId)).select("id");
-  if (stored.error === null && stored.data.length > 0) return { url: opened.url };
+  if (stored.error !== null || stored.data.length === 0) {
+    await closeCheckout(opened.sessionId);
+    return { no: "checkout" };
+  }
+  // After ours is stored, so of two starts pressed at once each sees the other's.
+  if (!(await closeOthers(start))) return { url: opened.url };
   await closeCheckout(opened.sessionId);
-  return { no: "checkout" };
+  return { no: "account" };
+}
+
+/** Closes what this address's other unpaid starts have open; true where one of them is paid. */
+async function closeOthers(start: SiteStart): Promise<boolean> {
+  const rows = held("others", await dbAdmin().from("site_starts").select("id, checkout_id").is("user_id", null).eq("email", start.email));
+  const ended = await Promise.all(rows.flatMap((row) => (row.id === start.id || row.checkout_id === null ? [] : [closeCheckout(row.checkout_id)])));
+  return ended.includes("paid");
 }
 
 /** After this nobody can pay on it; `paid` where somebody already has. Throws where Stripe cannot say. */

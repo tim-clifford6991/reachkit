@@ -217,10 +217,12 @@ export const ABUSE_LIMITS = Object.freeze({
   tool_faq: [{ key: "network", windowS: 86_400, max: 3 }],
   tool_faq_day: [{ key: "product", windowS: 86_400, max: 10 }],
   checkout: [{ key: "network", windowS: 3600, max: 10 }],
-  /** Websites started, each of which mails the address it was given; past the address's own number the start stands and no mail goes. */
+  /** Websites started, each of which mails the address it was given; past everyone's number, or the address's own (`SITE_START.mails`), the start stands and no mail goes. */
   site_start: [{ key: "network", windowS: 86_400, max: 10 }],
-  site_start_mail: [{ key: "email", windowS: 86_400, max: 3 }],
+  site_start_mail: [{ key: "product", windowS: 86_400, max: 200 }],
   name_search: [{ key: "network", windowS: 86_400, max: 150 }],
+  /** Every registrar search the name screens make. */
+  name_search_all: [{ key: "product", windowS: 3600, max: 300 }],
   web_person: [{ key: "site", windowS: 86_400, max: 3 }],
   /** Websites entered for a free first page: each is read at no cost. */
   first_page_site: [

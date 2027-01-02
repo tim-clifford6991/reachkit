@@ -30,6 +30,7 @@ export const SITE_START_COPY = Object.freeze({
   "site.name.own.placeholder": "yourbakery.com",
   "site.name.own.action": "Check It",
   "site.name.own.free": "{name} is free.",
+  "site.name.own.above": "{name} is free. Choose it above.",
   "site.name.own.taken": "{name} is taken. Try another spelling, or add your town.",
   "site.name.own.ending": "We can’t offer names ending in {ending}. Try {endings}.",
   "site.name.own.dear": "{name} costs more than we can offer. Try another ending.",
@@ -48,6 +49,8 @@ export const SITE_START_COPY = Object.freeze({
   "site.name.refused.none": "Choose a name first.",
   "site.name.refused.taken": "{name} was just taken. Choose another one.",
   "site.name.refused.price": "{name} now costs {first} the first year, then {later} a year. Press again to go on.",
+  "site.name.refused.pages": "Your pages now cost {price} a month. Press again to go on.",
+  "site.name.refused.closed": "You can’t pay for a new website here right now. Write to {address}, and we help you.",
   "site.name.refused.account": "We can’t start checkout with this email. If you already use ReachKit, sign in.",
 
   "site.back.unpaid": "You haven’t paid yet. {name} is still free.",

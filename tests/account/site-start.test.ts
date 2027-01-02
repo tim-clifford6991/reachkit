@@ -6,6 +6,7 @@ import { setAccountStore, setBillingStore, setLeadStore, setStripe } from "../st
 import { sendCalls, sendMock } from "./send-mock";
 
 applyEnvFixture();
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/mail/send", () => sendMock());
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
@@ -15,6 +16,7 @@ const asked = vi.fn(async (names: readonly string[]) => new Map(names.map((name)
 vi.mock(import("@/lib/vendors/vercel/registrar"), async (original) => ({ ...(await original()), nameOffers: asked as never }));
 
 const { checkTyped, forgetStarts, mailStart, namesOf, openStart, payFor, readStart } = await import("@/lib/site-start");
+const { turnStarts } = await import("@/lib/site-start/switch");
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
 const { issuingLinks, resetLinks } = await import("./identity/issuing");
 const { memoryAccountStore, newMemoryAccounts } = await import("./memory-store");
@@ -28,6 +30,8 @@ const order = () => db.rows("name_orders")[0];
 const start = () => db.rows("site_starts")[0]!;
 const shown = { name: STEADY, first: 23, later: 23 };
 let id = "";
+const pay = (of: string, name = shown, now = NOW) => payFor({ id: of, shown: name, pagesCents: 4900 }, now);
+const HART = { email: "Hart@Example.com", business: "Bäckerei Hart GmbH", locale: { country: "DE", language: "de" }, place: "Köln" } as const;
 
 beforeEach(async () => {
   db.reset();
@@ -43,7 +47,9 @@ beforeEach(async () => {
   sendCalls.length = 0;
   offers.clear();
   offers.set(STEADY, { usd: 11.9, nextUsd: 11.9 }).set(SHOP, { usd: 2.99, nextUsd: 38.39 }).set("baeckereihart.net", "dear").set("baeckereihart-koeln.com", { usd: 11.9, nextUsd: 55 });
-  await openStart({ email: "Hart@Example.com", business: "Bäckerei Hart GmbH", locale: { country: "DE", language: "de" }, place: "Köln" });
+  db.rpcs.set("take_rate_limits", () => true);
+  await turnStarts(true);
+  await openStart(HART);
   id = "0b2f8a52-6d0e-4c1b-9f33-5a2f6c1d7e90";
   Object.assign(start(), { id, user_id: null, checkout_id: null, created_at: NOW.toISOString() });
 });
@@ -64,29 +70,29 @@ it("offers only names we can buy and renew, the steady price first, each at its 
 });
 
 it("one checkout sells the pages, the site and the name; choosing again closes the one before", async () => {
-  expect(await payFor({ id, shown }, NOW)).toEqual({ url: "https://checkout.stripe.com/cs_created_1" });
+  expect(await pay(id)).toEqual({ url: "https://checkout.stripe.com/cs_created_1" });
   const [first] = vendor.created as [{ line_items: { price_data?: unknown }[] }];
   expect(first).toMatchObject({ mode: "subscription", customer_email: "hart@example.com", expires_at: NOW.getTime() / 1000 + 3600, discounts: [{ coupon: "launch-offer" }], cancel_url: expect.stringContaining(`/website-setup/${id}`), metadata: { originKind: "site", start: id, name: STEADY } });
   expect(first.line_items).toHaveLength(3);
   // No `recurring`: billed monthly, a name would cost twelve times its price.
   expect(first.line_items[2]).toEqual({ quantity: 1, price_data: { currency: "eur", unit_amount: 2300, tax_behavior: "inclusive", product_data: { name: expect.stringContaining(STEADY), description: expect.stringContaining("€23"), metadata: { line: "name" } } } });
-  expect(await payFor({ id, shown: { name: SHOP, first: 6, later: 72 } }, NOW)).toMatchObject({ url: expect.any(String) });
+  expect(await pay(id, { name: SHOP, first: 6, later: 72 })).toMatchObject({ url: expect.any(String) });
   expect([vendor.sessions.get("cs_created_1")?.status, vendor.sessions.get("cs_created_2")?.status, start().checkout_id, order()?.name, order()?.state]).toEqual(["expired", "open", "cs_created_2", SHOP, "chosen"]);
 });
 
 it("opens none for a dearer or taken name, a paid checkout, a running plan, or a start past its days", async () => {
-  expect(await payFor({ id, shown: { ...shown, first: 20 } }, NOW)).toEqual({ price: shown });
+  expect(await pay(id, { ...shown, first: 20 })).toEqual({ price: shown });
   offers.set(STEADY, "taken");
-  expect(await payFor({ id, shown }, NOW)).toEqual({ no: "taken" });
+  expect(await pay(id)).toEqual({ no: "taken" });
   offers.set(STEADY, { usd: 11.9, nextUsd: 11.9 });
-  expect(await payFor({ id, shown: { ...shown, name: "hart.studio" } }, NOW)).toEqual({ no: "none" });
+  expect(await pay(id, { ...shown, name: "hart.studio" })).toEqual({ no: "none" });
   vendor.sessions.set("cs_paid", { id: "cs_paid", status: "complete" });
   start().checkout_id = "cs_paid";
-  expect(await payFor({ id, shown }, NOW)).toEqual({ no: "paid" });
+  expect(await pay(id)).toEqual({ no: "paid" });
   start().checkout_id = null;
   await memoryAccountStore(accounts).insertAccount({ email: "hart@example.com", checkoutSessionId: "cs_old", stripeCustomerId: "cus_old" });
   billing.users.push(account({ id: accounts.users[0]!.id, email: "hart@example.com" }));
-  expect(await payFor({ id, shown }, NOW)).toEqual({ no: "account" });
+  expect(await pay(id)).toEqual({ no: "account" });
   // Said in the mailbox alone.
   await mailStart({ id, email: "hart@example.com" });
   expect(sendCalls.map((mail) => mail.subject)).toEqual(["mail.site.have.subject"]);
@@ -94,8 +100,40 @@ it("opens none for a dearer or taken name, a paid checkout, a running plan, or a
   expect(await readStart(id, new Date(NOW.getTime() + 31 * 86_400_000))).toBeNull();
 });
 
+it("two starts of one address leave one checkout that can be paid, and a paid one ends the other", async () => {
+  const second = "7c1d3a10-2f4b-4a6e-8d55-91b0e4c2a7f6";
+  await openStart(HART);
+  Object.assign(db.rows("site_starts")[1]!, { id: second, user_id: null, checkout_id: null, created_at: NOW.toISOString() });
+  expect([await pay(id), await pay(second, { name: SHOP, first: 6, later: 72 })]).toEqual([{ url: expect.any(String) }, { url: expect.any(String) }]);
+  const states = () => [1, 2, 3].map((n) => vendor.sessions.get(`cs_created_${n}`)?.status);
+  expect(states()).toEqual(["expired", "open", undefined]);
+  // Paid, and not recorded yet: the first start sells nothing beside it.
+  vendor.sessions.set("cs_created_2", { ...vendor.sessions.get("cs_created_2"), status: "complete" });
+  expect(await pay(id)).toEqual({ no: "account" });
+  expect(states()).toEqual(["expired", "complete", "expired"]);
+});
+
+it("the pages' price that rose since the screen was opened is said before Stripe", async () => {
+  const after = new Date("2027-01-16T00:00:00Z");
+  expect(await pay(id, shown, after)).toEqual({ pages: 7900 });
+  expect(vendor.created).toEqual([]);
+  expect(await payFor({ id, shown, pagesCents: 7900 }, after)).toMatchObject({ url: expect.any(String) });
+});
+
+it("while starts are closed only one we opened goes on, and an address is mailed for its first starts alone", async () => {
+  await turnStarts(false);
+  expect(await pay(id)).toEqual({ no: "closed" });
+  start().ours = true;
+  expect(await pay(id)).toMatchObject({ url: expect.any(String) });
+  for (let n = 1; n <= 4; n += 1) {
+    await openStart(HART);
+    await mailStart({ id: String(n), email: "hart@example.com" });
+  }
+  expect(sendCalls).toHaveLength(3);
+});
+
 it.each(["kept", "deleted meanwhile"])("a payment leaves one paid name on its account, however often it is delivered, with the start %s", async (kept) => {
-  await payFor({ id, shown }, NOW);
+  await pay(id);
   if (kept !== "kept") {
     await forgetStarts(new Date(NOW.getTime() + 31 * 86_400_000));
     expect([db.rows("site_starts"), db.rows("name_orders")]).toEqual([[], []]);
@@ -110,5 +148,5 @@ it.each(["kept", "deleted meanwhile"])("a payment leaves one paid name on its ac
   await provisionFromPayment("cs_created_1");
   const userId = accounts.users[0]!.id;
   expect(db.rows("name_orders")).toEqual([expect.objectContaining({ id, state: "paid", user_id: userId, invoice_id: "in_1", paid_eur: 23, name: STEADY, quote_usd: 11.9, next_usd: 11.9 })]);
-  if (kept === "kept") expect([start().user_id, await payFor({ id, shown }, NOW)]).toEqual([userId, { no: "paid" }]);
+  if (kept === "kept") expect([start().user_id, await pay(id)]).toEqual([userId, { no: "paid" }]);
 });

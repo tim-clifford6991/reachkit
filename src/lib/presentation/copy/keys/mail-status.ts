@@ -45,7 +45,7 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.site.have.heading": "You Already Have an Account",
   "mail.site.have.body": "This address was used to start a new website. It already has a ReachKit account, so sign in with it.",
   "mail.site.have.second": "Is this for a second business? Start again with another email address.",
-  "mail.reason.siteBack": "Sent once, because this address was typed to start a website. If it wasn’t you, ignore it.",
+  "mail.reason.siteBack": "Sent because this address was typed to start a website. If it wasn’t you, ignore it.",
   "mail.site.named.subject": "{name} is yours",
   "mail.site.named.preheader.confirmed": "It’s registered to you until {until}.",
   "mail.site.named.heading": "Your Name Is Registered",

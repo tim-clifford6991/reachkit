@@ -58,6 +58,8 @@ interface OpsEvents {
   week_research: { code: Day; read: WeekResearch };
   /** `code` is `test:<date>:<n>`, `site:<day>:1` or `revalidate:<n>`; `read` the job key, or the domains cleared. */
   box_trigger: { code: string; read: { key: string } | { domains: string[] } };
+  /** Whether a visitor may start a website alone: the newest row says. */
+  website_setup: { code: "open" | "closed"; read: "starts" };
   // Where a pass or a mail stands.
   market_changes_pass: { code: ScanId; read: { stories?: readonly StoryOutcome[]; events?: readonly HotOutcome[] } };
   /** The changed-fact check: reads up to `at` are judged; a page in `left` only up to its `to`, last asked, and failed, at `asked`. */

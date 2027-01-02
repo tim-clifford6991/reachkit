@@ -12,6 +12,7 @@ import { namesNoPlace } from "@/lib/locale/place";
 import { ADDRESS_FORM, normaliseAddress } from "@/lib/mail/leads/suppress";
 import { networkKeyOf } from "@/lib/scan/admission";
 import { checkTyped, mailStart, openStart, payFor, startPath, type Checked, type NameChoice, type Went } from "@/lib/site-start";
+import { startsOpen } from "@/lib/site-start/switch";
 
 export type StartRefusal = "email" | "name" | "locale" | "place" | "limit" | "saved";
 
@@ -29,15 +30,18 @@ export async function startWebsite(form: FormData): Promise<StartRefusal> {
   if (locale === null) return "locale";
   if (namesNoPlace(place ?? "")) return "place";
   if (!(await takeLimits("site_start", { network: networkKeyOf(await headers()) }))) return "limit";
-  let id: string;
+  let id: string | null;
   try {
-    id = await openStart({ email, business, locale, place });
+    id = (await startsOpen()) ? await openStart({ email, business, locale, place }) : null;
   } catch (error) {
     warn("site_start_failed", error);
     return "saved";
   }
+  // Closed since this screen was opened.
+  if (id === null) redirect("/website-setup");
+  const start = { id, email };
   // After the answer, so how long the mail takes says nothing of whether the address has an account.
-  after(() => mailStart({ id, email }).catch((error: unknown) => warn("site_start_mail_failed", error)));
+  after(() => mailStart(start).catch((error: unknown) => warn("site_start_mail_failed", error)));
   redirect(startPath(id));
 }
 
@@ -52,11 +56,11 @@ export async function checkName(typed: string): Promise<Checked | "limit" | "unr
   }
 }
 
-export async function continueToPayment(id: string, shown: NameChoice): Promise<Went | { readonly no: "limit" }> {
-  if (typeof shown?.name !== "string" || !Number.isFinite(shown.first) || !Number.isFinite(shown.later)) return { no: "none" };
+export async function continueToPayment(id: string, shown: NameChoice, pagesCents: number): Promise<Went | { readonly no: "limit" }> {
+  if (typeof shown?.name !== "string" || !Number.isFinite(shown.first) || !Number.isFinite(shown.later) || !Number.isFinite(pagesCents)) return { no: "none" };
   if (!(await takeLimits("checkout", { network: networkKeyOf(await headers()) }))) return { no: "limit" };
   try {
-    return await payFor({ id, shown }, now());
+    return await payFor({ id, shown, pagesCents }, now());
   } catch (error) {
     warn("site_checkout_failed", error);
     return { no: "checkout" };

@@ -94,13 +94,12 @@ export function StartForm({ words: w }: { words: StartWords }): React.JSX.Elemen
               </div>
             </section>
           </form>
-          {why("limit")}
-          {why("saved")}
           <p className={QUIET}><WriteTo line={w["site.help.line"]} address={address} /></p>
         </main>
       </Surface>
       <footer className={BAR}>
-        <div className={BAR_INNER}>
+        <div className={`${BAR_INNER} flex-wrap`}>
+          {refusal === "limit" || refusal === "saved" ? <p role="alert" className="w-full text-sm text-error" data-testid={`website-start-refused-${refusal}`}>{w[LINE[refusal]]}</p> : null}
           <p className={QUIET}>{w["site.start.free"]}</p>
           <button type="submit" form={FORM_ID} className={PRIMARY} disabled={saving} aria-busy={saving} data-testid="website-start-onwards">
             {saving ? <span className="loading loading-spinner loading-sm" aria-hidden /> : null}

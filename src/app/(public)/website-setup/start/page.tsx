@@ -1,8 +1,10 @@
-// SPEC §3 — a website's first step: who starts it. Nothing links here until its public page does.
+// SPEC §3 — a website's first step: who starts it. With starts closed it leads back to the page that says how to write to us.
 import type React from "react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { businessWords } from "@/app/(account)/setup/words";
 import { wordsOf } from "@/lib/presentation/copy";
+import { startsOpen } from "@/lib/site-start/switch";
 import { staticMetadata } from "../../_seo/metadata";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { StartFrame } from "../StartFrame";
@@ -22,7 +24,8 @@ const startWords = () => ({
 });
 export type StartWords = ReturnType<typeof startWords>;
 
-export default function StartPage(): React.JSX.Element {
+export default async function StartPage(): Promise<React.JSX.Element> {
+  if (!(await startsOpen())) redirect(PUBLIC_ROUTE_SEO.websiteSetup.route);
   return (
     <StartFrame>
       <StartForm words={startWords()} />
