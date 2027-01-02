@@ -65,7 +65,7 @@ export const TERMS: LegalDocument = Object.freeze({
   title: "legal.terms.title",
   updated: "turn.legal.updated",
   body: "legal.terms.body",
-  vars: Object.freeze({ ...LADDER_SLOTS, days: String(NAME_YEAR.windowDays), service: copy("turn.terms.service"), free: copy("turn.terms.free"), live: ` ${copy("legal.terms.live.body")}`, use: ` ${copy("turn.terms.use")}` }),
+  vars: Object.freeze({ ...LADDER_SLOTS, days: String(NAME_YEAR.windowDays), nameCap: String(NAME_YEAR.registryCapEur), service: copy("turn.terms.service"), free: copy("turn.terms.free"), live: ` ${copy("legal.terms.live.body")}`, use: ` ${copy("turn.terms.use")}` }),
   path: "/terms",
 });
 
