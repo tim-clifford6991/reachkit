@@ -1,4 +1,4 @@
-// SPEC §7 *A live page changes five ways only*: a live article whose research predates the present source rules
+// SPEC §7 *A live page changes in these ways only*: a live article whose research predates the present source rules
 // (`SOURCE_RULES_FROM`) is researched and written again, once, on its own topic and at its own address. Only one Google
 // does not hold and has not shown, so there is nothing to lose, the fewest sources first. A page still waiting to go live
 // on such research is written again on its date (`waitsOnOldResearch`). Closed unless `RESEARCH_AGAIN_SITES` names the site.

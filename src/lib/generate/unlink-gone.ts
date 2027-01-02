@@ -1,4 +1,4 @@
-// SPEC §7 *A live page changes five ways only*: a link on a live page to one of the customer's own pages that is gone is
+// SPEC §7 *A live page changes in these ways only*: a link on a live page to one of the customer's own pages that is gone is
 // unwrapped, as the live check at publish unwraps it, and no other byte of the page changes. Gone takes three answers,
 // so a page only unreachable for now keeps its link: the address's own 404 or 410, the home page answering in the same
 // check, and a second source (this pass's crawl no longer lists it; for a page of ours, it was taken down past put-back).

@@ -1,4 +1,4 @@
-// SPEC §7 *A live page changes five ways only*: a live page gains one link to another (`./link-plan`), at 0¢. Code copies
+// SPEC §7 *A live page changes in these ways only*: a live page gains one link to another (`./link-plan`), at 0¢. Code copies
 // the live version and links the words that already name the other page, or adds a line to the page's See also list. The
 // version enters review undated, as a fact's correction does.
 import { LINK_BACKS_A_RUN } from "@/lib/config/constants";

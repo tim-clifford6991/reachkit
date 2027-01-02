@@ -1,6 +1,6 @@
 {
   "citations": 1366,
-  "bytes": { "docs/SPEC.md": 62901, ".claude/agents": 89755, "docs/DESIGN.md": 101623 },
+  "bytes": { "docs/SPEC.md": 29035, ".claude/agents": 89755, "docs/DESIGN.md": 101623 },
   "testFiles": { "live": 377, "layout": 14 },
   "lines": {
     "fileMax": 600,
@@ -14,5 +14,5 @@
     "holds": { "src/lib/fact-changes/index.ts": 1, "src/lib/generate/edit.ts": 1, "src/lib/generate/recheck.ts": 1, "src/lib/publish/record/index.ts": 2, "src/lib/publish/record/needs-you.ts": 2 },
     "ranking": {}
   },
-  "blockRules": { "§0": 5, "§1": 0, "§2": 0, "§3": 0, "§4": 0, "§5": 0, "§6": 0, "§7": 0, "§8": 0, "§9": 0, "§11": 0, "§12": 0 }
+  "blockRules": { "§0": 5, "§1": 0, "§2": 0, "§3": 0, "§4": 0, "§5": 0, "§6": 0, "§7": 0, "§8": 0, "§9": 0, "§11": 0 }
 }
