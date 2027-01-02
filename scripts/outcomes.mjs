@@ -58,7 +58,7 @@ const OUTCOMES = [
       select count(*) filter (where exists (
           select 1 from draft_days dd join drafts r on r.site_id = dd.site_id and r.scheduled_for = dd.publish_date
           join publications pb on pb.draft_id = r.id
-          where dd.site_id = due.id and dd.publish_date = due.d and dd.outcome = 'drafted' and pb.published_at is not null and pb.unpublished_at is null)) as n,
+          where dd.site_id = due.id and dd.publish_date = due.d and dd.outcome = 'drafted' and pb.published_at is not null)) as n,
         count(*) as d, count(distinct id) as sites from due`,
   },
   { name: "sign-in → app", section: "§3", missing: "no stored row records a redeemed sign-in link or the page its session reached" },
