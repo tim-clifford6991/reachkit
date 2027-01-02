@@ -17,7 +17,7 @@ import { autoRenewOff, renewalOrder, renewalQuote, renewYear, teamNames } from "
 import { stripe, type Stripe } from "../stripe/client";
 import { accountMode } from "../stripe/mode";
 import { isTransient, unlessMissing } from "../stripe/transient";
-import { mailOnce } from "./name-owner";
+import { mailOnce, wasMailed } from "./name-owner";
 import { endsAt } from "./period";
 import { billingStore, type BillingRow } from "./store";
 
@@ -142,9 +142,11 @@ async function payingWith(account: BillingRow): Promise<{ card: string | undefin
 async function openInvoice(n: HeldName, email: string, customer: string, card: string | undefined, draft: Stripe.Invoice | undefined, earlier: number): Promise<Stripe.Invoice | null> {
   const usd = draft === undefined ? await renewalQuote(n.name) : Number(draft.metadata?.registry_usd);
   const euros = usd === null ? null : nameYearEuros(usd);
-  if (euros === null) {
+  const asked = `name-price/${n.name}/${n.expires}`;
+  // That mail says we wait for their yes, so a price that falls later is not charged unasked either.
+  if (euros === null || (await wasMailed(asked))) {
     await tell(n, "price");
-    if (usd !== null) await mailOnce(`name-price/${n.name}/${n.expires}`, email, buildNamePrice({ name: n.name, price: `€${doubled(usd)}`, date: formatDate(new Date(n.expires), "UTC") }));
+    if (usd !== null) await mailOnce(asked, email, buildNamePrice({ name: n.name, price: `€${doubled(usd)}`, date: formatDate(new Date(n.expires), "UTC") }));
     return null;
   }
   const invoice =
