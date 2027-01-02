@@ -459,6 +459,23 @@ export function comparisonTable(pack: TablePack, minRivals: number, asked: reado
   };
 }
 
+/** A written comparison with one competitor, with the business's own price in its table, and the row that holds it; `null`
+ *  where it states one of `prices`, the business's own, or has no such table. */
+export function withOwnPrice(pack: TablePack, markdown: string, prices: readonly string[]): { markdown: string; row: string } | null {
+  const table = pack.pair === undefined || pack.ownPrice == null ? null : comparisonTable(pack, 1);
+  if (table === null) return null;
+  const built = table.markdown.split("\n"), lines = markdown.split("\n"), label = `| ${say(pack, HEADER.pricing)} |`, empty = `${label} ${say(pack, "body.table.ask")} |`;
+  const row = built.find((line) => line.startsWith(label)), head = lines.indexOf(built[0]!);
+  if (row === undefined || row.startsWith(empty) || head === -1) return null;
+  let end = head;
+  while (TABLE_ROW_RE.test(lines[end] ?? "")) end++;
+  const held = lines.findIndex((line, at) => at > head && at < end && line.startsWith(label));
+  if (held !== -1) return lines[held]!.startsWith(empty) ? { markdown: lines.map((line, at) => (at === held ? row : line)).join("\n"), row } : null;
+  const amounts = (text: string): string[] => (text.match(AMOUNT_RE) ?? []).map((amount) => amount.replace(/\s/g, "")), ours = new Set(prices.flatMap(amounts));
+  if (amounts(markdown).some((amount) => ours.has(amount))) return null;
+  return { markdown: [...lines.slice(0, head + 2), row, ...lines.slice(head + 2, end), ...(table.checked === null ? [] : ["", table.checked]), ...lines.slice(end)].join("\n"), row };
+}
+
 /** The pack with a table's sums on it, so a later check of the page reads each one as worked out from its price's page. */
 export function withTableSums(pack: ContextPack, table: ComparisonTable | null): ContextPack {
   const sums = table?.sums ?? [], own = sums.filter((sum) => sum.product === null).map((sum) => sum.is);

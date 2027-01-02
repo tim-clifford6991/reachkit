@@ -1,6 +1,7 @@
 // SPEC §7 *Every day has a new page* — what a day's write reads once for the day, before any topic's pack is built.
 import { undatedPrice } from "@/lib/fact-changes/match";
 import { endingPrices } from "@/lib/fact-changes/store";
+import type { Language } from "@/lib/locale/locales";
 import { withoutPlace } from "@/lib/locale/place";
 import { writingLocale } from "@/lib/locale/site";
 import { sitePagesFor, type Opportunity } from "@/lib/opportunities";
@@ -11,7 +12,7 @@ import { clusterLinkTargets, knownLinkTargets as knownContentTargets, siteLinkTa
 import { targetSearches } from "./pipeline";
 import { siteRulesOf } from "./pipeline/battery";
 import { allowedFacts, readAllFacts, readDemoPhrases } from "./pipeline/grounding";
-import { confirmedForWriting } from "./voice/confirmed";
+import { confirmedForWriting, type ConfirmedForWriting } from "./voice/confirmed";
 import { siteWritingMarket } from "./voice/market";
 import { generateStore, type SiteFacts } from "./store";
 
@@ -19,6 +20,13 @@ import { generateStore, type SiteFacts } from "./store";
 function lastingOnly<T>(value: T, lasts: (text: string) => boolean): T {
   if (Array.isArray(value)) return value.filter((item) => lasts(typeof item === "string" ? item : String((item as { text?: unknown; name?: unknown } | null)?.text ?? (item as { name?: unknown } | null)?.name ?? ""))).map((item) => lastingOnly(item, lasts)) as T;
   return typeof value === "object" && value !== null ? (Object.fromEntries(Object.entries(value).map(([key, held]) => [key, lastingOnly(held, lasts)])) as T) : value;
+}
+
+/** Whether what a text offers still stands. A price that ends this week is given to no page: it would be wrong within days.
+ *  Nor is a free offer that may be over. */
+export async function lastingOn(siteId: string, said: Pick<ConfirmedForWriting, "lapsed">, language: Language): Promise<(text: string) => boolean> {
+  const ending = await endingPrices(siteId, new Date());
+  return (text) => !ending.some((change) => undatedPrice(text, change, language)) && !said.lapsed.some((offer) => offer.test(text));
 }
 
 export async function dayInputs(a: { siteId: string; site: SiteFacts; report: StoredReport; opportunity: Opportunity; live?: { url: string } | undefined }) {
@@ -32,9 +40,7 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   const said = await confirmedForWriting({ siteId: a.siteId, domain: site.domain });
   // The page is researched and written in the site's own country and language.
   const locale = await writingLocale(a.siteId);
-  // A price that ends this week is given to no new page: it would be wrong within days. Nor is a free offer that may be over.
-  const ending = await endingPrices(a.siteId, new Date());
-  const lasting = (text: string) => !ending.some((change) => undatedPrice(text, change, locale.language)) && !said.lapsed.some((offer) => offer.test(text));
+  const lasting = await lastingOn(a.siteId, said, locale.language);
   const confirmed = { ...said, profile: lastingOnly(said.profile, lasting) };
   // The voice the customer fixed in Settings, where they did. A failed read never stops the day's page.
   const writingVoice = await store.writingVoice(a.siteId).catch((error: unknown) => {

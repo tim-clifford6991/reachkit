@@ -13,7 +13,7 @@ import { answerCounts } from "../../../src/lib/generate/pipeline/answer-counts";
 import { batteryBasis } from "../../../src/lib/generate/pipeline/battery";
 import { buildPack, type ContextPack, type PackClaim } from "../../../src/lib/generate/pipeline/pack";
 import { completeTables } from "../../../src/lib/generate/pipeline/sources";
-import { comparisonTable, withTable, withTableSums } from "../../../src/lib/generate/pipeline/table";
+import { comparisonTable, withOwnPrice, withTable, withTableSums } from "../../../src/lib/generate/pipeline/table";
 
 import { opportunity, report as scanned, siteInputs } from "../fixtures";
 
@@ -73,12 +73,12 @@ describe("the writer names what buyers choose on, and code holds each value to i
 
 describe("a comparison with one competitor states the price the business itself repeats, and never another product's", () => {
   const offer = (name: string, page: string, ...prices: string[]) => ({ name, features: ["Writes pages for you"], prices, uses: [], from: `https://own.example${page}` });
-  const own = (offerings: ReturnType<typeof offer>[], ending = "none", rival = "rival") => {
+  const packed = (offerings: ReturnType<typeof offer>[], ending = "none", rival = "rival") => {
     const profileOf = (held: typeof offerings) => ({ ...STORED.profile!, knowledge: { ...STORED.profile!.knowledge!, offerings: held } });
     const lasting = (text: string) => !text.includes(ending), { kind, passage, url, title, product } = claim("rival.example", "rival_features", "Tracks brand mentions in AI answers.");
-    const pack = buildPack({ type: "listicle", opportunity: opportunity({ targetQuery: `own vs ${rival}`, title: `own vs ${rival}` }), site: siteInputs({ businessName: "Own", domain: "own.example", rivals: ["rival.example"] }), category: "", byline: null, voice: null, profile: profileOf(offerings.map((each) => ({ ...each, prices: each.prices.filter(lasting) }))), offered: profileOf(offerings), lasting, facts: [], research: { facts: [{ kind, passage, url, title, product: product!, readAt: new Date(STORED.builtAt) }], products: [{ domain: "rival.example", name: rival, pages: [url] }] }, report: scanned(), sitePages: [], links: [], now: new Date(STORED.builtAt) });
-    return /^\| Pricing \| (.*) \| We didn’t find this \|$/m.exec(comparisonTable(pack, 1)!.markdown)?.[1] ?? null;
+    return buildPack({ type: "listicle", opportunity: opportunity({ targetQuery: `own vs ${rival}`, title: `own vs ${rival}` }), site: siteInputs({ businessName: "Own", domain: "own.example", rivals: ["rival.example"] }), category: "", byline: null, voice: null, profile: profileOf(offerings.map((each) => ({ ...each, prices: each.prices.filter(lasting) }))), offered: profileOf(offerings), lasting, facts: [], research: { facts: [{ kind, passage, url, title, product: product!, readAt: new Date(STORED.builtAt) }], products: [{ domain: "rival.example", name: rival, pages: [url] }] }, report: scanned(), sitePages: [], links: [], now: new Date(STORED.builtAt) });
   };
+  const own = (...given: Parameters<typeof packed>) => /^\| Pricing \| (.*) \| We didn’t find this \|$/m.exec(comparisonTable(packed(...given), 1)!.markdown)?.[1] ?? null;
   const site = offer("Your website", "/website-setup", "€29 a month"), plan = offer("The Founding 20", "/pricing", "€49 a month");
   const evening = [offer("Get Found Launch", "/how-it-works", "€49 a month", "Standard price €79"), offer("Founding Launch", "/", "€49 a month"), offer("One Plan", "/pricing", "€49 a month", "Standard price €79"), offer("Pages", "/pricing", "€49 a month"), offer("Setup call", "/", "Included with €49 a month plan"), offer("First page", "/", "Free")];
 
@@ -95,6 +95,17 @@ describe("a comparison with one competitor states the price the business itself 
     ["a one-off is on more pages than the plan", own([offer("Call", "/", "€299 one-off"), offer("Setup", "/setup", "€299 one-off"), plan]), null],
     ["a plumber's one priced job", own([offer("Boiler service", "/prices", "£90")]), "Boiler service: [£90](https://own.example/prices)"],
   ])("%s", (_, got, want) => expect(got).toBe(want));
+
+  it("a live page written without it gets its row and its dated line, once, and one that states it is left as it is", () => {
+    const pack = packed([plan]), page = (table: string, text = "Both write.") => `## Side by side\n\nRead on.\n\n${table}\n\n${text}`;
+    const live = page("| Compared on | Own | rival |\n| --- | --- | --- |\n| Who it fits | Shops | Banks |"), prices = ["€49 a month"];
+    const row = "| Pricing | The Founding 20: [€49 a month](https://own.example/pricing) | We didn’t find this |", added = withOwnPrice(pack, live, prices)!;
+    expect(added.markdown).toBe(live.replace("| Who", `${row}\n| Who`).replace("Banks |", "Banks |\n\nPrices last checked 4 October 2026."));
+    expect(withOwnPrice(pack, added.markdown, prices)).toBeNull();
+    expect(withOwnPrice(pack, live.replace("Both write.", "Own costs €49 a month."), prices)).toBeNull();
+    expect(withOwnPrice(pack, live.replace("| Who", "| Pricing | Ask us | [€90 a month](https://rival.example/pricing) |\n| Who"), prices)?.markdown).toContain(row);
+    expect(withOwnPrice({ ...pack, ownPrice: null }, live, prices)).toBeNull();
+  });
 });
 
 describe("the table is laid out from the pack", () => {

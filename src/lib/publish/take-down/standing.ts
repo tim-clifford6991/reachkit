@@ -56,10 +56,10 @@ export async function holdFor(draftId: string): Promise<Hold | null> {
       dbAdmin().from("publications").select("draft_id, live_url, drafts(meta, transitions)").eq("site_id", draft.site_id).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
     ]);
     if (live.error !== null) return "edited";
-    const meta = draft.meta as { first_edited_at?: unknown; correction?: { at?: unknown; from?: unknown; link?: unknown; unlinked?: unknown; research?: unknown } } | null;
+    const meta = draft.meta as { first_edited_at?: unknown; correction?: { at?: unknown; from?: unknown; link?: unknown; unlinked?: unknown; price?: unknown; research?: unknown } } | null;
     const target = typeof meta?.correction?.at === "string" ? meta.correction.at : draft.opportunities?.family === "improve" ? draft.opportunities.target_ref : null;
     const newest = target == null ? undefined : live.data?.filter((row) => addressKey(row.live_url!) === addressKey(target)).at(-1);
-    if ((meta?.correction?.link ?? meta?.correction?.unlinked ?? meta?.correction?.research) !== undefined && newest?.draft_id !== meta?.correction?.from) return "edited"; // Its words were since replaced.
+    if ((meta?.correction?.link ?? meta?.correction?.unlinked ?? meta?.correction?.price ?? meta?.correction?.research) !== undefined && newest?.draft_id !== meta?.correction?.from) return "edited"; // Its words were since replaced.
     const saved = (meta: unknown) => (meta as { last_saved_at?: unknown } | null | undefined)?.last_saved_at;
     if (newest === undefined || (typeof meta?.first_edited_at === "string" && saved(meta) !== saved(newest.drafts?.meta))) return null;
     return holdOf({ ...newest.drafts, url: newest.live_url! }, stopped);
