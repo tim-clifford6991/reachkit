@@ -1,6 +1,6 @@
 {
   "citations": 1366,
-  "bytes": { "docs/SPEC.md": 62901, ".claude/agents": 43492, "docs/DESIGN.md": 101623 },
+  "bytes": { "docs/SPEC.md": 62901, ".claude/agents": 42700, "docs/DESIGN.md": 101623 },
   "testFiles": { "live": 377, "layout": 14 },
   "lines": {
     "fileMax": 600,

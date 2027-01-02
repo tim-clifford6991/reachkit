@@ -10,7 +10,7 @@ and how to put them back, and the deploy, rollback and restore commands. How wor
 
 A change reaches `main` through the four gates (`typecheck · lint · unit`, `audit`, `schema · RLS`, `no overflow · axe`) and GitHub
 auto-merge (`docs/PROCESS.md` rule 4). The gates run on GitHub Actions, not the box (rule 6, Where checks run); `heavy.sh` and
-the local suites below are its exception path only (CI down, or a failure only CI shows). This page starts after the merge.
+the local suites below are its exception path only. This page starts after the merge.
 
 **The box's own checks.** `scripts/hygiene.mjs` is part of `audit`. The nightly drift-audit run, and
 `rk-hygiene.timer` at 05:30 UTC, open one `[hygiene]` issue when it is red and comment while it stays
@@ -32,7 +32,7 @@ recreate one, copy it there with mode 755; a change to one on the box is committ
 
 | Command | Does |
 |---|---|
-| `bash /root/ops/reachkit/bin/redeploy.sh --reason "<why>"` | deploys main's head to production by hand, after a reviewed merge; a night's merges go in one deploy. Refuses (exit 3) while `state/deploy-prod.inflight` is under 30 min old, (exit 5) 07:30–08:30 UTC, and (exit 6) for a commit built twice without a Ready; `--urgent` overrides the two-build refusal, never the hour. The Vercel budget never holds a deploy |
+| `bash /root/ops/reachkit/bin/redeploy.sh --reason "<why>"` | deploys main's head to production by hand, when the owner asks for it. Refuses (exit 3) while `state/deploy-prod.inflight` is under 30 min old, (exit 5) 07:30–08:30 UTC, and (exit 6) for a commit built twice without a Ready; `--urgent` overrides the two-build refusal, never the hour. The Vercel budget never holds a deploy |
 
 Every production deploy is one line in `/root/ops/reachkit/state/prod-redeploy.log`: UTC time,
 target, SHA, deployment id, trigger and reason. `state/deploy-prod.sha` is the last Ready production
@@ -282,7 +282,7 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
 `https://reachkit.app`. The tag clear reaches every deployment of the environment, older ones included. Backup, all environments at once: `vercel cache
 dangerously-delete --tag report:<domain> --yes`. Never `vercel cache invalidate`: it serves the removed copy once more. The
 page then shows the removal line; the address answers 410 from the next production deploy, which reads the list at build
-(hand-deploy if the requester is waiting). Putting a report back is the same in reverse: delete the row, clear, deploy.
+(ask the owner for a hand deploy if the requester is waiting). Putting a report back is the same in reverse: delete the row, clear, deploy.
 
 **Opening and closing Website Setup.** `{"kind":"website_setup","open":true}` lets visitors start a website alone; `false` stops it.
 It answers 200 before the switch and the window, costs 0¢ and needs no deploy: one `website_setup` row in `ops_events`, whose newest `code` is the
@@ -1058,7 +1058,7 @@ and warns at 75%; the daily check reads the database size and the connections; t
 `supabase/migrations/` holds them, applied in filename order. `00000000000001_baseline.sql` is the whole
 schema, as every migration up to `20261228100000` built it: it builds a new database and is never run on production, and a
 change is a new file beside it, never an edit to it. **There is no migration tool.** A
-migration reaches the live project by hand, through the Supabase SQL editor or the connector's
+migration reaches the live project by hand, by the coordinator once the owner says yes, through the Supabase SQL editor or the connector's
 `execute_sql`; its `apply_migration` records a version of its own that matches no file:
 
 1. An expand-only migration is applied before the deploy whose code reads it; any other after the

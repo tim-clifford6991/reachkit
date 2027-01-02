@@ -1,6 +1,6 @@
 ---
 name: daily-check
-description: ReachKit's daily health check of the core processes, at 0¢. Once a day it confirms, from stored evidence only, that free scans complete, Monday checks run, pages are generated and pass their rules, pages get posted and served, mails go out and jobs are healthy. It reports PASS or FAIL per process with the evidence, and files or updates one [daily-check] issue when something is red. It never triggers a scan, a model or vendor call, a job, a deploy or any other cost. Run it on the box's daily timer, or on demand.
+description: ReachKit's daily health check of the core processes, at 0¢. Once a day it confirms, from stored evidence only, that free scans complete, Monday checks run, pages are generated and pass their rules, pages get posted and served, mails go out and jobs are healthy. It reports PASS or FAIL per process with the evidence, and files or updates one [daily-check] issue when something is red. It never triggers a scan, a model or vendor call, a job, a deploy or any other cost. Run it on the box's daily timer (`rk-daily-check.timer`), or on demand.
 tools: Read, Grep, Glob, Bash, Write, mcp__claude_ai_Supabase__execute_sql, mcp__claude_ai_Supabase__list_tables, mcp__claude_ai_Supabase__query_logs, mcp__claude_ai_Vercel__list_deployments, mcp__claude_ai_Vercel__get_runtime_errors, mcp__claude_ai_Vercel__get_runtime_logs
 ---
 
