@@ -10,7 +10,7 @@ import { readPage, type SiteRead } from "./read";
 import { pagePlace } from "./parts";
 import { ToolClose } from "./ToolClose";
 import { ReadProblem, ToolForm } from "./ToolForm";
-import { toolOf } from "./tools";
+import { toolOf, type Tool } from "./tools";
 
 export type ToolQuery = Promise<{ url?: string | string[] }>;
 
@@ -35,6 +35,22 @@ interface ToolPageProps<T> {
   readonly children?: React.ReactNode;
   /** What the page holds only until an address is typed, so nothing stands between an answer and the closing. */
   readonly before?: React.ReactNode;
+}
+
+/** Where everything stands on a tool's page. */
+export function ToolFrame(p: { tool: Tool; form: React.ReactNode; result: React.ReactNode; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <LibraryPage
+      testId={p.tool.slug}
+      trail={<Trail label={copy("compare.item.trail")} href="/tools" index={copy("tools.eyebrow")} here={copy(p.tool.name)} />}
+      title={copy(p.tool.name)}
+      lead={<p className="text-lg">{copy(p.tool.intro)}</p>}
+      aside={p.form}
+    >
+      {p.result}
+      <div className="flex min-w-0 flex-col gap-10 pt-6">{p.children}</div>
+    </LibraryPage>
+  );
 }
 
 export async function ToolPage<T>(p: ToolPageProps<T>): Promise<React.JSX.Element> {
@@ -62,19 +78,10 @@ export async function ToolPage<T>(p: ToolPageProps<T>): Promise<React.JSX.Elemen
   }
 
   return (
-    <LibraryPage
-      testId={p.slug}
-      trail={<Trail label={copy("compare.item.trail")} href="/tools" index={copy("tools.eyebrow")} here={copy(tool.name)} />}
-      title={copy(tool.name)}
-      lead={<p className="text-lg">{copy(tool.intro)}</p>}
-      aside={<ToolForm value={value} words={tool.field} />}
-    >
-      {result}
-      <div className="flex min-w-0 flex-col gap-10 pt-6">
-        {p.children}
-        {value === "" ? p.before : null}
-        {close}
-      </div>
-    </LibraryPage>
+    <ToolFrame tool={tool} form={<ToolForm value={value} words={tool.field} />} result={result}>
+      {p.children}
+      {value === "" ? p.before : null}
+      {close}
+    </ToolFrame>
   );
 }

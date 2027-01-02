@@ -58,6 +58,8 @@ export const CAPS = Object.freeze({
    *  `ABUSE_LIMITS.tool_faq_day` of them are 25¢ of `FREE_DAY_C`, what the free pages kept for the day leave of their share
    *  (`FREE_PAGE`: 5 × 45¢ of 250¢), so the tool takes none of theirs. */
   TOOL_FAQ_C: 2.5,
+  /** One use of the tool that shows ChatGPT's answer: its one call. A full day of both paid tools is 49¢, under the 100¢ free tools may take of `FREE_DAY_C`. */
+  TOOL_CHATGPT_C: PRICE_BOOK.CHATGPT_SCRAPE_STD_C,
   DAILY_SITE_C: 150,
   /** The test sites' one shared day, summed across them, while the owner proves sources on them. */
   TEST_DAY_C: 1000,

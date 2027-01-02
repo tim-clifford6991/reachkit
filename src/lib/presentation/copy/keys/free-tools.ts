@@ -1,5 +1,5 @@
 // The words of the free tools about a whole website: whether something keeps it off Google, what a text reader finds on
-// it, and what its buyers ask. Every step for a website builder is from that builder's own help page.
+// it, what its buyers ask, and what ChatGPT says of the business. Every step for a website builder is from that builder's own help page.
 import type { CopyPartition } from "../registry.ts";
 
 export const FREE_TOOLS_COPY = Object.freeze({
@@ -41,6 +41,36 @@ export const FREE_TOOLS_COPY = Object.freeze({
   "tools.faq.gaps.line": "Answer it in one or two sentences, with a number if you can. Only you know the answer, so we don’t guess.",
   "tools.faq.google": "Does an FAQ Help Me on Google?",
   "tools.faq.google.line": "Google reads it like any other text on your page. It can help when it answers what people really ask.",
+
+  "tools.says.name": "What Does ChatGPT Say About My Business?",
+  "tools.says.intro": "Enter your business and town. We ask ChatGPT about you, as a buyer would, and show you its answer.",
+  "tools.says.line": "Read what ChatGPT tells a buyer who asks about you.",
+  "tools.says.cta": "Ask about my business",
+  "tools.says.business": "Business name",
+  "tools.says.business.placeholder": "Harbour Lane Cafe",
+  "tools.says.town": "Town or city",
+  "tools.says.town.placeholder": "Leeds",
+  "tools.says.website": "Your website, if you have one",
+  "tools.says.submit": "Ask ChatGPT",
+  "tools.says.busy": "We’re asking ChatGPT. It can take up to a minute.",
+  "tools.says.business.wrong": "Enter your business name in up to 60 characters. Letters and numbers work best.",
+  "tools.says.town.wrong": "Enter the town or city you’re in, in up to 60 characters.",
+  "tools.says.full": "Today’s free questions to ChatGPT are used up. Try again tomorrow, or get your free page now.",
+  "tools.says.failed": "ChatGPT didn’t answer in time. Ask again in a minute, or get your free page now.",
+  "tools.says.question": "What does “{business}” in {town} offer, and is it any good?",
+  "tools.says.result": "What ChatGPT Said About {business}",
+  "tools.says.known": "It had something to say about you. Check that every line is right.",
+  "tools.says.unknown": "It doesn’t seem to know you: this answer tells a buyer little or nothing about {business}. What you can do is below.",
+  "tools.says.asked": "We asked: {question}",
+  "tools.says.sources": "Websites it used: {sites}",
+  "tools.says.dated": "One answer from ChatGPT, given on {day}. It can differ next time. Ask again tomorrow for a new one.",
+  "tools.says.missing": "What If ChatGPT Doesn’t Know Me?",
+  "tools.says.missing.line": "Write what you sell, where you are and what it costs on your website, as text. Then add a page that answers a question your customers ask.",
+  "tools.says.wrong": "What If Something Is Wrong?",
+  "tools.says.wrong.line": "Correct it where ChatGPT may have read it: your own website first, then your Google profile and the websites it used.",
+  "tools.says.others": "Will My Buyers See the Same Answer?",
+  "tools.says.others.line": "Not word for word. ChatGPT writes each answer new, and your buyers ask in their own words. We can’t see their chats.",
+  "tools.says.next": "ChatGPT can only use what it finds. Give it a page that answers a customer’s question.",
 
   "tools.listed.name": "Why Is My Website Not Showing Up on Google?",
   "tools.listed.intro": "Enter your website. We check what could stop Google, and what to do next.",

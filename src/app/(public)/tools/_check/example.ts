@@ -3,6 +3,7 @@
 import { EXAMPLES } from "../../_how/specimen";
 import type { Readable } from "./facts";
 import type { Faq } from "./faq";
+import type { Said } from "./says";
 import type { Listed } from "./stops";
 import type { PageTags } from "./tags";
 
@@ -54,6 +55,16 @@ export const EXAMPLE_FAQ: Faq = {
     { question: "Do you charge for a visit if I don’t go ahead?", answer: null },
     { question: "How long is your work guaranteed?", answer: null },
   ],
+};
+
+/** An invented cafe ChatGPT knows, with one source of its own. */
+export const EXAMPLE_SAID: Said = {
+  business: "Harbour Lane Cafe",
+  town: "Leeds",
+  askedOn: "2026-12-28",
+  text: "Harbour Lane Cafe is a small cafe in Leeds that serves breakfast, coffee and homemade cakes.\n\nIt looks like a good choice for a relaxed breakfast, and it has gluten-free options. I found few recent reviews, so check its opening hours before you go.",
+  sources: [EXAMPLES.cafe.site],
+  known: true,
 };
 
 const SOFTWARE_URL = "https://yourdomain.com/";

@@ -3,7 +3,7 @@
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CircleQuestionMark, Eye, Globe, ListChecks, Search, Sparkles } from "lucide-react";
+import { ArrowRight, CircleQuestionMark, Eye, Globe, ListChecks, MessageCircle, Search, Sparkles } from "lucide-react";
 import type { ToolSlug } from "@/lib/analytics/ref";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
@@ -12,7 +12,7 @@ import { WebsiteField } from "../_landing/WebsiteField";
 import { ExampleTag, FinishedPage } from "../_how/visuals";
 import { BAND, LibraryPage, Tile, Compare } from "../_library/parts";
 import { onPageChecks } from "./_check/checks";
-import { EXAMPLE_FAQ, EXAMPLE_META, EXAMPLE_ON_PAGE, EXAMPLE_READABLE } from "./_check/example";
+import { EXAMPLE_FAQ, EXAMPLE_META, EXAMPLE_ON_PAGE, EXAMPLE_READABLE, EXAMPLE_SAID } from "./_check/example";
 import { GoogleResult, Status } from "./_check/parts";
 import { ToolClose } from "./_check/ToolClose";
 import { TOOLS, type Tool } from "./_check/tools";
@@ -108,6 +108,10 @@ const CARDS: Readonly<Record<ToolSlug, { icon: typeof Search; Example: () => Rea
         }))}
       />
     ),
+  },
+  "what-chatgpt-says-about-my-business": {
+    icon: MessageCircle,
+    Example: () => <p className="rounded-box border-base-300 bg-base-100 line-clamp-4 border p-3 text-sm" data-example>{EXAMPLE_SAID.text}</p>,
   },
   "on-page-check": { icon: ListChecks, Example: OnPageExample },
   "meta-preview": { icon: Eye, Example: () => <GoogleResult tags={EXAMPLE_META} /> },

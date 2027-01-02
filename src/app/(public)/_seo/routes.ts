@@ -206,6 +206,12 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     description: "meta.tools.faq.description",
     indexable: true,
   },
+  chatgptSays: {
+    route: "/tools/what-chatgpt-says-about-my-business",
+    title: "meta.tools.says.title",
+    description: "meta.tools.says.description",
+    indexable: true,
+  },
   signin: {
     route: "/signin",
     title: "meta.signin.title",

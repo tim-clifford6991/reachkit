@@ -10,6 +10,7 @@ import { framedSections } from "@/app/(hosted)/hosted-page/[[...slug]]/body";
 import { BACK_MARKER } from "@/lib/account/identity/addresses";
 import { FIRST_PAGE, FREE_PAGE, WEEK_PLAN } from "@/lib/config/constants";
 import type { ChatGptAnswer, FirstPage, FirstPageStage } from "@/lib/first-page";
+import { answerWords } from "@/lib/first-page/answer-words";
 import type { FlowState } from "@/lib/free-page/state";
 import { shortAddress } from "@/lib/free-page/visit";
 import { formatMailDay } from "@/lib/mail/blocks/format";
@@ -69,8 +70,7 @@ function ChatGptCard(p: { answer: ChatGptAnswer }): React.JSX.Element {
         </p>
         <details className="collapse-arrow border-base-300 collapse border">
           <summary className="collapse-title font-semibold">{copy("flow.wait.chatgpt.whole")}</summary>
-          {/* Another model's words: plain text, its links and marks never live. */}
-          <p className="collapse-content text-sm wrap-anywhere whitespace-pre-line">{answer.text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#]+/g, "")}</p>
+          <p className="collapse-content text-sm wrap-anywhere whitespace-pre-line">{answerWords(answer.text)}</p>
         </details>
       </div>
     </section>

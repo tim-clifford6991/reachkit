@@ -20,6 +20,8 @@ export interface RefusedWebsite {
   readonly value: string;
 }
 
+export const websiteWords = () => ({ fieldLabel: copy("landing.field.label"), placeholder: copy("landing.field.placeholder"), submit: copy("flow.site.button") });
+
 /** `domain` is a website already known, kept in the field; `initial` a refusal a per-request page hands in; `tool` the free tool this field closes. */
 export function WebsiteField(p: { hero?: boolean; domain?: string; initial?: RefusedWebsite; tool?: ToolTag }): React.JSX.Element {
   return (
@@ -27,7 +29,7 @@ export function WebsiteField(p: { hero?: boolean; domain?: string; initial?: Ref
       key={p.domain}
       hero={p.hero}
       tool={p.tool}
-      words={{ fieldLabel: copy("landing.field.label"), placeholder: copy("landing.field.placeholder"), submit: copy("flow.site.button") }}
+      words={websiteWords()}
       value={p.domain ?? p.initial?.value}
       problem={p.initial === undefined ? undefined : copy(PROBLEM[p.initial.problem])}
     />
