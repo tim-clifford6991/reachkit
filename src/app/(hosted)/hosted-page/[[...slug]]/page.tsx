@@ -11,13 +11,13 @@
 //
 // **Why the address is `/hosted-page/{…slug}` and the customer's is not.**
 // `src/middleware.ts` rewrites every request on a `content.` Host — except
-// `/robots.txt` and `/sitemap.xml`, which resolve the Host themselves — to
-// this catch-all, or, for an address that can name a page, to the cached
-// `hosted-live/[host]/[hour]/[slug]` beside it, which draws `article.tsx`. A rewrite, never a redirect: the visitor stays at
+// `/robots.txt`, which resolves the Host itself — to a cached route of
+// `hosted-live/[host]/[hour]`, or, for a search and an address that can name
+// nothing, to this catch-all (`../../target.ts`). A rewrite, never a redirect: the visitor stays at
 // `content.{their domain}/{slug}`, which is the address the canonical link,
 // the sitemap entry and `publications.live_url` all name. The rewrite is
 // also the authorisation boundary: with it, *no* path on a customer's
-// domain can reach a ReachKit screen, because every one of them lands here.
+// domain can reach a ReachKit screen, because every one of them lands there or here.
 //
 // **The whole page is in the HTML at first byte.** No `"use client"` in this module graph, no
 // client component, no script but the JSON-LD block — which is data, not behaviour. A crawler that
@@ -71,14 +71,14 @@ import type { Metadata } from "next";
 import type React from "react";
 import { livePagesForSite } from "@/lib/publish/destinations/hosted";
 import { resolveHost } from "../../resolve-host";
+import { pageOf } from "../../target";
 import { businessOf } from "./article";
 import { indexPathOf, type HostedBusiness } from "./chrome";
-import { HostedIndex, indexPageCount, pageOf, queryOf, shownOn, type IndexedPage } from "./listing";
-import { indexMetadata } from "./seo";
+import { HostedIndex, indexPageCount, queryOf, type IndexedPage } from "./listing";
+import { searchMetadata } from "./seo";
 
-/** This route is not cached: it reads the Host header and the index's
- *  query. It draws the index and the 404 of an address that cannot name a
- *  page; an article is a static string from `hosted-live/[host]/[hour]/[slug]`. */
+/** This route is not cached: a search is any words at all. It also draws the root for Google's
+ *  verifier, and the 404 of an address that cannot name a page. */
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
@@ -91,23 +91,18 @@ interface IndexResolved {
   business: HostedBusiness;
   canonical: string;
   pages: IndexedPage[];
-  site: { siteId: string; host: string };
 }
 
-/** The index's one resolution per request: the site this Host serves and
- *  every live page of it, with bodies only for a search, or `null` for any
- *  Host that is not a site. */
-const loadIndex = cache(async (search: boolean): Promise<IndexResolved | null> => {
+/** The index's one resolution per request: the site this Host serves and every live page of it with its body, which a
+ *  search reads, or `null` for any Host that is not a site. */
+const loadIndex = cache(async (): Promise<IndexResolved | null> => {
   const host = (await headers()).get("host") ?? "";
   const disposition = await resolveHost(host);
   // A page cannot answer 503, so a failed read throws its 5xx rather than an empty index or a 404.
   if (disposition.kind === "unavailable") throw new Error("hosted site read failed");
   if (disposition.kind !== "site") return null;
-  const [business, pages] = await Promise.all([
-    businessOf(disposition),
-    search ? livePagesForSite(disposition.siteId, disposition.host, { withBody: true }) : livePagesForSite(disposition.siteId, disposition.host),
-  ]);
-  return { business, canonical: `https://${disposition.host}${indexPathOf(business)}`, pages, site: { siteId: disposition.siteId, host: disposition.host } };
+  const [business, pages] = await Promise.all([businessOf(disposition), livePagesForSite(disposition.siteId, disposition.host, { withBody: true })]);
+  return { business, canonical: `https://${disposition.host}${indexPathOf(business)}`, pages };
 });
 
 type Search = Promise<Record<string, string | string[] | undefined>> | undefined;
@@ -117,9 +112,9 @@ type Search = Promise<Record<string, string | string[] | undefined>> | undefined
 async function listOf(searchParams: Search): Promise<(IndexResolved & { query: string; page: number }) | null> {
   const search = await searchParams;
   const query = queryOf(search?.q);
-  const index = await loadIndex(query !== "");
+  const index = await loadIndex();
   if (index === null) return null;
-  const page = pageOf(search?.page);
+  const page = pageOf([search?.page].flat()[0]);
   return page > indexPageCount(index.pages, query) ? null : { ...index, query, page };
 }
 
@@ -133,8 +128,7 @@ export async function generateMetadata({
   const { slug } = await params;
   if (!isIndex(slug)) return {};
   const list = await listOf(searchParams);
-  if (list === null) return {};
-  return indexMetadata({ ...list, pageCount: indexPageCount(list.pages, list.query) });
+  return list === null ? {} : searchMetadata(list);
 }
 
 export default async function HostedPageRoute({
@@ -151,17 +145,5 @@ export default async function HostedPageRoute({
   // An unknown or stopped Host has no index either: the same 404.
   const list = await listOf(searchParams);
   if (list === null) notFound();
-  return <HostedIndex business={list.business} canonical={list.canonical} pages={await withShownBodies(list)} query={list.query} page={list.page} />;
-}
-
-/** Each shown card states its article's own read time, so the unfiltered index reads the bodies of just those cards,
- *  at most twelve, in one select; the list read stays body-free, and a search already holds every body. */
-async function withShownBodies(list: IndexResolved & { query: string; page: number }): Promise<IndexedPage[]> {
-  if (list.query !== "") return list.pages;
-  const { featured, grid } = shownOn(list.pages, list.query, list.page);
-  const only = [...featured, ...grid].map((page) => page.publicationId);
-  if (only.length === 0) return list.pages;
-  const read = await livePagesForSite(list.site.siteId, list.site.host, { withBody: true, only });
-  const bodies = new Map(read.map((page) => [page.publicationId, page.bodyMd]));
-  return list.pages.map((page) => (bodies.has(page.publicationId) ? { ...page, bodyMd: bodies.get(page.publicationId) } : page));
+  return <HostedIndex {...list} />;
 }

@@ -31,13 +31,12 @@ import type { NextFetchEvent, NextRequest } from "next/server";
 import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants/publish";
 import { env } from "@/lib/config/env";
 import { isProduction } from "@/lib/config/now";
-import { isBareName } from "@/lib/market/homepage";
-import { GUIDES_PATH } from "@/lib/publish/destinations/hosted/address";
 import { countHostedRequest } from "@/lib/publish/reads/count";
 import { ceilingHour } from "@/lib/scan/report-cache";
 import { testPageTarget } from "@/lib/test-customer/mark";
 import { GATE_PATH_HEADER } from "@/app/(account)/setup/gate";
 import { appHost, normaliseHost } from "@/app/(hosted)/host-name";
+import { HOSTED_LIVE_SEGMENT, hostedTarget } from "@/app/(hosted)/target";
 import { movedAnswer } from "@/app/(public)/_seo/moved";
 import { contentSecurityPolicy, nonceRoute, type ScriptRule } from "@/app/_root/csp";
 // Three names, one home. `src/lib/account/identity/addresses.ts` imports nothing at all — precisely
@@ -149,14 +148,12 @@ function hostnameOf(req: NextRequest): string {
   return normaliseHost(req.headers.get("host") ?? "");
 }
 
-/** The two destinations a hosted request is rewritten to: an address that can name a page, by its host and slug, which
- *  is cached and decides its own 200, 301, 404 or 410; and every other path, as the Host names it (the index). */
-const HOSTED_PAGE_PREFIX = "/hosted-page";
-const HOSTED_LIVE_SEGMENT = "hosted-live";
+/** The path on a `content.` host that resolves the Host itself and is
+ *  therefore served where it stands, not rewritten. */
+const HOSTED_DOCUMENT_PATH = "/robots.txt";
 
-/** The paths on a `content.` host that resolve the Host themselves and are
- *  therefore served where they stand, not rewritten. */
-const HOSTED_DOCUMENT_PATHS: readonly string[] = ["/robots.txt", "/sitemap.xml"];
+/** The agent Google's site verification reads a host's root with. */
+const GOOGLE_VERIFIER = /Google-Site-Verification/i;
 
 /** The one test host named by `HOSTED_TEST_HOST`, or the empty string, which matches nothing. Exact
  * and lower-cased — never a suffix, never a pattern, never a second host.
@@ -197,25 +194,15 @@ function hostedRewrite(
 ): NextResponse | null {
   if (!isHostedEdgeHost(req)) return null;
   if (isNextInternal(pathname)) return null;
-  if (HOSTED_DOCUMENT_PATHS.includes(pathname)) return null;
+  if (pathname === HOSTED_DOCUMENT_PATH) return null;
 
-  // The root is the hosted index, which the optional catch-all serves at the prefix itself (SPEC §7).
-  let area = HOSTED_PAGE_PREFIX;
+  const host = hostnameOf(req);
+  const verifying = GOOGLE_VERIFIER.test(req.headers.get("user-agent") ?? "");
+  const { area, path, slug } = hostedTarget({ host, pathname, search: req.nextUrl.searchParams, hour: ceilingHour(), verifying });
+  // A click report gets an empty answer, never the page; counting itself runs after the response.
+  if (slug !== undefined && countHostedRequest(req, { host, slug }, event) === "ping") return new NextResponse(null, { status: 204 });
   const destination = req.nextUrl.clone();
-  // On a bare name the root is the business's homepage, and that list has its own address.
-  const beside = isBareName(hostnameOf(req)) ? { "/": `${HOSTED_PAGE_PREFIX}/home.html`, [GUIDES_PATH]: HOSTED_PAGE_PREFIX }[pathname] : undefined;
-  if (beside !== undefined) {
-    destination.pathname = beside;
-    return NextResponse.rewrite(destination, { request: { headers: forwarded } });
-  }
-  if (/^\/[^/.]+$/.test(pathname)) {
-    const host = hostnameOf(req);
-    // A click report gets an empty answer, never the page; counting itself runs after the response.
-    if (countHostedRequest(req, { host, slug: pathname.slice(1) }, event) === "ping") return new NextResponse(null, { status: 204 });
-    // The hour is in the cached route's key, so no copy outlives it, and none is served stale past it.
-    area = `/${HOSTED_LIVE_SEGMENT}/${host}/${ceilingHour()}`;
-  }
-  destination.pathname = pathname === "/" ? area : `${area}${pathname}`;
+  destination.pathname = `${area}${path}`;
   // Read back as the URL resolved it: a customer's host is answered from its own area and nowhere else.
   if (destination.pathname !== area && !destination.pathname.startsWith(`${area}/`)) return new NextResponse(null, { status: 404 });
   return NextResponse.rewrite(destination, { request: { headers: forwarded } });
@@ -286,7 +273,7 @@ export const GUARDED_SEGMENTS: readonly string[] = [
   // address on `reachkit.app` that answered a customer's published page
   // would be this product serving someone else's site.
   "hosted-page",
-  // The cached article. `middleware` answers 404 for it by path before the session is asked, signed
+  // The cached answers of a host. `middleware` answers 404 for it by path before the session is asked, signed
   // in or not: it names its host in its path, so a session must not be a way to read it here.
   HOSTED_LIVE_SEGMENT,
 ];
@@ -412,7 +399,7 @@ export async function middleware(
     return res;
   };
 
-  // The cached article's own path, asked for on a host that is not a customer's. It is a rewrite's
+  // A cached answer's own path, asked for on a host that is not a customer's. It is a rewrite's
   // destination and never an address: it names its host, so no other host may read it.
   if (pathname.split("/")[1] === HOSTED_LIVE_SEGMENT) {
     return sealed(new NextResponse(null, { status: 404 }));

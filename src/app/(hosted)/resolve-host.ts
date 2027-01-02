@@ -47,11 +47,11 @@ export function unavailableResponse(): Response {
  * `resolveHost` folds the app host into `unknown` along with every
  * stranger, which is the right answer for a *page*: no ReachKit surface is
  * ever served from the hosted disposition. It is not the right answer for
- * `/robots.txt` and `/sitemap.xml`, which BUILD §3 lists among the public
- * routes and which the app host must now answer with its own documents.
+ * `/robots.txt`, which BUILD §3 lists among the public routes and which
+ * the app host must answer with its own document.
  * So the distinction `resolveHost` deliberately does not draw is drawn here.
  *
- * An unbound origin matches nothing: the two documents stay 404 rather than being served on every host at once.
+ * An unbound origin matches nothing: the document stays 404 rather than being served on every host at once.
  */
 export function isAppHost(host: string): boolean {
   const name = normaliseHost(host);
@@ -77,7 +77,7 @@ function goneFor(because: "retention_elapsed" | "account_deleted", siteId: strin
  * What this Host is, to us.
  *
  * One embedded read of the stored host, its site, owner and addresses, then the lifecycle question
- * on it. Nothing here is cached: the article route caches the answer it draws from this under the
+ * on it. Nothing here is cached: a route under `hosted-live` caches the answer it draws from this under the
  * host's and site's tags, which every writer of an ending clears, so a takedown is immediate.
  */
 export async function resolveHost(host: string): Promise<HostDisposition> {

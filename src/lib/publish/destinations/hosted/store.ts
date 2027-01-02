@@ -234,33 +234,25 @@ function offerOf(market: unknown): HostedIdentity["offer"] {
 
 /** The site's identity: three profile columns and one line, the site's own first claim where it
  * speaks as the business, else what its market says it sells. Never the job, which speaks of the
- * buyer, nor a setup answer (SPEC §7), which is a note for the writer. A failed read draws the
- * domain and a tile, never taking the page down. */
+ * buyer, nor a setup answer (SPEC §7), which is a note for the writer. A failed read
+ * throws, since what is drawn from it is cached. */
 export async function hostedIdentity(a: { siteId: string; domain: string; host?: string }): Promise<HostedIdentity> {
   // Served on the domain itself, it is the business's own homepage, and nothing of it is read back.
   if (a.host === a.domain) return (await import("./home")).homeIdentity(a);
-  const fallback: HostedIdentity = { name: a.domain, logoType: null, line: null };
-  try {
-    const { readBusinessEdits } = await import("@/lib/site-profile/business/edits");
-    const [profile, site, edits, mainSite] = await Promise.all([
-      dbAdmin()
-        .from("site_profiles")
-        .select("domain, site_name, home_title:inventory->0->>title, logo_type, claims")
-        .eq("domain", a.domain)
-        .limit(1),
-      dbAdmin().from("sites").select("market").eq("id", a.siteId).limit(1),
-      readBusinessEdits(a.siteId).catch(() => null),
-      // Its own read, so a schema without the column leaves the identity standing.
-      Promise.resolve(
-        dbAdmin().from("site_profiles").select("main_site").eq("domain", a.domain).limit(1)
-      )
-        .then((read) => (read.error === null ? mainSiteOf(read.data?.[0]?.main_site ?? null) : null))
-        .catch(() => null),
-    ]);
-    return identityOfRows({ domain: a.domain, own: edits?.own.name, profile: profile.data?.[0], market: site.data?.[0]?.market, removedClaims: edits === null ? null : (edits.removed.claims ?? []), mainSite });
-  } catch {
-    return fallback;
-  }
+  const { readBusinessEdits } = await import("@/lib/site-profile/business/edits");
+  const [profile, site, edits] = await Promise.all([
+    dbAdmin()
+      .from("site_profiles")
+      .select("domain, site_name, home_title:inventory->0->>title, logo_type, claims, main_site")
+      .eq("domain", a.domain)
+      .limit(1),
+    dbAdmin().from("sites").select("market").eq("id", a.siteId).limit(1),
+    readBusinessEdits(a.siteId),
+  ]);
+  const error = profile.error ?? site.error;
+  if (error) throw new Error(`hosted identity of ${a.siteId}: ${error.message}`);
+  const row = profile.data?.[0];
+  return identityOfRows({ domain: a.domain, own: edits.own.name, profile: row, market: site.data?.[0]?.market, removedClaims: edits.removed.claims ?? [], mainSite: mainSiteOf(row?.main_site ?? null) });
 }
 
 /** The identity off its stored rows, pure, so the scorecard (`scripts/panel/score.ts`) draws the page the host does. */
@@ -410,9 +402,10 @@ export async function siteForDraft(draftId: string): Promise<Pick<HostedSite, "s
   return host === null ? null : { siteId: draft.site_id, host: host.hostname };
 }
 
-/** The index's `google-site-verification` token, public by design; `null` for one never issued. */
+/** The index's `google-site-verification` token, public by design; `null` for one never issued. A failed read throws. */
 export async function searchVerificationOfSite(siteId: string): Promise<string | null> {
-  const { data } = await readLiveDestinations(siteId);
+  const { data, error } = await readLiveDestinations(siteId);
+  if (error !== null) throw new Error(`search verification of ${siteId}: ${error.message}`);
   const token = data?.find((row) => row.kind === "hosted")?.search_verification?.google?.token;
   return typeof token === "string" && token !== "" ? token : null;
 }

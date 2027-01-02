@@ -1,7 +1,6 @@
-// The root layout of the uncached hosted route: the index and the 404 of a path that cannot name a
-// page. It reads the host the request arrived on, as the page beneath it does, and draws the hosted
-// document in that site's language. What the document holds is `../document.tsx`. The index is
-// served here, so the Search Console meta tag is printed here.
+// The root layout of the uncached hosted route: a search of the index, the root as Google's verifier
+// reads it, and the 404 of a path that cannot name a page. It reads the host the request arrived
+// on, as the page beneath it does, and draws the hosted document in that site's language. What the document holds is `../document.tsx`.
 import type React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";

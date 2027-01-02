@@ -36,7 +36,7 @@ async function visit(path: string): Promise<{ status: number; headers: Record<st
   });
 }
 
-describe("issue 1242 — a hosted article address is cached, and the index is not", () => {
+describe("a hosted host's addresses are cached, and a search is not", () => {
   it(
     "the article's second answer is a cache hit a CDN may keep for an hour",
     async () => {
@@ -61,9 +61,14 @@ describe("issue 1242 — a hosted article address is cached, and the index is no
   );
 
   it(
-    "the index is rendered for each request, and an address with no page is a cached 404",
+    "the index, its documents and its pictures are kept as the article is, a search is rendered for each request, and an address with no page is a cached 404",
     async () => {
-      const index = await visit("/");
+      for (const path of ["/", "/sitemap.xml", "/icon.img", "/share.img?shape=1x1"]) {
+        await visit(path);
+        const again = await visit(path);
+        expect([again.status, again.headers["cache-control"], again.headers["x-nextjs-cache"]], path).toEqual([200, "s-maxage=3600", "HIT"]);
+      }
+      const index = await visit("/?q=page");
       expect(index.headers["cache-control"]).toContain("no-store");
       const missing = await visit("/never-published");
       expect(missing.status).toBe(404);

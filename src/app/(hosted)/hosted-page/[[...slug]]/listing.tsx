@@ -56,13 +56,6 @@ export const INDEX_PAGE_SIZE = 12;
 /** How many of page 1's twelve the unfiltered index features above the grid. */
 const FEATURED = 3;
 
-/** The page number as the address carries it: the first `page`, a whole number from 1. Anything
- * else is the first page. A number past the last page is kept, so the route can answer it 404. */
-export function pageOf(raw: string | string[] | undefined): number {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return value !== undefined && /^[1-9]\d*$/.test(value) ? Number(value) : 1;
-}
-
 /** How many pages one search of the index runs to, twelve a page. Never fewer than when the newest led page 1 alone,
  *  so no `?page=` that answered before answers 404 now. */
 export function indexPageCount(pages: readonly IndexedPage[], query: string): number {
@@ -294,7 +287,7 @@ export function HostedIndex({
   business,
   canonical,
   pages,
-  query,
+  query = "",
   page,
 }: {
   business: HostedBusiness;
@@ -302,7 +295,7 @@ export function HostedIndex({
   canonical: string;
   /** Every live page, newest first; the shown cards with their bodies. */
   pages: readonly IndexedPage[];
-  query: string;
+  query?: string;
   /** The page of the list asked for, from 1. */
   page: number;
 }): React.JSX.Element {

@@ -8,7 +8,7 @@
  */
 export { writePageDate as writeDate } from "@/lib/publish/render/byline";
 
-/** The feed, on the customer's own host (`../rss.xml`). */
+/** The feed, on the customer's own host (`hosted-live/…/rss.xml`). */
 export const FEED_PATH = "/rss.xml";
 
 /** The index's own address for one page of one search, under `root`, which
