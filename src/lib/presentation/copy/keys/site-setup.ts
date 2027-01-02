@@ -31,7 +31,7 @@ export const SITE_SETUP_COPY = Object.freeze({
   "setup.owner.phone": "Phone number",
   "setup.owner.private": "We don’t show these on your website. We delete the street and phone number here once the name is registered.",
   "setup.owner.public": "Some registries show the owner’s name and address in their public register.",
-  "setup.owner.email": "The registry sends a mail to {email}. You confirm it there.",
+  "setup.owner.email": "The company that registers names then sends a mail to {email}. Press the link in it, or your website goes offline.",
   "setup.owner.check": "We register {name} when you save. It can’t be undone.",
   "setup.owner.terms": "By saving, you accept the [terms for web addresses](https://vercel.com/legal/domain-name-registration-and-services-terms) and the [registrar’s agreement](https://vercel.com/legal/notices-and-license-information), and confirm you may give us these details.",
   "setup.owner.action": "Save and Register My Name",
@@ -64,6 +64,14 @@ export const SITE_SETUP_COPY = Object.freeze({
   "overview.site.pages.line": "They go live after your homepage. You can edit or stop each one.",
   "overview.site.help": "Something not right? Write to {address}.",
   "overview.site.action": "Go to Overview",
+
+  "overview.confirm.title": "Confirm Your Email for {name}",
+  "overview.confirm.line": "The company that registers names sent a mail to {email}. Press the link in it by {date}.",
+  "overview.confirm.missing": "Can’t find it, or wrong address? Write to {address}, and we have it sent again.",
+  "overview.confirm.pressed": "Already pressed it? We check once a day, and this goes away by itself.",
+  "overview.hold.missing": "Can’t find it? Write to {address}, and we have it sent again.",
+  "overview.hold.confirmed": "Your email is confirmed now. Your website comes back by itself.",
+  "overview.hold.pages": "New pages wait until your website is back.",
 
   "overview.site.unfinished.title": "Finish Setting Up Your Website",
   "overview.site.unfinished.line": "We can’t register {name} until you tell us who should own it.",

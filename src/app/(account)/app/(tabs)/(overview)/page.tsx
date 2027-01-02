@@ -36,7 +36,8 @@ import { HEAD, OVERVIEW, REGION } from "../../_overview/frame";
 import { TilesSkeleton } from "../../_overview/skeletons";
 import { requireSetUpAccount } from "../../_session/account";
 import { spare } from "../../_session/demo";
-import { nameStands } from "@/lib/account/billing";
+import { nameStands, nameToConfirm } from "@/lib/account/billing";
+import { ConfirmName } from "../../../_site/ConfirmName";
 import { SiteProgress } from "../../../_site/SiteProgress";
 import { hostedHostFor } from "@/lib/publish/destinations/store";
 
@@ -90,9 +91,12 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
 
   // Until its homepage is live the screen says how far it is, and asks for what only the customer can give.
   const { userId, siteId, homepage } = await requireSetUpAccount();
+  const toConfirm = homepage === undefined ? null : await nameToConfirm(userId).catch(spare(null));
+  const confirmName = toConfirm === null ? null : <ConfirmName ask={toConfirm} />;
   if (homepage !== undefined && (await hostedHostFor(siteId))?.state !== "live") {
     return (
       <div className={OVERVIEW} data-testid="overview">
+        {confirmName}
         <SiteProgress stand={await nameStands(userId)} />
         {overview.waitingPage === null ? null : <WaitingPageCard page={overview.waitingPage} timeZone={timeZone} now={overview.today} />}
       </div>
@@ -162,6 +166,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
 
   return (
     <div className={OVERVIEW} data-testid="overview">
+      {confirmName}
       <div className={HEAD}>
         {steps}
         <ReleaseNoticeLine noticeKey={notice} saved={notice === MARKET_TOO_SMALL ? await readSavedChange().catch(spare(null)) : null} due={formatDate(nextDueOn, timeZone)} />

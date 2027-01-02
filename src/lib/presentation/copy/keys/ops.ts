@@ -32,6 +32,7 @@ export const OPS_COPY = Object.freeze({
   "mail.ops.incident.name-order.payment": "The payment for this name was refunded or disputed, or the account was deleted, so ReachKit buys nothing more for it and gives nothing more back. Check in Stripe whether the customer is still owed anything.",
   "mail.ops.incident.name-order.day-limit": "Today's limit of names is used up, so this one waits until tomorrow. Nothing is lost, and nothing is needed from you unless the customer asks.",
   "mail.ops.incident.name-order.site": "This name is bought, but it could not be put on the customer's site. Check whether the site already has another name, then send `name` with the right one.",
+  "mail.ops.incident.name-order.unconfirmed": "The email address of this name's owner is still not confirmed, or the name is still switched off after it was. An unconfirmed name goes offline 15 days after we bought it, and the website with it. Call the customer. In Vercel, under Domains, you can send the registrar's mail again or correct the address. You are told every day until the name works. The steps: https://vercel.com/docs/domains/troubleshooting#pending-verification",
   "mail.ops.incident.fact.name": "Name",
   "mail.ops.incident.fact.expires": "Expires",
   "mail.ops.incident.subject.vendor-credit": "Our credit ran out: top it up",

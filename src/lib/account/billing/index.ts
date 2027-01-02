@@ -30,6 +30,7 @@ export { endSubscriptionNow, onRefundOrDispute, type EndSubscriptionNow } from "
 export { applyPaidRestart, restartFromCheckout, startAgain, type RestartOutcome, type StartAgain } from "./restart";
 export { anotherName, nameAllBack, nameBoughtByHand, nameChosen, nameOf, namePaid, nameShown, namesOwed, settleName, type NameShown } from "./name-order";
 export { askForOwner, nameLost, nameStands, ownerSaved, ownersMissing, type NameStand } from "./name-owner";
+export { checkConfirmation, confirmationsOpen, nameToConfirm, type NameToConfirm } from "./name-confirm";
 export { keepName, namesDue, nameYearEuros } from "./name-year";
 export { endedUnpaid, planOf, planOfUser, type PlanPrice } from "./plan-price";
 export {

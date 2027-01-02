@@ -723,6 +723,9 @@ export type Database = {
         Row: {
           all_back_at: string | null
           chosen_at: string
+          confirm_by: string | null
+          confirm_email: string | null
+          confirmed_at: string | null
           details_at: string | null
           email: string
           failed_at: string | null
@@ -734,6 +737,7 @@ export type Database = {
           lost_mails: number
           name: string
           next_usd: number
+          offline_at: string | null
           order_id: string | null
           ordered_at: string | null
           paid_at: string | null
@@ -751,6 +755,9 @@ export type Database = {
         Insert: {
           all_back_at?: string | null
           chosen_at?: string
+          confirm_by?: string | null
+          confirm_email?: string | null
+          confirmed_at?: string | null
           details_at?: string | null
           email: string
           failed_at?: string | null
@@ -762,6 +769,7 @@ export type Database = {
           lost_mails?: number
           name: string
           next_usd: number
+          offline_at?: string | null
           order_id?: string | null
           ordered_at?: string | null
           paid_at?: string | null
@@ -779,6 +787,9 @@ export type Database = {
         Update: {
           all_back_at?: string | null
           chosen_at?: string
+          confirm_by?: string | null
+          confirm_email?: string | null
+          confirmed_at?: string | null
           details_at?: string | null
           email?: string
           failed_at?: string | null
@@ -790,6 +801,7 @@ export type Database = {
           lost_mails?: number
           name?: string
           next_usd?: number
+          offline_at?: string | null
           order_id?: string | null
           ordered_at?: string | null
           paid_at?: string | null

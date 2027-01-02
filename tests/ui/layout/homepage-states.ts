@@ -117,6 +117,8 @@ export const HOMEPAGE_STATES = [
   state("everything back not asked", "/app", { [FAILED]: 1, [`${CARD} dialog[open]`]: 0 }, { press: back(false, FAILED) }),
   state("name paid back", "/app", { [byTestId("overview-site-back")]: 1 }, order("all_back_at = now()")),
   state("name registered", "/app", { [byTestId("overview-site-waiting")]: 1 }, order("state = 'registered', registered_at = now(), registrant = null, all_back_at = null")),
+  state("name to confirm", "/app", { [byTestId("overview-name-open")]: 1 }, order(`confirm_email = '${OWNER.email}', confirm_by = now() + interval '12 days'`)),
+  state("name switched off", "/app", { [byTestId("overview-name-offline")]: 1 }, order("confirm_by = now() - interval '1 day', offline_at = now()")),
   state("homepage before its name", "/app/business", { [byTestId("business-homepage")]: 1, [byTestId("business-home-name")]: 0 }),
   state("homepage preview", "/setup/preview", { h1: 1, "#offers": 1, "#asks": 1, "#reach-heading": 1 }, { before: () => void named() }),
   state("homepage named", "/app/settings/pages", { [byTestId("setting-destinations-change")]: 0 }),
