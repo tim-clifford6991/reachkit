@@ -49,7 +49,7 @@ import { generateDraft, targetSearches } from "./pipeline";
 import { pageAdds } from "./pipeline/adds";
 import { readPage } from "./pipeline/read-page";
 import { buildPack, readPack, type ContextPack, type PackMeasurements } from "./pipeline/pack";
-import { ownSpelled } from "./rules/brand";
+import { ownSpelled } from "./rules/own-name";
 import { researchedAs } from "./standard";
 import type { MarketResearch } from "./pipeline/research";
 import { localDay, siteZone } from "@/lib/scan/weekly/week";

@@ -2,7 +2,7 @@
 // planned with; a row with none, or whose title states a figure no source holds, takes its search (`../rules/title.ts`).
 import { SHAPES } from "@/lib/locale/language";
 import { brandOf } from "@/lib/market/questions/select";
-import { ownSpelled } from "../rules/brand";
+import { ownSpelled } from "../rules/own-name";
 import { namedRivals } from "../rules/rivals";
 import { figuresOf as figuresIn } from "../rules/figures";
 import { figuresHeld, figureUnowned, names, undated, withoutSerials, type TitleRuleInputs } from "../rules/title";

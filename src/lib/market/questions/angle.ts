@@ -2,7 +2,7 @@
 // proposes an angle in one of five patterns; code keeps the one with the fewest faults that
 // promises most of what the top results miss. Only a name no source holds
 // excludes one. The week's judgement and the hot-topic lane both call `pickAngle`.
-import { ownSpelled } from "@/lib/generate/rules/brand";
+import { ownSpelled } from "@/lib/generate/rules/own-name";
 import { carriesAsk, names, plannedTitleFaults, undated } from "@/lib/generate/rules/title";
 import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
