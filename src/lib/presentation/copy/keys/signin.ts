@@ -12,6 +12,8 @@ export const SIGNIN_COPY = Object.freeze({
   "signin.checkout_return": "If you paid, we email you a sign-in link after the payment. Please don’t pay again.",
   // A return whose account is open but could not be signed in: the payment is known to have gone through.
   "signin.checkout_paid": "Your payment went through and your account is ready.",
+  // The same where a website's name was bought too.
+  "signin.checkout_paid.site": "Open the mail we just sent you. We buy your name after one more step.",
   "signin.field.label": "Your email",
   "signin.field.placeholder": "you@example.com",
   "signin.submit.label": "Send My Sign-In Link",

@@ -103,6 +103,7 @@ const PURGE_ORDER: readonly {
   { table: "offer_spots", column: "user_id", from: "userIds" },
   // The name chosen for a business with no website, and who it was to be registered to.
   { table: "name_orders", column: "user_id", from: "userIds" },
+  { table: "site_starts", column: "user_id", from: "userIds" },
   // The live sign-in link, sealed; it refers to `users` with no cascade.
   { table: "signin_links", column: "user_id", from: "userIds" },
   // The sign-in address it was reached at: the account, then the Supabase Auth user whose id it is

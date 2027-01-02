@@ -12,6 +12,7 @@ export function signInWords() {
     linkOpen: copy("signin.link_open"),
     checkoutReturn: copy("signin.checkout_return"),
     checkoutPaid: copy("signin.checkout_paid"),
+    checkoutPaidSite: copy("signin.checkout_paid.site"),
     fieldLabel: copy("signin.field.label"),
     placeholder: copy("signin.field.placeholder"),
     submit: copy("signin.submit.label"),

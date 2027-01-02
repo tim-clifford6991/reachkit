@@ -551,13 +551,13 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
     // Single use: the second arrival is a dead link, and a dead link says
     // only that it is dead (REQ-098 c7).
     const second = await followTheLink(link);
-    expect(second.headers.get("location")).toBe(`https://app.example.com${checkoutSignInPath(true)}`);
+    expect(second.headers.get("location")).toBe(`https://app.example.com${checkoutSignInPath("paid")}`);
     expect(second.cookies.get(FAKE_AUTH_COOKIE)).toBeUndefined();
     // A token nobody ever issued lands in exactly the same place.
     const invented = new URL(link);
     invented.searchParams.set("token_hash", "not-a-token-anyone-issued");
     const inventedArrival = await followTheLink(invented);
-    expect(inventedArrival.headers.get("location")).toBe(`https://app.example.com${checkoutSignInPath(true)}`);
+    expect(inventedArrival.headers.get("location")).toBe(`https://app.example.com${checkoutSignInPath("paid")}`);
 
     // And the founder who has signed in once goes into the product next
     // time, not back to setup (REQ-024 c4/c5).

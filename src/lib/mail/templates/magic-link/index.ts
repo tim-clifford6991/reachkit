@@ -110,21 +110,23 @@ export function paidOpening(place: number | null): MailBlock[] {
 }
 
 /** The plan, and the price as Stripe holds it; an unread price is left out, never guessed. */
-function planRows(plan: PlanPrice | null): FactRow[] {
+function planRows(plan: PlanPrice | null, name: { name: string; first: number } | null): FactRow[] {
   const rows: FactRow[] = [{ label: "settings.billing.plan", value: copy("plan.single", { weekPages: WEEK_PLAN.days }) }];
-  if (plan === null) return rows;
+  const named: FactRow[] = name === null ? [] : [{ label: "settings.billing.name", value: copy("settings.billing.name.first", { name: name.name, first: euros(name.first * 100) }) }];
+  if (plan === null) return [...rows, ...named];
   const price = euros(plan.cents);
   const value = plan.launch ? copy("offer.setup.place.line", { price }) : `${price} ${copy("price.interval")}`;
   return [
     ...rows,
     { label: "mail.paid.fact.price", value },
     ...(plan.siteCents === undefined ? [] : [{ label: "settings.billing.site", value: `${copy("plan.site")}, ${euros(plan.siteCents)} ${copy("price.interval")}` } as const]),
+    ...named,
   ];
 }
 
 /** The same mail after a payment: it leads with the payment, since that is what the buyer is waiting to hear. `pageFirst`: bought from their free page. */
-export function buildPaidMagicLink(a: { href: string; address: string; place: number | null; plan: PlanPrice | null; pageFirst: boolean }): AccountMail {
-  const site = a.plan?.siteCents !== undefined;
+export function buildPaidMagicLink(a: { href: string; address: string; place: number | null; plan: PlanPrice | null; name?: { name: string; first: number } | null; pageFirst: boolean }): AccountMail {
+  const name = a.name ?? null, site = name !== null || a.plan?.siteCents !== undefined;
   return {
     subject: PAID_SUBJECT,
     preheader: site ? PAID_SITE_PREHEADER : PAID_PREHEADER,
@@ -134,7 +136,7 @@ export function buildPaidMagicLink(a: { href: string; address: string; place: nu
       { block: "paragraph", text: PAID_RECEIVED },
       { block: "paragraph", text: site ? PAID_SITE_LINE : PAID_LINE },
       ...(a.pageFirst ? [{ block: "paragraph", text: PAID_PAGE_FIRST } as const] : []),
-      { block: "facts", items: planRows(a.plan), face: "body" },
+      { block: "facts", items: planRows(a.plan, name), face: "body" },
       { block: "paragraph", text: PAID_BODY },
       ...signInAction(PAID_ACTION, a.href),
       { block: "facts", items: [{ label: FACT_FOR, value: a.address }] },

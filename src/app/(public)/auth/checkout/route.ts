@@ -39,7 +39,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   });
 
   if (!entered.ok) {
-    return NextResponse.redirect(new URL(checkoutSignInPath(entered.because === "no_session"), request.url));
+    return NextResponse.redirect(new URL(checkoutSignInPath(entered.because !== "no_session" ? "checkout" : entered.named === true ? "paid-site" : "paid"), request.url));
   }
 
   const response = NextResponse.redirect(new URL(SETUP_PATH, request.url));

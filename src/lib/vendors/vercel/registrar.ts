@@ -41,15 +41,24 @@ export interface NameOffer {
   readonly nextUsd: number;
 }
 
-/** What a new name costs for one year, or `null` where it is taken, premium, sold by more years, or Vercel could not tell. Buys nothing. */
-export async function nameOffer(name: string): Promise<NameOffer | null> {
-  const { results } = (await read("/v1/registrar/domains/search", { domains: [name] })) as {
+/** Each name's price for one year, in one search. `taken` is also Vercel's answer where it could not tell; `dear` is a premium name, or one not sold by the single year. Buys nothing. */
+export async function nameOffers(names: readonly string[]): Promise<ReadonlyMap<string, NameOffer | "taken" | "dear">> {
+  const { results } = (await read("/v1/registrar/domains/search", { domains: names })) as {
     results: { domain: string; available: boolean; years?: number; price?: number; renewalPrice?: number; premium?: boolean }[];
   };
-  const found = results.find((each) => each.domain === name);
-  if (found?.available !== true || found.premium !== false || found.years !== 1) return null;
-  const usd = Number(found.price), nextUsd = Number(found.renewalPrice);
-  return usd > 0 && nextUsd > 0 ? { usd, nextUsd } : null;
+  return new Map(
+    results.map((found) => {
+      if (found.available !== true) return [found.domain, "taken"] as const;
+      const usd = Number(found.price), nextUsd = Number(found.renewalPrice);
+      return [found.domain, found.premium === false && found.years === 1 && usd > 0 && nextUsd > 0 ? { usd, nextUsd } : "dear"] as const;
+    })
+  );
+}
+
+/** What a new name costs for one year, or `null` where it cannot be had. */
+export async function nameOffer(name: string): Promise<NameOffer | null> {
+  const offer = (await nameOffers([name])).get(name);
+  return typeof offer === "object" ? offer : null;
 }
 
 /** Whether the name's ending wants more than `Registrant` holds: Vercel lists an ending's own fields, and none for most. */

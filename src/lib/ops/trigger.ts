@@ -1,16 +1,17 @@
-// The box's one way to add or forget a test site, start a test write for a named test site or the owner's, say a build failed twice, open the checkout of a business with no website or take it one step on, clear reports after a hand edit, or delete what one person gave the free page: its own secret, the owner's daily caps, and a payload no caller composes.
+// The box's one way to add or forget a test site, start a test write for a named test site or the owner's, say a build failed twice, start the website of a business that has none or take it one step on, clear reports after a hand edit, or delete what one person gave the free page: its own secret, the owner's daily caps, and a payload no caller composes.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { BOX_TRIGGER_CAP, BOX_TRIGGER_QUIET } from "@/lib/config/constants";
+import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
+import { localeOf } from "@/lib/locale/locales";
 import { tellOwner } from "@/lib/mail/ops/incident";
 import { parseDomain } from "@/lib/scan/domain";
 import { invalidateReport } from "@/lib/scan/report-cache";
 import { addDays, localDay, siteZone } from "@/lib/scan/weekly/week";
 import { claimBoxTrigger, opsEvents, writeOpsEvents } from "./events";
 import { HomepageBody, homepageStep } from "./homepage";
-import { SiteCheckoutBody, siteCheckout } from "./site-checkout";
 import { addTestSite, boxMayRun, ForgetBody, forgetTestSite, SiteBody } from "./test-site";
 
 const CLAIM = "box_trigger";
@@ -21,7 +22,7 @@ const Body = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("revalidate"), domains: z.array(z.string().min(1)).min(1).max(50) }),
   z.strictObject({ kind: z.literal("build_failed"), sha: z.string().regex(/^[0-9a-f]{40}$/) }),
   z.strictObject({ kind: z.literal("forget_person"), email: z.email(), confirm: z.boolean().optional() }),
-  SiteCheckoutBody,
+  z.strictObject({ kind: z.literal("checkout"), email: z.email(), business: z.string().trim().min(1).max(120), country: z.string(), language: z.string(), place: z.string().trim().max(120).optional() }),
   SiteBody,
   ForgetBody,
   HomepageBody,
@@ -70,7 +71,7 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   // Before the switch and the window: a person's request spends and sends nothing. Counts only, so no address reaches the digest.
   if (body.kind === "forget_person") return forgetOnRequest(body, now);
   // Before the switch and the window: it sends nothing and charges nothing, and the customer is on the call.
-  if (body.kind === "checkout") return siteCheckout(body);
+  if (body.kind === "checkout") return startSite(body);
   if (killSwitchEngaged()) return { status: 423, body: { error: "kill_switch" } };
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
   if (minute >= BOX_TRIGGER_QUIET.from && minute < BOX_TRIGGER_QUIET.until) return { status: 409, body: { error: "quiet_window" } };
@@ -111,6 +112,17 @@ async function forgetOnRequest(body: { email: string; confirm?: boolean | undefi
   const found = await (await import("@/lib/free-page/forget")).forgetPerson({ email: body.email, confirm, now });
   const refused = confirm && found.checkoutUntil !== null;
   return { status: refused ? 409 : 200, body: { kind: "forget_person", ...(refused ? { error: "checkout_open" } : {}), ...found } };
+}
+
+/** The link of a website we start for a business on a call: they choose the name and pay on the same screens as anyone. */
+async function startSite(body: { email: string; business: string; country: string; language: string; place?: string | undefined }): Promise<Answer> {
+  const locale = localeOf(body.country, body.language);
+  if (locale === null) return { status: 400, body: { error: "bad_body" } };
+  const { openStart, siteRefusal, startPath } = await import("@/lib/site-start");
+  const error = await siteRefusal(body.email);
+  if (error !== null) return { status: error === "unavailable" ? 503 : 409, body: { kind: body.kind, error } };
+  const id = await openStart({ email: body.email, business: body.business, locale, place: body.place ?? null });
+  return { status: 200, body: { kind: body.kind, url: new URL(startPath(id), env.NEXT_PUBLIC_APP_URL).toString() } };
 }
 
 /** Clears each named report and the listing after an edit made outside the app; one claimed row, no cap, no send. */

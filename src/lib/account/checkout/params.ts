@@ -13,10 +13,11 @@
 // **Frozen, and asserted key by key.** `tests/account/checkout/params.test.ts`
 // asserts the object has exactly these keys, so a field added here fails
 // until somebody says what it asks the buyer for.
-import { LAUNCH_COUPON_ID, PRICE_CURRENCY, PRICE_INTERVAL, SITE_PRICE_EUR_CENTS } from "@/lib/config/constants";
+import { LAUNCH_COUPON_ID, PRICE_CURRENCY, PRICE_INTERVAL, SITE_PRICE_EUR_CENTS, SITE_START } from "@/lib/config/constants";
 import { euros, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
 import { copy } from "@/lib/presentation/copy";
 import { stripeValues, type StripeMode } from "../stripe/client";
+import type { SoldName } from "./origin";
 
 /** Marks the site's line on Stripe's product, so it is known from the plan's whatever either costs later. */
 export const SITE_LINE = Object.freeze({ line: "site" } as const);
@@ -34,12 +35,29 @@ const siteLine = () =>
     quantity: 1,
   }) as const;
 
+/** The name's first year, paid once: no `recurring`, so the subscription never bills it again. */
+const nameLine = ({ name, first, later }: SoldName) =>
+  ({
+    price_data: {
+      currency: PRICE_CURRENCY,
+      unit_amount: first * 100,
+      tax_behavior: "inclusive",
+      product_data: { name: copy("offer.site.name.product", { name }), description: copy("offer.site.name.later", { later: euros(later * 100) }), metadata: { line: "name" } },
+    },
+    quantity: 1,
+  }) as const;
+
+/** What a checkout sells beside the pages: nothing, the site alone for one who starts again, or the site with its name. */
+type WithSite = boolean | SoldName;
+
 type PlanLine = { readonly price: string; readonly quantity: 1 };
 
 export interface CheckoutParams {
   readonly mode: "subscription";
-  /** The pages plan alone on every public checkout. */
-  readonly line_items: readonly [PlanLine] | readonly [PlanLine, ReturnType<typeof siteLine>];
+  /** The pages plan alone for a business that has a website. */
+  readonly line_items: readonly [PlanLine] | readonly [PlanLine, ReturnType<typeof siteLine>] | readonly [PlanLine, ReturnType<typeof siteLine>, ReturnType<typeof nameLine>];
+  /** Only where a name is sold: its price is asked again after this, in Stripe's seconds. */
+  readonly expires_at?: number;
   /** Stripe asks for an address only where the payment method needs one. */
   readonly billing_address_collection: "auto";
   readonly tax_id_collection: { readonly enabled: false };
@@ -58,22 +76,26 @@ export interface CheckoutParams {
 }
 
 /** The buyer's own page where one is written, then the launch's price, lock and deadline first, which Stripe's page cannot show; a restart carries no guarantee, which covers a first payment only. Stripe renders `**` as bold. */
-function submitMessage(at: Date, restart: boolean, page: string | null, site: boolean): string {
+function submitMessage(at: Date, restart: boolean, page: string | null, site: WithSite): string {
   const s = offerSlots(at);
   const first = page === null ? "" : `${copy("flow.stripe", { title: page })} `;
-  const close = restart ? copy("offer.restart.note") : `**${copy("offer.guarantee.title", s)}.** ${copy("offer.guarantee.how")}`;
+  const close = restart ? copy("offer.restart.note") : `**${copy("offer.guarantee.title", s)}.** ${copy(site === false ? "offer.guarantee.how" : "offer.site.guarantee")}`;
   // The card is saved here, so this is where they agree to the name's own yearly charge on it.
-  if (site) return `**${copy("offer.site.lines", { price: priceAt(at), sitePrice: euros(SITE_PRICE_EUR_CENTS) })}** ${close} ${copy("offer.site.name")}`;
+  if (site !== false) {
+    const name = typeof site === "object" ? `${copy("offer.site.name", { first: euros(site.first * 100), later: euros(site.later * 100) })} ${copy("offer.site.name.years")} ${copy("offer.site.name.refund")}` : copy("offer.site.name.years");
+    return `**${copy("offer.site.lines", { price: priceAt(at), sitePrice: euros(SITE_PRICE_EUR_CENTS) })}** ${close} ${name}`;
+  }
   return phaseAt(at).phase === "launch" ? `${first}**${copy("offer.banner.price", s)}** ${copy("offer.locked.ends", s)} ${close}` : `${first}${close}`;
 }
 
 /** Built once per call rather than at module load: the Price binding is read
  *  when checkout runs, and the discount chosen by `at`, the moment checkout starts. */
-export function checkoutParams(at: Date, restart = false, stripeMode: StripeMode = "main", page: string | null = null, site = false): CheckoutParams {
+export function checkoutParams(at: Date, restart = false, stripeMode: StripeMode = "main", page: string | null = null, site: WithSite = false): CheckoutParams {
   const plan = Object.freeze({ price: stripeValues(stripeMode).listPrice, quantity: 1 as const });
   return Object.freeze({
     mode: "subscription",
-    line_items: site ? Object.freeze([plan, siteLine()] as const) : Object.freeze([plan] as const),
+    line_items: site === false ? Object.freeze([plan] as const) : typeof site === "object" ? Object.freeze([plan, siteLine(), nameLine(site)] as const) : Object.freeze([plan, siteLine()] as const),
+    ...(typeof site === "object" && { expires_at: Math.floor(at.getTime() / 1000) + SITE_START.checkoutMin * 60 }),
     ...(phaseAt(at).phase === "launch" && { discounts: Object.freeze([Object.freeze({ coupon: LAUNCH_COUPON_ID })] as const) }),
     billing_address_collection: "auto",
     tax_id_collection: Object.freeze({ enabled: false as const }),

@@ -12,6 +12,7 @@
 // (`chase.ts`) is what covers the gap.
 import type { StripeMode } from "../stripe/client";
 import { planOf } from "@/lib/account/billing";
+import type { SoldName } from "@/lib/account/checkout/origin";
 import { pageGoesFirst } from "@/lib/free-page/live";
 import { sendEmail } from "@/lib/mail/send";
 import { buildCameBack, buildMagicLink, buildPaidMagicLink, type CameBack } from "@/lib/mail/templates/magic-link";
@@ -28,7 +29,7 @@ export async function sendSignInLink(a: {
   /** Sent to a customer whose account a new payment brought back. */
   cameBack?: CameBack;
   /** Sent by a completed payment: it says so with the founding place and the plan, and opens setup. */
-  afterPayment?: { siteId: string | null; place: number | null; subscriptionId: string | null; mode: StripeMode };
+  afterPayment?: { siteId: string | null; place: number | null; subscriptionId: string | null; mode: StripeMode; name: SoldName | null };
 }): Promise<SignInMailOutcome> {
   const link = await issueLink({ userId: a.userId, to: a.email, purpose: "sign_in" });
   if (!link.issued) {
@@ -43,6 +44,7 @@ export async function sendSignInLink(a: {
         address: a.email,
         place: a.afterPayment.place,
         plan: await planOf(a.afterPayment.subscriptionId, a.afterPayment.mode),
+        name: a.afterPayment.name,
         // The way in never waits on a line about the page.
         pageFirst: await pageGoesFirst(a.afterPayment.siteId ?? "").catch(() => false),
       })

@@ -209,6 +209,7 @@ const nextConfig: NextConfig = {
       },
       // A tool's answer about a visitor's own page; the tool's plain address stays indexed.
       { source: "/tools/:tool", has: [{ type: "query" as const, key: "url" }], headers: [{ key: "X-Robots-Tag", value: NOINDEX }] },
+      { source: "/website-setup/:step", headers: [{ key: "X-Robots-Tag", value: NOINDEX }] },
       // A lead's free page: unlisted, its id the only way to it.
       { source: "/first-page", headers: [{ key: "X-Robots-Tag", value: NOINDEX }] },
       { source: "/first-page/:leadId", headers: [{ key: "X-Robots-Tag", value: NOINDEX }] },

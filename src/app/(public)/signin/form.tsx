@@ -94,7 +94,7 @@ function SignInScreen(props: ScreenProps & { arrival: SignInArrival | undefined 
 
   const deadLink = arrival === "expired";
   const fromCheckout = arrival === "checkout";
-  const fromPaid = arrival === "paid";
+  const fromPaid = arrival === "paid" || arrival === "paid-site";
   const afterPayment = fromCheckout || fromPaid;
   // The payment's own address, so a buyer who mistyped is not sent back to the offer; a full load, which empties the form.
   const askAgain = afterPayment ? `${SIGN_IN_PATH}/${arrival}` : SIGN_IN_PATH;
@@ -211,7 +211,7 @@ function SignInScreen(props: ScreenProps & { arrival: SignInArrival | undefined 
               {afterPayment ? (
                 <p className={`text-sm ${QUIET}`}>{fromPaid ? w.checkoutPaid : w.checkoutReturn}</p>
               ) : null}
-              <p className={LEAD}>{linkOpen ? w.linkOpen : w.body}</p>
+              <p className={LEAD}>{linkOpen ? w.linkOpen : arrival === "paid-site" ? w.checkoutPaidSite : w.body}</p>
               {askForLink(w.fieldLabel, w.submit)}
               {/* A visitor who never paid has no account: the way in is the free first page. A buyer back from checkout would read it as "pay again". */}
               {afterPayment ? null : (

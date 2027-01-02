@@ -144,6 +144,8 @@ export interface Forgotten {
   readonly deleted: boolean;
   readonly leads: number;
   readonly visits: number;
+  /** Websites started and never paid for. */
+  readonly starts: number;
   /** The leads an account came from, which go with the account. */
   readonly held: number;
   /** While a checkout may still become an account nothing is deleted: when to ask again. */
@@ -158,16 +160,18 @@ export async function forgetPerson(a: { email: string; confirm: boolean; now: Da
   const ends = [null, ...all].flatMap(checkouts).filter((each) => each.status !== "expired").map((each) => (each.status === "complete" ? each.createdAt + DAY_MS : each.endsAt)).filter((at) => at > a.now.getTime());
   const checkoutUntil = ends.length === 0 ? null : new Date(Math.max(...ends)).toISOString();
   const leads = (await withoutAccount(all)).map(going), visits = await visitsWith(leads, []);
+  const { dropStarts, unpaidStartsOf } = await import("@/lib/site-start"), starts = await unpaidStartsOf(email);
   const goes = a.confirm && checkoutUntil === null;
   let kept = 0;
   if (goes) {
     await emptyVisits(visits);
     await dropLeads(leads);
     await dropVisits(visits);
+    await dropStarts(starts);
     // The address of a deleted account, kept to invite it back.
     kept = read("forgetPerson", await dbAdmin().from("churned_contacts").delete().eq("email", email).select("email")).length;
   }
-  return { deleted: goes && leads.length + visits.go.length + kept > 0, leads: leads.length, visits: visits.go.length, held: all.length - leads.length, checkoutUntil };
+  return { deleted: goes && leads.length + visits.go.length + starts.length + kept > 0, leads: leads.length, visits: visits.go.length, starts: starts.length, held: all.length - leads.length, checkoutUntil };
 }
 
 export interface AccountPages {

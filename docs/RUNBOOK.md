@@ -101,9 +101,10 @@ Each setting is the owner's, in live and in test mode separately unless it says 
 - **The prices:** `unit_amount` 4900 for `STRIPE_PRICE_ID` and 7900 for `STRIPE_LIST_PRICE_ID` · `eur` · `month` · `tax_behavior inclusive`, the four fields
   `scripts/check-price.mjs` compares on every build. They are immutable on a Stripe price: a wrong
   one is fixed with a new price, never an edit.
-- **A business with no website.** Its checkout is ours alone to open: one box trigger call (§4), `{"kind":"checkout","email":"<theirs>"}`,
-  answers the address of Stripe's page, good for 24 hours. It sells the plan at the day's price and €29 a month for the site; the €29
-  needs no Price in Stripe. `already_paying` means that address has a running plan, `deleted` a deleted account, `has_website` an ended one that has its own. A name with a row in `name_orders` is bought by the app (§4). Until the checkout sells the name itself, charge it by hand: the saved
+- **A business with no website.** It starts at `/website-setup/start`, which nothing links to yet, or with one box trigger call (§4),
+  `{"kind":"checkout","email":"<theirs>","business":"<name>","country":"DE","language":"de","place":"<town>"}` (`place` may be left out), which
+  mails nothing and answers the link of their name screen, good for 30 days. There they choose the name and go on to Stripe, whose page closes after
+  an hour. It sells the plan at the day's price, €29 a month for the site, and the name's first year once; neither needs a Price in Stripe. `already_paying` means that address has a running plan, `deleted` a deleted account, `has_website` an ended one that has its own, `has_name` an ended one that holds a name. A name with a row in `name_orders` is bought by the app (§4). Only one agreed outside this checkout is charged by hand: the saved
   card twice the registry's yearly price, rounded up to a whole euro, as a **payment** on that customer, never an invoice: our webhook
   reads every invoice as the subscription's, save the yearly ones `name-years` makes for a renewal. A name charged by hand has no row, so buy it in Vercel as §4 says for a stuck one, only once the charge has succeeded.
 - **The four Stripe bindings move together.** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`,
@@ -224,7 +225,7 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `weekly/refresh` | cron `41 * * * *` | weekly scan per active site, gated on that site's local Monday. The tick's step is `due`; each due site is sent as `weekly/refresh/subject`, keyed `weekly:{site}:{week}:{hour}` (the tick's UTC hour, so a released week is taken again on the next tick), to its own run; an hour with no site due enters no step, (`weekly-refresh-subject`, bounded as the draft one), whose steps include up to three `late-answers-…` (free reads of queued answers, #1160), `search-…` and, last, `mail-owed-…`. The same tick sends each measured week with no Monday mail as its own run, keyed `monday-mail:{scan}:{hour}`, step `tell-…`; its `monday_mail` row in `ops_events` says where it stands | (stopped inside the run, not by the runner) |
 | `lead/nurture` | cron `26 * * * *` | retries the free first pages still owed, then advances sequences over `next_touch_at` | |
 | `account/maintenance` | cron `*/15 * * * *` | what falls due at any minute: sign-in chase, payment with no account, hosting-end notice, purge, setup reminder, stuck weekly scan, cancellation mail, owed mails, destination health, and a cached report at its price boundary. Step `due` asks for all of them; each with something due then runs in its own step (`purge`, `owed-mails`, …), retried alone. One step of the job at a time, across ticks | |
-| `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `google-access`, `job-days`, `page-html` (up to 96 batches, §8), `free-pages`, `name-years` (a customer's own name: auto-renew off, and the year charged, then renewed), `waiting-pages`, then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
+| `account/daily` | cron `10 0 * * *` | what falls due once a day, each in its own step, retried alone: `vendor-days`, `hashes`, `google-access`, `job-days`, `page-html` (up to 96 batches, §8), `free-pages`, `site-starts` (websites started and never paid for, after 30 days), `name-years` (a customer's own name: auto-renew off, and the year charged, then renewed), `waiting-pages`, then from 07:10 UTC `win-back` and `owner-digest`. The run waits between the two groups, so its `job_runs` row is written after 07:10 | |
 | `lead/first-page` | event `lead/first-page` | sent when a visitor asks for their free page: writes and mails that page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
 Two ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
@@ -317,8 +318,8 @@ with no mail to anyone and 0¢. After the shared refusals, before any write: no 
 account-maintenance tick finishes it.
 
 **Deleting one person's data on request.** `{"kind":"forget_person","email":"<address>"}` counts what the person gave the free
-page (`src/lib/free-page/forget.ts`) and deletes nothing: 200 `{leads, visits, held, checkoutUntil, deleted: false}`. The same call
-with `"confirm":true` deletes it for good: their requests, the websites and words entered, the pages nobody else's request reads, and
+page (`src/lib/free-page/forget.ts`) and deletes nothing: 200 `{leads, visits, starts, held, checkoutUntil, deleted: false}`. The same call
+with `"confirm":true` deletes it for good: their requests, the websites and words entered, the websites they started and never paid for (`starts`), the pages nobody else's request reads, and
 the address kept from a deleted account. `held` requests belong to an account and go when it is deleted. While a checkout of theirs
 is open, or was paid in the last day, `checkoutUntil` says when it is over, and a confirmed call deletes nothing: 409 `checkout_open`;
 repeat it after that time. `deleted` is true only where something was found and is gone. 503 is a run that broke off, or Stripe
@@ -383,7 +384,7 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
 Each step is one box trigger call, `{"kind":"homepage","email":"<their sign-in address>","step":"<step>"}`, sent as above.
 It answers 200, or a 4xx with a reason and changes nothing. After a 5xx, send the same call again.
 
-1. The customer pays through the checkout we open (*Stripe dashboard*, above), and setup asks for its name, kind and place. One who paid on a public page, such as Pricing, needs `start` before they open setup, since only the checkout we open marks their site as having no website: an account with a website answers `has_website`.
+1. The customer chooses a name and pays (*Stripe dashboard*, above), and setup asks for its name, kind and place. One who paid on a public page, such as Pricing, needs `start` before they open setup, since only that checkout marks their site as having no website: an account with a website answers `has_website`.
 2. The app buys the name: `account/maintenance` takes each `name_orders` row that is paid and has its owner's details and their OK to the registrar's terms, and runs `name` itself once it is registered.
    It buys at most 10 a UTC day and nothing while the kill switch is on. Where a mail says it got stuck, buy it by hand in Vercel with the customer as the registrant and auto-renew off:
    the next run finds it there. Where Vercel refused for a reason of ours, such as our card, the name waits and is tried every hour; `held_because` holds its code. Where a name could not be bought, the customer has 7 days: `another` with `"domain"` buys that name instead, at most as dear, and `refund` gives the whole first payment back and ends the plan,

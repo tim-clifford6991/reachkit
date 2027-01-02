@@ -24,7 +24,7 @@ import type { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import { formatDateTime, formatDayDate } from "@/lib/presentation/format";
 import type { BillingSummary, PlanState } from "./billing";
 import { OFFER_CHECKIN_DAYS, SITE_PRICE_EUR_CENTS } from "@/lib/config/constants";
-import type { PlanPrice } from "@/lib/account/billing";
+import type { NameShown, PlanPrice } from "@/lib/account/billing";
 import { euros, priceCentsAt } from "@/lib/account/offer/launch";
 import type { NotifyKind } from "@/lib/mail/kinds";
 import { notificationRows, type NotificationRow } from "./notifications";
@@ -77,6 +77,7 @@ export type BillingFacts =
   | {
       readable: true;
       state: PlanState;
+      name: NameShown | null;
       /** `users.paid_through` — the access gate, the exact date their access ends. It is also the
        * day the next invoice falls, which is why S18's "next invoice" row needs no second date and
        * no second read. */
@@ -258,6 +259,7 @@ export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: D
         // Ended draws no amount: Start Again states the day's price.
         price: plan === null || !live ? null : euros(plan.cents),
         site: plan?.siteCents === undefined || !live ? null : euros(plan.siteCents),
+        name: billing.name === null ? null : nameLineOf(billing.name, live),
         startPrice: plan === null || live ? null : euros(priceCentsAt(now) + (plan.siteCents === undefined ? 0 : SITE_PRICE_EUR_CENTS)),
         customerSince: taken === null ? null : formatDayDate(taken, timeZone),
         place: place?.place ?? null,
@@ -265,6 +267,14 @@ export function billingSummaryOf(billing: BillingFacts, timeZone: string, now: D
         nextCheckIn: checkIn === undefined || billing.state !== "active" ? null : formatDayDate(checkIn, timeZone),
       }
     : { readable: false };
+}
+
+/** A name's year, and its later price only while a running plan renews it. */
+function nameLineOf({ name, paid, until, later }: NameShown, renews: boolean): { text: string; next: string | null } {
+  return {
+    text: until === null ? copy("settings.billing.name.first", { name, first: euros(paid * 100) }) : copy("settings.billing.name.until", { name, date: formatDayDate(until, "UTC") }),
+    next: later === null || !renews ? null : copy("settings.billing.name.next", { later: euros(later * 100), days: NAME_YEAR.windowDays }),
+  };
 }
 
 /** The account card from its facts alone, so the account tab needs no other settings read. */

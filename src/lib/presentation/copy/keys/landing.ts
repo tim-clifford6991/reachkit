@@ -141,7 +141,7 @@ export const LANDING_COPY = Object.freeze({
   "website.cost.total": "Together",
   "website.cost.launch": "Start by {endsOn} and keep {price} a month for your pages while you stay. After that, new customers pay {after} a month together.",
   "website.cost.name": "Plus your name, once a year",
-  "website.cost.name.line": "Twice what it costs us that year, in whole euros. We agree the first price on the call, then charge your card yearly without notice.",
+  "website.cost.name.line": "Twice what it costs us that year, in whole euros. You see the price before you pay, then we charge your card yearly without notice.",
   "website.cost.guarantee": "Your first month back in full. Keep a copy of every page we wrote.",
   "website.faq.title": "Questions Before You Write",
   "website.faq.owner.q": "Who owns the name?",

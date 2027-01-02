@@ -43,6 +43,7 @@ export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; 
   const amount = billing.readable ? billing.price : null;
   const price = [fill(w["plan.single"], { weekPages: String(WEEK_PLAN.days) }), ...(amount === null ? [] : [`${amount} ${w["price.interval"]}`])].join(" · ");
   const site = billing.readable ? billing.site : null;
+  const name = billing.readable ? billing.name : null;
   const startPrice = billing.readable ? billing.startPrice : null;
   // Active only where the status was read and is paid: an unread status makes no claim.
   const badge = !billing.readable ? null : billing.state !== "active" ? billing.state : billing.paymentFailed === false ? "active" : null;
@@ -107,6 +108,13 @@ export function BillingPanel(p: { billing: BillingSummary; restarted?: boolean; 
           <SettingLine label={w["settings.billing.plan"]} testId="billing-row-plan" value={{ kind: "text", text: price, full: price }} />
           {site === null ? null : (
             <SettingLine label={w["settings.billing.site"]} testId="billing-row-site" value={{ kind: "text", text: `${w["plan.site"]} · ${site} ${w["price.interval"]}`, full: `${w["plan.site"]} · ${site} ${w["price.interval"]}` }} />
+          )}
+          {name === null ? null : (
+            <SettingLine
+              label={w["settings.billing.name"]}
+              testId="billing-row-name"
+              value={{ kind: "node", text: <span className="flex min-w-0 flex-col"><span className="wrap-anywhere">{name.text}</span>{name.next === null ? null : <span className={CARD_LEAD}>{name.next}</span>}</span> }}
+            />
           )}
           <div className={`${CARD_LEAD} flex min-w-0 flex-col pb-1`}>
             {planLine === null ? null : <p data-testid={ended ? "billing-ended" : "billing-billed"}>{planLine}</p>}

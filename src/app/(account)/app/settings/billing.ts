@@ -75,6 +75,8 @@ export interface BillingCard {
   price: string | null;
   /** The site's line, "€29" a month, for a business whose website we host; `null` for anyone else and once ended. */
   site: string | null;
+  /** The name we bought for them, or are about to: its year, and what a later one costs where that is known. `null` for anyone else. */
+  name: { text: string; next: string | null } | null;
   /** What Start Again sells a month today, every line of the ended subscription; `null` unless ended, and where Stripe could not be read. */
   startPrice: string | null;
   /** A launch customer's start day and next check-in, written in the customer's zone; `null` for anyone else. */

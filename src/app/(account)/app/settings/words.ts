@@ -46,7 +46,7 @@ export const billingWords = () =>
     "offer.billing.lock", "offer.billing.lock.site", "offer.billing.place", "offer.billing.since", "offer.billing.spot", "offer.founder", "offer.setup.late", "plan.single",
     "price.interval", "settings.billing.billed", "settings.billing.ended.line", "settings.billing.manage", "settings.billing.manage.note",
     "settings.billing.pay", "settings.billing.payment-failed", "settings.billing.plan", "settings.billing.resume", "settings.billing.route",
-    "plan.site", "settings.billing.site", "settings.billing.start", "settings.billing.start.unpriced", "settings.billing.status", "settings.billing.title",
+    "plan.site", "settings.billing.site", "settings.billing.name", "settings.billing.start", "settings.billing.start.unpriced", "settings.billing.status", "settings.billing.title",
   ]);
 export type BillingWords = ReturnType<typeof billingWords>;
 

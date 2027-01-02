@@ -33,6 +33,7 @@ import { FREE_PAGE_COPY } from "./keys/free-page.ts";
 import { FREE_ASK_COPY } from "./keys/free-ask.ts";
 import { MAIL_STATUS_COPY } from "./keys/mail-status.ts";
 import { HOMEPAGE_COPY } from "./keys/homepage.ts";
+import { SITE_START_COPY } from "./keys/site-start.ts";
 
 export type CopyPartition = Readonly<Record<string, string>>;
 
@@ -65,6 +66,7 @@ const ENTRIES = {
   ...FREE_ASK_COPY,
   ...MAIL_STATUS_COPY,
   ...HOMEPAGE_COPY,
+  ...SITE_START_COPY,
 };
 
 export type CopyKey = keyof typeof ENTRIES;
