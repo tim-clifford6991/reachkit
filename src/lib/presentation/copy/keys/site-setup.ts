@@ -82,6 +82,7 @@ export const SITE_SETUP_COPY = Object.freeze({
   "overview.site.lost.another": "Choose Another Name",
   "overview.site.lost.another.line": "These cost the same or less for the first year. We refund the difference.",
   "overview.site.lost.another.none": "We found no free name at that price. Write to {address}, and we look with you.",
+  "overview.site.lost.another.check": "We register {name} when you press this. It can’t be undone.",
   "overview.site.lost.another.action": "Use This Name",
   "overview.site.lost.another.saved": "Saved. We’re registering {name} now.",
   "overview.site.lost.refund": "Get {price} Back",

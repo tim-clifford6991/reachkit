@@ -16,7 +16,7 @@ const LIGHT = "text-sm text-base-content/70 wrap-anywhere";
 
 const lostWords = () =>
   wordsOf([
-    "chrome.footer.contact.address", "overview.site.lost.another", "overview.site.lost.another.line", "overview.site.lost.another.none", "overview.site.lost.another.action", "overview.site.lost.another.saved",
+    "chrome.footer.contact.address", "overview.site.lost.another", "overview.site.lost.another.line", "overview.site.lost.another.none", "overview.site.lost.another.check", "overview.site.lost.another.action", "overview.site.lost.another.saved",
     "overview.site.lost.refund", "overview.site.lost.refund.ask", "overview.site.lost.refund.action", "overview.site.lost.refund.keep", "overview.site.lost.refund.asked", "overview.site.lost.failed",
     "site.name.price", "site.name.price.two", "site.name.limit", "site.name.unread",
   ]);

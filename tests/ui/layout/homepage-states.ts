@@ -108,7 +108,7 @@ export const HOMEPAGE_STATES = [
   state("name with an unnamed refusal", "/setup/owner", { [byTestId("setup-owner-refused-email")]: 0, [byTestId("setup-owner-refused")]: 1 }, refusedAs("unknown")),
   state("name being registered", "/setup/owner", { [byTestId("setup-progress")]: 1 }, order("held_because = null, held_at = null")),
   state("name not bought", "/app", { [byTestId("overview-site-lost")]: 1, [byTestId("overview-site-another")]: 1, [byTestId("shell-onboarding")]: 0, [byTestId("shell-top-publishing")]: 0, [byTestId("shell-publishing")]: 0 }, order("state = 'failed', failed_at = now(), failed_because = 'taken'")),
-  state("other names to choose", "/app", { [`${CARD} input[type=radio]`]: 3, [byTestId("overview-site-another")]: 0 }, { press: listed }),
+  state("other names to choose", "/app", { [`${CARD} input[type=radio]`]: 3, [`${CARD} p:has-text("can’t be undone")`]: 1, [byTestId("overview-site-another")]: 0 }, { press: listed }),
   state("another name saved", "/app", { [SAVED]: 1, [`${CARD} button`]: 2 }, { press: took("saved", SAVED) }),
   state("another name gone", "/app", { [FAILED]: 1, [`${CARD} input[type=radio]`]: 3 }, { press: took("failed", FAILED) }),
   state("too many names asked", "/app", { [FAILED]: 1, [byTestId("overview-site-another")]: 1 }, { press: took("limit", FAILED) }),

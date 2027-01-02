@@ -68,6 +68,7 @@ export function LostName({ price, words: w, children }: { price: string; words: 
             <>
               <p className="text-sm">{w["overview.site.lost.another.line"]}</p>
               <NameRows names={list} label={w["overview.site.lost.another"]} chosen={chosen} onChoose={setChosen} words={w} />
+              {choice === undefined ? null : <p id={`${id}-check`} className="text-sm wrap-anywhere">{fill(w["overview.site.lost.another.check"], { name: choice.name })}</p>}
             </>
           )}
           <div className="flex min-w-0 flex-wrap gap-2">
@@ -77,7 +78,7 @@ export function LostName({ price, words: w, children }: { price: string; words: 
                 {w["overview.site.lost.another"]}
               </button>
             ) : (
-              <button type="button" className={`btn btn-primary ${WIDE}`} disabled={busy || choice === undefined} aria-busy={busy} onClick={() => choice && take(choice)}>
+              <button type="button" className={`btn btn-primary ${WIDE}`} disabled={busy || choice === undefined} aria-busy={busy} aria-describedby={choice && `${id}-check`} onClick={() => choice && take(choice)}>
                 {spinner}
                 {w["overview.site.lost.another.action"]}
               </button>
