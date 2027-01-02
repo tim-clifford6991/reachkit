@@ -392,6 +392,12 @@ export async function composeLeaving(sample: "ended" | "ended-unpaid" | "ended-n
   return composeMail({ kind: "account", ...(sample === "offline-soon" ? buildHostingEnd({ occasion: "seven_days", stopsOn, daysLeft: 7 }) : buildHostingEnd({ occasion: "access_ended", stopsOn, unpaid: sample === "ended-unpaid" })) });
 }
 
+/** A name's next year that costs more than we charge unasked. */
+export async function composeNamePrice(): Promise<PreviewMail> {
+  const { buildNamePrice } = await import("../../../src/lib/mail/templates/account");
+  return (await composer())({ kind: "account", ...buildNamePrice({ name: "example.com", price: "€96", date: "Dec 28, 2027" }) });
+}
+
 /** The bank confirmation a name's yearly charge may need. */
 export async function composeNameYear(): Promise<PreviewMail> {
   const { buildNameYear } = await import("../../../src/lib/mail/templates/account");
