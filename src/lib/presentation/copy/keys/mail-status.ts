@@ -47,7 +47,7 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.site.lost.subject": "We couldn’t buy {name}",
   "mail.site.lost.preheader": "Choose another name, or get {price} back.",
   "mail.site.lost.heading": "We Couldn’t Buy Your Name",
-  "mail.site.lost.by": "Your website can’t go live without a name. If we don’t hear from you by {date}, we refund everything you paid and end your plan.",
+  "mail.site.lost.by": "Your website can’t go live without a name. With no answer by {date}, we refund everything you paid and end your plan.",
   "mail.site.lost.action": "Choose Another Name",
   "mail.reason.siteLost": "Sent because we couldn’t buy the name you paid for.",
   "mail.account.destinationBroken.heading": "Visitors Can’t Open Your Pages",
