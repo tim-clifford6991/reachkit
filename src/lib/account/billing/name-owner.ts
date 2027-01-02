@@ -26,14 +26,14 @@ export type NameStand = { readonly name: string } & (
   | { readonly at: "asked"; readonly refused: string | null; readonly given: Partial<Registrant> | null }
   | { readonly at: "buying" }
   | { readonly at: "registered"; readonly until: Date }
-  /** `paid`, what the name cost in whole euros; `back`, the whole first payment in cents. */
-  | { readonly at: "lost"; readonly because: LostBecause; readonly paid: number; readonly back: number }
+  /** `paid`, what the name cost in whole euros; `back`, the whole first payment in cents; `by`, the day it goes back without an answer. */
+  | { readonly at: "lost"; readonly because: LostBecause; readonly paid: number; readonly back: number; readonly by: Date }
   | { readonly at: "back"; readonly back: number; readonly refunded: boolean }
 );
 
 /** `null` where the account chose no name, or its payment went back another way. */
 export async function nameStands(userId: string): Promise<NameStand | null> {
-  const found = await dbAdmin().from("name_orders").select("name, state, paid_eur, paid_at, registrant, held_because, failed_because, registered_at, all_back_at, refunded_at").eq("user_id", userId).order("chosen_at", { ascending: false }).limit(1);
+  const found = await dbAdmin().from("name_orders").select("name, state, paid_eur, paid_at, registrant, held_because, failed_at, failed_because, registered_at, all_back_at, refunded_at").eq("user_id", userId).order("chosen_at", { ascending: false }).limit(1);
   if (found.error !== null) throw new Error(`name owner: ${found.error.message}`);
   const order = found.data[0];
   if (order === undefined) return paying(userId);
@@ -45,9 +45,19 @@ export async function nameStands(userId: string): Promise<NameStand | null> {
   }
   if (order.all_back_at !== null) return { name, at: "back", back: await firstPayment(userId, order), refunded: order.refunded_at !== null };
   if (order.refunded_at !== null) return null;
-  if (state === "failed") return { name, at: "lost", because: order.failed_because as LostBecause, paid: order.paid_eur!, back: await firstPayment(userId, order) };
+  if (state === "failed") return { name, at: "lost", because: order.failed_because as LostBecause, paid: order.paid_eur!, back: await firstPayment(userId, order), by: allBackOn(order.failed_at!) };
   const refused = state === "details" && order.held_because?.startsWith(CONTACT) === true ? order.held_because.slice(CONTACT.length) : null;
   return state === "paid" || refused !== null ? { name, at: "asked", refused, given: order.registrant as Partial<Registrant> | null } : { name, at: "buying" };
+}
+
+/** The day all of a failed name's payment goes back without an answer. */
+export const allBackOn = (failedAt: string): Date => new Date(Date.parse(failedAt) + NAME_ORDER.allBackDays * DAY_MS);
+
+/** Whether the account's name was not bought and no other is on its way, from our record alone. */
+export async function nameLost(userId: string): Promise<boolean> {
+  const { data, error } = await dbAdmin().from("name_orders").select("state").eq("user_id", userId).order("chosen_at", { ascending: false }).limit(1);
+  if (error !== null) throw new Error(`name owner: ${error.message}`);
+  return data[0]?.state === "failed";
 }
 
 /** The account can be open a moment before its name is marked paid. */

@@ -67,13 +67,15 @@ export async function StoppedNoticeSlot(p: Reading): Promise<React.JSX.Element |
   return <StoppedNotice stopped={shell.stopped} />;
 }
 
-export async function PublishingSlot(p: Reading): Promise<React.JSX.Element> {
-  return <PublishingCard shell={await p.shell} />;
+export async function PublishingSlot(p: Reading): Promise<React.JSX.Element | null> {
+  const shell = await p.shell;
+  return shell.unsaid ? null : <PublishingCard shell={shell} />;
 }
 
 /** The folded panel's one icon: publishing on, or what holds it. */
-export async function RailPublishingSlot(p: Reading): Promise<React.JSX.Element> {
+export async function RailPublishingSlot(p: Reading): Promise<React.JSX.Element | null> {
   const shell = await p.shell;
+  if (shell.unsaid) return null;
   const on = publishingOn(shell);
   const line = on ? copy("shell.publishing.mode.autopilot") : publishingStatement(shell).line;
   return (

@@ -142,3 +142,8 @@ export async function reportOn(
   await photograph(page, screen, theme);
   return offenders.map((offender) => `${theme}: ${offender.check} — ${offender.element}`);
 }
+
+/** One press on `path` answered with `a`, as a Server Function's own reply (`response.a`): nothing is written, so every width draws it, and the
+ *  page's other calls to `path` get their own answers. */
+export const answerWith = (page: Page, path: string, a: unknown): Promise<unknown> =>
+  page.route(`**${path}`, (route) => (route.request().method() === "POST" ? route.fulfill({ contentType: "text/x-component", body: `0:${JSON.stringify({ a })}\n` }) : route.fallback()), { times: 1 });

@@ -126,6 +126,8 @@ export async function readStepsEnded(): Promise<StepsEnded | null> {
 
 export const readOnboarding = cache(async function readOnboarding(): Promise<OnboardingState> {
   const account = await requireSetUpAccount();
+  // A homepage's first check starts once its name is on its site.
+  if (account.homepage !== undefined && account.domain === "") return { kind: "none" };
   const progress = await readPass();
   if (progress.running) return onboardingPanel({ progress, notice: null, weekZero: true });
 

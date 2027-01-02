@@ -53,7 +53,7 @@ export const ownerWords = () =>
     "chrome.footer.contact.address", "setup.owner.title", "setup.owner.line", "setup.owner.first", "setup.owner.last", "setup.owner.company", "setup.owner.street", "setup.owner.extra",
     "setup.owner.postcode", "setup.owner.town", "setup.owner.state", "setup.owner.country", "setup.owner.phone", "setup.owner.private", "setup.owner.public", "setup.owner.email",
     "setup.owner.check", "setup.owner.terms", "setup.owner.action", "setup.owner.refused.first", "setup.owner.refused.last", "setup.owner.refused.street", "setup.owner.refused.postcode",
-    "setup.owner.refused.town", "setup.owner.refused.state", "setup.owner.refused.country", "setup.owner.refused.phone", "setup.owner.refused.registry", "setup.business.locale.empty",
+    "setup.owner.refused.town", "setup.owner.refused.state", "setup.owner.refused.country", "setup.owner.refused.phone", "setup.owner.refused.registry", "setup.owner.refused.email", "setup.owner.refused.unknown", "setup.business.locale.empty",
     "setup.business.help", "setup.business.help.line", "setup.refused.could-not-ask", "setup.refused.no-access", "setup.refused.signed-out",
   ]);
 export type OwnerWords = ReturnType<typeof ownerWords>;

@@ -21,6 +21,7 @@
 import { cache } from "react";
 import type { LastPass } from "@/lib/scan/deep/pass-end";
 import { requireSetUpAccount } from "../_session/account";
+import { spare } from "../_session/demo";
 import { assembleShell, publishNextOf, type PublishNext, type ShellModel, type WaitingPage } from "./model";
 import { weeksMeasured, type WeekCount } from "./weeks";
 import type { ShellSite } from "./store";
@@ -40,8 +41,12 @@ async function fact<T>(read: (store: Store, site: ShellSite) => T | Promise<T>):
   return read(await import("./store"), site);
 }
 
-export const readShell = cache(function readShell(): Promise<ShellModel> {
-  return fact(async (store, site) => assembleShell(await store.readShellFacts(site)));
+export const readShell = cache(async function readShell(): Promise<ShellModel> {
+  const shell = await fact(async (store, site) => assembleShell(await store.readShellFacts(site)));
+  if (shell.publishing.next !== null || shell.publishing.because !== "homepage_waiting") return shell;
+  const { userId } = await requireSetUpAccount();
+  const lost = await import("@/lib/account/billing").then((billing) => billing.nameLost(userId)).catch(spare(false));
+  return lost ? { ...shell, unsaid: true } : shell;
 });
 
 export const readHasLogo = cache(() => fact((store, site) => store.logoStored(site.domain)));

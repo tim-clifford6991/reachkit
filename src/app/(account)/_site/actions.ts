@@ -29,14 +29,15 @@ export async function namesInsteadAction(): Promise<readonly NameChoice[] | "lim
   }
 }
 
-export async function takeNameAction(shown: NameChoice): Promise<boolean> {
+export async function takeNameAction(shown: NameChoice): Promise<"saved" | "limit" | "failed"> {
   const userId = await userOf();
-  if (typeof shown?.name !== "string" || !Number.isFinite(shown.first) || !Number.isFinite(shown.later)) return false;
+  if (!(await takeLimits("name_search", { network: networkKeyOf(await headers()) }))) return "limit";
+  if (typeof shown?.name !== "string" || !Number.isFinite(shown.first) || !Number.isFinite(shown.later)) return "failed";
   try {
-    return await (await import("@/lib/site-start")).takeInstead(userId, shown, now());
+    return (await (await import("@/lib/site-start")).takeInstead(userId, shown, now())) ? "saved" : "failed";
   } catch (error) {
     warn("name_instead_failed", error);
-    return false;
+    return "failed";
   }
 }
 

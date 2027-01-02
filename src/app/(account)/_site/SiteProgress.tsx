@@ -62,8 +62,10 @@ export function SiteProgress({ stand }: { stand: NameStand | null }): React.JSX.
   if (stand?.at === "lost") {
     return (
       <Card title={copy("overview.site.lost.title")} testId="overview-site-lost">
-        <p className="wrap-anywhere">{copy(`overview.site.lost.${stand.because}`, { name: stand.name })} {copy("overview.site.lost.choice", { price: euros(stand.back) })}</p>
-        <LostName price={euros(stand.back)} words={lostWords()} />
+        <LostName price={euros(stand.back)} words={lostWords()}>
+          <p className="wrap-anywhere">{copy(`overview.site.lost.${stand.because}`, { name: stand.name })} {copy("overview.site.lost.choice", { price: euros(stand.back) })}</p>
+          <p>{copy("mail.site.lost.by", { date: formatDate(stand.by, "UTC") })}</p>
+        </LostName>
         {help}
       </Card>
     );

@@ -108,6 +108,8 @@ const SITE_OWNER_BODY = "mail.site.details.body" satisfies CopyKey;
 const SITE_OWNER_RISK = "mail.site.details.risk" satisfies CopyKey;
 const SITE_OWNER_ACTION = "mail.site.details.action" satisfies CopyKey;
 const SITE_OWNER_REASON = "mail.reason.siteDetails" satisfies CopyKey;
+const SITE_REFUSED_SUBJECT = "mail.site.details.refused.subject" satisfies CopyKey;
+const SITE_REFUSED_HEADING = "mail.site.details.refused.heading" satisfies CopyKey;
 const SITE_REFUSED_PREHEADER = "mail.site.details.refused.preheader" satisfies CopyKey;
 const SITE_REFUSED_BODY = "overview.site.unfinished.refused" satisfies CopyKey;
 const SITE_REFUSED_REASON = "mail.reason.siteDetails.refused" satisfies CopyKey;
@@ -332,14 +334,14 @@ export function buildNameLost(a: { name: string; because: LostBecause; price: st
 export function buildNameOwner(a: { name: string; paidOn: string | null }): SiteMail {
   const { name, paidOn } = a, refused = paidOn === null;
   return {
-    subject: SITE_OWNER_SUBJECT,
+    subject: refused ? SITE_REFUSED_SUBJECT : SITE_OWNER_SUBJECT,
     subjectVars: { name },
     preheader: refused ? SITE_REFUSED_PREHEADER : SITE_OWNER_PREHEADER,
     preheaderVars: {},
     reason: refused ? SITE_REFUSED_REASON : SITE_OWNER_REASON,
     blocks: [
       { block: "pill", text: NEEDS_YOU },
-      { block: "heading", text: SITE_OWNER_HEADING },
+      { block: "heading", text: refused ? SITE_REFUSED_HEADING : SITE_OWNER_HEADING },
       paidOn === null ? { block: "paragraph", text: SITE_REFUSED_BODY, vars: { name } } : { block: "paragraph", text: SITE_OWNER_BODY, vars: { name, date: paidOn } },
       { block: "paragraph", text: SITE_OWNER_RISK },
       { block: "action", label: SITE_OWNER_ACTION, href: appHref("/setup/owner"), variant: "primary" },

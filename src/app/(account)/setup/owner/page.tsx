@@ -5,9 +5,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { StartFrame } from "@/app/(public)/website-setup/StartFrame";
 import { nameStands } from "@/lib/account/billing";
-import { pageAccount } from "@/lib/account/identity";
+import { currentAccount } from "@/lib/account/identity";
 import { homepageOf } from "@/lib/market/homepage";
 import { copy } from "@/lib/presentation/copy";
+import { hostedHostFor } from "@/lib/publish/destinations/store";
 import { readBusinessEdits } from "@/lib/site-profile/business/edits";
 import { paidStart } from "@/lib/site-start";
 import { ownerCountries, type OwnerTyped } from "@/lib/site-start/registrant";
@@ -28,12 +29,13 @@ async function knownOf(userId: string, siteId: string): Promise<OwnerTyped> {
 }
 
 export default async function OwnerPage(): Promise<React.JSX.Element> {
-  const account = await pageAccount();
+  const account = await currentAccount();
   if (account === null) redirect("/signin");
   if (account.site === null || !progressOf(account.site).complete) redirect(SETUP_PATH);
   const stand = homepageOf(account.site) === null ? null : await nameStands(account.userId);
   if (stand === null) redirect(homepageOf(account.site) === null ? APP_PATH : BUSINESS_PATH);
-  if (stand.at === "lost" || stand.at === "back") redirect(APP_PATH);
+  // Overview holds the choice after a lost name, and everything once the homepage is live.
+  if (stand.at === "lost" || stand.at === "back" || (await hostedHostFor(account.site.id))?.state === "live") redirect(APP_PATH);
   if (stand.at === "asked") {
     const given = stand.given ?? (await knownOf(account.userId, account.site.id));
     return (

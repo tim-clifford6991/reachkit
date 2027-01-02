@@ -55,7 +55,7 @@ export function TopBar(p: { shell: ShellModel }): React.JSX.Element {
       </p>
     </header>
     {/* The bar's height is fixed, so the sentence that says why wraps on a line of its own under it. */}
-    {on ? null : (
+    {on || p.shell.unsaid ? null : (
       <p className="border-base-300 bg-base-100 flex min-w-0 items-baseline gap-2 border-b px-4 py-2 text-xs font-semibold lg:hidden" data-testid="shell-top-publishing">
         <span className="status status-warning shrink-0" aria-hidden />
         <span className="min-w-0">{publishingStatement(p.shell).line}</span>

@@ -15,7 +15,8 @@ const offers = new Map<string, Offer>();
 const asked = vi.fn(async (names: readonly string[]) => new Map(names.map((name) => [name, offers.get(name) ?? "taken"])));
 vi.mock(import("@/lib/vendors/vercel/registrar"), async (original) => ({ ...(await original()), nameOffers: asked as never }));
 
-const { checkTyped, forgetStarts, mailStart, namesOf, openStart, payFor, readStart } = await import("@/lib/site-start");
+const { checkTyped, forgetStarts, mailStart, namesOf, openStart, payFor, readStart, takeInstead } = await import("@/lib/site-start");
+const { nameChosen } = await import("@/lib/account/billing");
 const { turnStarts } = await import("@/lib/site-start/switch");
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
 const { issuingLinks, resetLinks } = await import("./identity/issuing");
@@ -157,4 +158,11 @@ it.each(["kept", "deleted meanwhile"])("a payment leaves one paid name on its ac
   const userId = accounts.users[0]!.id;
   expect(db.rows("name_orders")).toEqual([expect.objectContaining({ id, state: "paid", user_id: userId, invoice_id: "in_1", paid_eur: 23, name: STEADY, quote_usd: 11.9, next_usd: 11.9 })]);
   if (kept === "kept") expect([start().user_id, await pay(id)]).toEqual([userId, { no: "paid" }]);
+});
+
+it("another name is looked up only for a customer whose name was not bought", async () => {
+  await nameChosen({ email: "hart@example.com", name: { start: id, ...shown, usd: 11.9, nextUsd: 11.9 } });
+  Object.assign(order()!, { user_id: "u1", state: "details", paid_eur: 23, paid_at: NOW.toISOString(), registrant: {}, all_back_at: null, refunded_at: null });
+  asked.mockClear();
+  expect([await takeInstead("u1", { ...shown, name: SHOP, first: 6, later: 77 }, NOW), asked.mock.calls.length]).toEqual([false, 0]);
 });

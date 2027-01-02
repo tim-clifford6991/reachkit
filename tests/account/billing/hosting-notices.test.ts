@@ -434,7 +434,7 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
   it("a detail the registry refused is asked for once, and only a new Save buys, once; a later one changes nothing", async () => {
     registrar.buyYear.mockResolvedValueOnce({ held: "contact.phone" });
     for (const day of [0, 0, 1]) await tick(day);
-    const asked = () => sendCalls.filter((mail) => mail.subject === "mail.site.details.subject").length;
+    const asked = () => sendCalls.filter((mail) => mail.subject === "mail.site.details.refused.subject").length;
     expect([did, order().state, asked()]).toEqual([[], "details", 1]);
     const owner = { firstName: "Anna", lastName: "Hart", email: "anna@example.com", phone: "+493012345678", address1: "Ring 1", city: "Köln", state: "NRW", zip: "50667", country: "DE" };
     await ownerSaved("u1", owner, new Date());

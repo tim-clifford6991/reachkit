@@ -28,6 +28,8 @@ const LINE = {
 } as const satisfies Record<BusinessRefusal, keyof BusinessSetupWords>;
 
 const FORM_ID = "setup-business";
+/** What holds the focus stops clear of the bar at the foot. */
+const CLEAR = "[&_:is(input,select,textarea,button)]:scroll-mb-24";
 const FIELD = "flex min-w-0 flex-col gap-1.5";
 const LABEL = "text-sm font-semibold";
 /** The country before one is chosen. */
@@ -76,7 +78,7 @@ export function BusinessForm({ known, words: w }: { known: boolean; words: Busin
     <>
       <Surface arms={SETUP_ARMS}>
         <main className={BODY} data-testid="setup-business">
-          <form id={FORM_ID} noValidate className={QUESTION} onSubmit={submit}>
+          <form id={FORM_ID} noValidate className={`${QUESTION} ${CLEAR}`} onSubmit={submit}>
             <p className="flex items-start gap-2 text-sm font-semibold text-success">
               <Check aria-hidden size={18} strokeWidth={1.75} className="mt-0.5 shrink-0" />
               {w["setup.business.paid"]}

@@ -3,6 +3,7 @@
 
 import type React from "react";
 import { useId, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { NameRows } from "@/app/(public)/website-setup/NameRows";
 import { WriteTo } from "@/app/(public)/website-setup/WriteTo";
 import { fill } from "@/lib/presentation/copy/fill";
@@ -12,8 +13,9 @@ import type { LostWords } from "./SiteProgress";
 
 const WIDE = "min-h-11 max-sm:w-full";
 
-export function LostName({ price, words: w }: { price: string; words: LostWords }): React.JSX.Element {
-  const id = useId(), dialog = useRef<HTMLDialogElement>(null);
+/** `children`: what happened and what they can choose, until they have chosen. */
+export function LostName({ price, words: w, children }: { price: string; words: LostWords; children: React.ReactNode }): React.JSX.Element {
+  const id = useId(), router = useRouter(), dialog = useRef<HTMLDialogElement>(null);
   const [names, setNames] = useState<readonly NameChoice[] | "limit" | "unread" | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -29,7 +31,11 @@ export function LostName({ price, words: w }: { price: string; words: LostWords 
   const take = (shown: NameChoice): void =>
     startBusy(async () => {
       setFailed(false);
-      if (await takeNameAction(shown).catch(() => false)) return setDone(fill(w["overview.site.lost.another.saved"], { name: shown.name }));
+      const took = await takeNameAction(shown).catch(() => "failed" as const);
+      if (took === "limit") return setNames("limit");
+      // The card then draws what the record says now.
+      router.refresh();
+      if (took === "saved") return setDone(fill(w["overview.site.lost.another.saved"], { name: shown.name }));
       setFailed(true);
       // Gone or dearer since it was listed, so the list is read again.
       setChosen(null);
@@ -40,6 +46,7 @@ export function LostName({ price, words: w }: { price: string; words: LostWords 
       setFailed(false);
       const asked = await everythingBackAction().catch(() => false);
       dialog.current?.close();
+      router.refresh();
       if (asked) setDone(fill(w["overview.site.lost.refund.asked"], { price }));
       else setFailed(true);
     });
@@ -49,6 +56,7 @@ export function LostName({ price, words: w }: { price: string; words: LostWords 
     <div className="flex min-w-0 flex-col gap-3">
       {/* Always here, so the answer is announced. */}
       <p role="status" className={done === null ? "sr-only" : "font-semibold wrap-anywhere"}>{done}</p>
+      {done === null ? children : null}
       {failed ? <p role="alert" className="text-sm text-error">{w["overview.site.lost.failed"]}</p> : null}
       {done !== null ? null : (
         <>

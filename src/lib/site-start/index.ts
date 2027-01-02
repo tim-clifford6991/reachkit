@@ -153,10 +153,11 @@ export async function namesInstead(a: { start: SiteStart; lost: string; most: nu
 
 /** Takes that name at the prices the screen showed; false where it cannot be had at them, or the choice was made already. */
 export async function takeInstead(userId: string, shown: NameChoice, now: Date): Promise<boolean> {
-  if (!isSellable(shown.name)) return false;
+  const { anotherName, nameStands } = await import("@/lib/account/billing");
+  if (!isSellable(shown.name) || (await nameStands(userId))?.at !== "lost") return false;
   const said = (await look([shown.name])).get(shown.name)!.said;
   if (!can(said) || said.first > shown.first || said.later > shown.later) return false;
-  return (await (await import("@/lib/account/billing")).anotherName(userId, shown.name, now)) === "asked";
+  return (await anotherName(userId, shown.name, now)) === "asked";
 }
 
 export type Checked = { readonly free: readonly NameChoice[] } | { readonly no: "taken" | "dear"; readonly name: string } | { readonly ending: string } | "letters";

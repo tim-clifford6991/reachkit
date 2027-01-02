@@ -106,7 +106,8 @@ export function OwnerForm(p: {
     );
   };
 
-  const whole = typeof refusal === "string" && refusal !== "registry" ? w[`setup.refused.${refusal}`] : null;
+  const unnamed = ofRegistry && fields.length === 0 && refusedByRegistry !== "email" ? w["setup.owner.refused.unknown"] : null;
+  const whole = typeof refusal === "string" && refusal !== "registry" ? w[`setup.refused.${refusal}`] : unnamed;
   return (
     <>
       <Surface arms={SETUP_ARMS}>
@@ -121,7 +122,7 @@ export function OwnerForm(p: {
                 {ROWS.map((row) => <div key={row[0]} className={`grid min-w-0 grid-cols-1 gap-5 ${row.length === 1 ? "" : "sm:grid-cols-2"}`}>{row.map(field)}</div>)}
                 <p className="text-sm wrap-anywhere">{fill(w["setup.owner.email"], { email: p.email })}</p>
                 {/* The one detail with no field: it is the account's. */}
-                {ofRegistry && fields.length === 0 ? <div role="alert" className="alert alert-error alert-soft text-sm">{w["setup.owner.refused.registry"]}</div> : null}
+                {ofRegistry && refusedByRegistry === "email" ? <div role="alert" className="alert alert-error alert-soft text-sm" data-testid="setup-owner-refused-email">{w["setup.owner.refused.email"]}</div> : null}
                 <p className={QUIET}>{w["setup.owner.private"]}</p>
                 <p className={QUIET}>{w["setup.owner.public"]}</p>
               </div>

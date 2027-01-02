@@ -68,6 +68,8 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.site.details.body": "You paid for {name} on {date}. We can’t register it until you tell us who should own it.",
   "mail.site.details.risk": "Until then, someone else can take it.",
   "mail.site.details.action": "Finish Setup",
+  "mail.site.details.refused.subject": "Check one detail for {name}",
+  "mail.site.details.refused.heading": "Check One Detail",
   "mail.site.details.refused.preheader": "One detail of its owner needs a check.",
   "mail.reason.siteDetails": "Sent once, because your name is paid but not registered yet.",
   "mail.reason.siteDetails.refused": "Sent because the registry didn’t accept a detail of your name’s owner.",

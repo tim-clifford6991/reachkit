@@ -18,7 +18,7 @@ import { buyYear, endingAsksMore, nameOffer, purchaseStands, renewalQuote, teamN
 import { stripe, type Stripe } from "../stripe/client";
 import { accountMode } from "../stripe/mode";
 import { endSubscriptionNow } from "./end-now";
-import { askAgain } from "./name-owner";
+import { allBackOn, askAgain } from "./name-owner";
 import { nameYearEuros } from "./name-year";
 import { billingStore, type BillingRow } from "./store";
 
@@ -275,7 +275,7 @@ async function lost(order: Order, account: BillingRow, now: Date): Promise<Settl
     const event = `name-lost/${order.id}/${order.name}/${order.lost_mails}`, waits = await mailWaits(event);
     if (waits === "rests") return DONE;
     if (waits === null) {
-      const mail = buildNameLost({ name: order.name, because: order.failed_because as LostBecause, price: euros(paid.left), by: formatDate(new Date(failed + NAME_ORDER.allBackDays * DAY_MS), "UTC") });
+      const mail = buildNameLost({ name: order.name, because: order.failed_because as LostBecause, price: euros(paid.left), by: formatDate(allBackOn(order.failed_at!), "UTC") });
       const sent = await sendEmail({ kind: "account", to: account.email, event, ...mail });
       if (!sent.sent && !(await noteUnsent(event, sent.reason))) return { degraded: "name-mail-unsent" };
     }

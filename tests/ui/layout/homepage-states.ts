@@ -1,6 +1,7 @@
 // The screens of a business whose homepage we keep, from setup to the live page, swept in order by `live-account.test.ts`.
 import type { Page } from "playwright";
 import { getHomepageAccountCookie } from "./browser";
+import { answerWith } from "./report";
 import { sql } from "./seed";
 import { HOMEPAGE_ACCOUNT } from "./seed-homepage";
 
@@ -46,16 +47,65 @@ const live = (): unknown =>
       `update destinations set health = 'ok', hostname_state = 'live' where site_id = '${siteId}';`
   );
 
-const state = (name: string, path: string, draws: Readonly<Record<string, number>>, more: { before?: () => void; host?: string } = {}) => ({ name, path, cookie: getHomepageAccountCookie, draws, open: narrow(`${path} ${name}`.replace(/[^a-z]+/g, "-").replace(/^-/, "")), ...more });
+/** `press`: what is pressed before the screen is measured. */
+const state = (name: string, path: string, draws: Readonly<Record<string, number>>, { press, ...more }: { before?: () => void; host?: string; press?: (page: Page) => Promise<unknown> } = {}) => {
+  const narrowed = narrow(`${path} ${name}`.replace(/[^a-z]+/g, "-").replace(/^-/, ""));
+  return { name, path, cookie: getHomepageAccountCookie, draws, open: async (page: Page) => { await press?.(page); await narrowed(page); }, ...more };
+};
+
+const CARD = byTestId("overview-site-lost"), SAID = `${CARD} [role=status]`;
+const press = (page: Page, name: RegExp) => page.getByRole("button", { name }).click();
+const CHOICES = [{ name: "corner-bakery-and-coffee-house-south-austin.com", first: 23, later: 23 }, { name: "cornerbakeryaustin.net", first: 21, later: 27 }, { name: "cornerbakery-austin.shop", first: 6, later: 77 }];
+const listed = async (page: Page): Promise<void> => {
+  await answerWith(page, "/app", CHOICES);
+  await press(page, /^Choose Another Name$/);
+  await page.locator(`${CARD} input[type=radio]`).last().check();
+};
+const took = (answer: string, after: string) => async (page: Page): Promise<void> => {
+  await listed(page);
+  // The last one registered answers first, and only once.
+  await answerWith(page, "/app", CHOICES);
+  await answerWith(page, "/app", answer);
+  await press(page, /^Use This Name$/);
+  await page.locator(after).waitFor();
+};
+const asksBack = (page: Page) => press(page, /^Get €/);
+const back = (answer: boolean, after: string) => async (page: Page): Promise<void> => {
+  await asksBack(page);
+  await answerWith(page, "/app", answer);
+  await press(page, /^Get Everything Back$/);
+  await page.locator(after).waitFor();
+};
+/** The last field of a phone-high window, reached by the keyboard, stands clear of the bar at the foot. */
+const hoursClear = async (page: Page): Promise<void> => {
+  const window = page.viewportSize()!;
+  await page.setViewportSize({ width: window.width, height: 700 });
+  await page.locator("input[name=address]").focus();
+  await page.keyboard.press("Tab");
+  const [field, bar] = await page.evaluate(() => [document.activeElement!.getBoundingClientRect().bottom, document.querySelector("footer")!.getBoundingClientRect().top]);
+  await page.setViewportSize(window);
+  if (field! > bar!) throw new Error(`the field in use ends at ${field}px, under the bar at ${bar}px`);
+};
+const SAVED = `${SAID}:has-text("Saved.")`, ASKED = `${SAID}:has-text("refunding")`, FAILED = `${CARD} [role=alert]`;
+const refusedAs = (detail: string) => order(`held_because = 'contact.${detail}', held_at = now()`);
 
 export const HOMEPAGE_STATES = [
-  state("homepage setup", "/setup", { [byTestId("setup-business")]: 1, [byTestId("setup-onwards")]: 1 }),
+  state("homepage setup", "/setup", { [byTestId("setup-business")]: 1, [byTestId("setup-onwards")]: 1 }, { press: hoursClear }),
   state("homepage before its name", "/app", { [byTestId("overview-site-waiting")]: 1, [byTestId("overview-connect")]: 0, [byTestId("shell-domain")]: 0 }, { before: () => void saved() }),
   state("name without its owner", "/setup/owner", { [byTestId("setup-owner")]: 1, [byTestId("setup-owner-save")]: 1 }, { before: () => void paid() }),
   state("name without its owner", "/app", { [byTestId("overview-site-unfinished")]: 1 }),
   state("name with a refused detail", "/setup/owner", { [byTestId("setup-owner-refused-phone")]: 1 }, order(`state = 'details', registrant = '${JSON.stringify(OWNER)}'::jsonb, details_at = now(), terms_accepted_at = now(), held_because = 'contact.phone', held_at = now()`)),
+  state("name with a refused email", "/setup/owner", { [byTestId("setup-owner-refused-email")]: 1, [byTestId("setup-owner-refused")]: 0 }, refusedAs("email")),
+  state("name with an unnamed refusal", "/setup/owner", { [byTestId("setup-owner-refused-email")]: 0, [byTestId("setup-owner-refused")]: 1 }, refusedAs("unknown")),
   state("name being registered", "/setup/owner", { [byTestId("setup-progress")]: 1 }, order("held_because = null, held_at = null")),
-  state("name not bought", "/app", { [byTestId("overview-site-lost")]: 1, [byTestId("overview-site-another")]: 1 }, order("state = 'failed', failed_at = now(), failed_because = 'taken'")),
+  state("name not bought", "/app", { [byTestId("overview-site-lost")]: 1, [byTestId("overview-site-another")]: 1, [byTestId("shell-onboarding")]: 0, [byTestId("shell-top-publishing")]: 0, [byTestId("shell-publishing")]: 0 }, order("state = 'failed', failed_at = now(), failed_because = 'taken'")),
+  state("other names to choose", "/app", { [`${CARD} input[type=radio]`]: 3, [byTestId("overview-site-another")]: 0 }, { press: listed }),
+  state("another name saved", "/app", { [SAVED]: 1, [`${CARD} button`]: 2 }, { press: took("saved", SAVED) }),
+  state("another name gone", "/app", { [FAILED]: 1, [`${CARD} input[type=radio]`]: 3 }, { press: took("failed", FAILED) }),
+  state("too many names asked", "/app", { [FAILED]: 1, [byTestId("overview-site-another")]: 1 }, { press: took("limit", FAILED) }),
+  state("everything back asked once more", "/app", { [`${CARD} dialog[open]`]: 1 }, { press: asksBack }),
+  state("everything back on its way", "/app", { [ASKED]: 1, [`${CARD} dialog[open]`]: 0 }, { press: back(true, ASKED) }),
+  state("everything back not asked", "/app", { [FAILED]: 1, [`${CARD} dialog[open]`]: 0 }, { press: back(false, FAILED) }),
   state("name paid back", "/app", { [byTestId("overview-site-back")]: 1 }, order("all_back_at = now()")),
   state("name registered", "/app", { [byTestId("overview-site-waiting")]: 1 }, order("state = 'registered', registered_at = now(), registrant = null, all_back_at = null")),
   state("homepage before its name", "/app/business", { [byTestId("business-homepage")]: 1, [byTestId("business-home-name")]: 0 }),
@@ -63,4 +113,5 @@ export const HOMEPAGE_STATES = [
   state("homepage named", "/app/settings/pages", { [byTestId("setting-destinations-change")]: 0 }),
   state("homepage live", "/", { h1: 1, "#offers": 1, "#asks": 1, "#reach-heading": 1 }, { before: () => void live(), host: domain }),
   state("homepage live", "/app/business", { [byTestId("business-homepage")]: 1, [byTestId("business-home-name")]: 1 }),
+  state("setup once the homepage is live", "/setup", { [byTestId("setup-progress")]: 0, [byTestId("overview")]: 1, [byTestId("overview-site-waiting")]: 0 }),
 ];
