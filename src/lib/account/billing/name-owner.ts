@@ -115,7 +115,8 @@ export async function askAgain(order: { id: string; name: string; details_at: st
   return mailOnce(`name-refused/${order.id}/${order.details_at}`, email, buildNameOwner({ name: order.name, paidOn: null }));
 }
 
-async function mailOnce(event: string, to: string, mail: ReturnType<typeof buildNameOwner>): Promise<Settled> {
+/** One mail for each `event`, whatever reruns; one that fails is tried again until it stops (SPEC §8). */
+export async function mailOnce(event: string, to: string, mail: ReturnType<typeof buildNameOwner>): Promise<Settled> {
   if ((await mailWaits(event)) !== null) return { done: true };
   const failed: string[] = [];
   await tellOnce("name-owner", event, async () => {

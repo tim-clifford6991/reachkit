@@ -89,6 +89,12 @@ const mails = (morning: Date): readonly Obligation[] => [
     due: () => import("@/lib/account/billing").then((b) => b.ownersMissing(new Date())),
     handOff: orRetry(async (id) => (await import("@/lib/account/billing")).askForOwner(id, new Date())),
   },
+  // SPEC §3: a bought name is switched off unless its owner confirms the registrar's mail, so they are reminded until they have.
+  {
+    name: "name-confirmations",
+    due: () => import("@/lib/account/billing").then((b) => b.confirmationsOpen()),
+    handOff: orRetry(async (id) => (await import("@/lib/account/billing")).checkConfirmation(id, new Date())),
+  },
   // The owner's one operations mail a day: what was stored since the last, and the week's section.
   { name: "owner-digest", due: ownerDigestDue, handOff: orRetry(sendOwnerDigest) },
 ];

@@ -89,11 +89,32 @@ const HOSTING_END_UNPAID = "mail.account.hosting_end.unpaid" satisfies CopyKey;
 const NOTHING_CHARGED = "mail.cancellation.preheader" satisfies CopyKey;
 const START_AGAIN = "mail.winback.action" satisfies CopyKey;
 const SITE_NAMED_SUBJECT = "mail.site.named.subject" satisfies CopyKey;
-const SITE_NAMED_PREHEADER = "mail.site.named.preheader.confirmed" satisfies CopyKey;
+const SITE_NAMED_PREHEADER = "mail.site.named.preheader" satisfies CopyKey;
+const SITE_NAMED_PREHEADER_CONFIRMED = "mail.site.named.preheader.confirmed" satisfies CopyKey;
+const SITE_NAMED_CONFIRM = "mail.site.named.confirm" satisfies CopyKey;
+const SITE_NAMED_CONFIRM_WHY = "mail.site.named.confirm.why" satisfies CopyKey;
+const SITE_NAMED_MISSING = "mail.site.named.missing" satisfies CopyKey;
 const SITE_NAMED_HEADING = "mail.site.named.heading" satisfies CopyKey;
 const SITE_NAMED_BODY = "mail.site.named.body" satisfies CopyKey;
 const SITE_NAMED_ACTION = "mail.site.named.action" satisfies CopyKey;
 const SITE_NAMED_REASON = "mail.reason.siteNamed" satisfies CopyKey;
+const SITE_CONFIRM_SUBJECT = "mail.site.confirm.subject" satisfies CopyKey;
+const SITE_CONFIRM_SUBJECT_LAST = "mail.site.confirm.subject.last" satisfies CopyKey;
+const SITE_CONFIRM_PREHEADER = "mail.site.confirm.preheader" satisfies CopyKey;
+const SITE_CONFIRM_PREHEADER_LAST = "mail.site.confirm.preheader.last" satisfies CopyKey;
+const SITE_CONFIRM_HEADING = "mail.site.confirm.heading" satisfies CopyKey;
+const SITE_CONFIRM_BODY = "mail.site.confirm.body" satisfies CopyKey;
+const SITE_CONFIRM_HOW = "mail.site.confirm.how" satisfies CopyKey;
+const SITE_CONFIRM_WHY = "overview.confirm.why" satisfies CopyKey;
+const SITE_CONFIRM_MISSING = "mail.site.confirm.missing" satisfies CopyKey;
+const SITE_CONFIRM_ACTION = "overview.site.action" satisfies CopyKey;
+const SITE_CONFIRM_REASON = "mail.reason.siteConfirm" satisfies CopyKey;
+const SITE_HOLD_SUBJECT = "mail.site.hold.subject" satisfies CopyKey;
+const SITE_HOLD_PREHEADER = "mail.site.hold.preheader" satisfies CopyKey;
+const SITE_HOLD_HEADING = "overview.hold.title.name" satisfies CopyKey;
+const SITE_HOLD_LINE = "overview.hold.line" satisfies CopyKey;
+const SITE_HOLD_HOW = "overview.hold.how" satisfies CopyKey;
+const SITE_HOLD_REASON = "mail.reason.siteHold" satisfies CopyKey;
 const SITE_LOST_SUBJECT = "mail.site.lost.subject" satisfies CopyKey;
 const SITE_LOST_PREHEADER = "mail.site.lost.preheader" satisfies CopyKey;
 const SITE_LOST_HEADING = "mail.site.lost.heading" satisfies CopyKey;
@@ -290,19 +311,73 @@ export function buildSiteHave(): AccountMail {
   };
 }
 
-/** The name the customer paid for is registered to them and on their site. `until`, the day its year ends. */
-export function buildNameRegistered(a: { name: string; until: string }): SiteMail {
+/** The registrar's own mail to confirm: the address it went to and the last day to press its link. */
+interface ToConfirm {
+  readonly email: string;
+  readonly date: string;
+}
+
+/** The name the customer paid for is registered to them and on their site. `until`, the day its year ends; `confirm`, `null` where nothing is left to confirm. */
+export function buildNameRegistered(a: { name: string; until: string; confirm: ToConfirm | null }): SiteMail {
+  const { name, until, confirm } = a;
   return {
     subject: SITE_NAMED_SUBJECT,
-    subjectVars: { name: a.name },
-    preheader: SITE_NAMED_PREHEADER,
-    preheaderVars: { until: a.until },
+    subjectVars: { name },
+    preheader: confirm === null ? SITE_NAMED_PREHEADER_CONFIRMED : SITE_NAMED_PREHEADER,
+    preheaderVars: confirm === null ? { until } : { date: confirm.date },
     reason: SITE_NAMED_REASON,
     blocks: [
       { block: "heading", text: SITE_NAMED_HEADING },
-      { block: "paragraph", text: SITE_NAMED_BODY, vars: a },
+      { block: "paragraph", text: SITE_NAMED_BODY, vars: { name, until } },
+      ...(confirm === null
+        ? []
+        : ([
+            { block: "paragraph", text: SITE_NAMED_CONFIRM, vars: { email: confirm.email } },
+            { block: "paragraph", text: SITE_NAMED_CONFIRM_WHY, vars: { date: confirm.date } },
+            { block: "paragraph", text: SITE_NAMED_MISSING },
+          ] as const)),
       { block: "action", label: SITE_NAMED_ACTION, href: appHref("/app"), variant: "primary" },
       { block: "notice", text: REACH_A_PERSON },
+    ],
+  };
+}
+
+/** The registrar's mail is still not confirmed. `last`, the reminder before the name goes offline. */
+export function buildNameConfirm(a: ToConfirm & { name: string; last: boolean }): SiteMail {
+  const { name, email, date, last } = a;
+  return {
+    subject: last ? SITE_CONFIRM_SUBJECT_LAST : SITE_CONFIRM_SUBJECT,
+    subjectVars: last ? { name, date } : { name },
+    preheader: last ? SITE_CONFIRM_PREHEADER_LAST : SITE_CONFIRM_PREHEADER,
+    preheaderVars: last ? {} : { date },
+    reason: SITE_CONFIRM_REASON,
+    blocks: [
+      { block: "pill", text: NEEDS_YOU },
+      { block: "heading", text: SITE_CONFIRM_HEADING },
+      { block: "paragraph", text: SITE_CONFIRM_BODY, vars: { name } },
+      { block: "paragraph", text: SITE_CONFIRM_HOW, vars: { email, date } },
+      { block: "paragraph", text: SITE_CONFIRM_WHY },
+      { block: "action", label: SITE_CONFIRM_ACTION, href: appHref("/app"), variant: "primary" },
+      { block: "notice", text: SITE_CONFIRM_MISSING },
+    ],
+  };
+}
+
+/** The name was switched off because nobody confirmed the registrar's mail. */
+export function buildNameHold(a: { name: string; email: string }): SiteMail {
+  return {
+    subject: SITE_HOLD_SUBJECT,
+    subjectVars: { name: a.name },
+    preheader: SITE_HOLD_PREHEADER,
+    preheaderVars: { name: a.name },
+    reason: SITE_HOLD_REASON,
+    blocks: [
+      { block: "pill", text: NEEDS_YOU },
+      { block: "heading", text: SITE_HOLD_HEADING, vars: { name: a.name } },
+      { block: "paragraph", text: SITE_HOLD_LINE, vars: { name: a.name } },
+      { block: "paragraph", text: SITE_HOLD_HOW, vars: { name: a.name, email: a.email } },
+      { block: "action", label: SITE_CONFIRM_ACTION, href: appHref("/app"), variant: "primary" },
+      { block: "notice", text: SITE_NAMED_MISSING },
     ],
   };
 }

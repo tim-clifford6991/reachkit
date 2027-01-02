@@ -7,6 +7,7 @@ import { sql } from "./seed";
 import { HOMEPAGE_ACCOUNT } from "./seed-homepage";
 
 const byTestId = (id: string): string => `[data-testid="${id}"]`;
+const TO_CONFIRM = "confirm_by = now() + interval '12 days', offline_at = null", SWITCHED_OFF = "confirm_by = now() - interval '1 day', offline_at = now()";
 const { siteId, domain } = HOMEPAGE_ACCOUNT;
 
 /** A phone narrower than the sweep's own: a picture of its own, and nothing wider than the window. */
@@ -96,6 +97,7 @@ const setupAgain = async (page: Page): Promise<void> => {
   await settleForMeasurement(page);
 };
 const SAVED = `${SAID}:has-text("Saved.")`, ASKED = `${SAID}:has-text("refunding")`, FAILED = `${CARD} [role=alert]`;
+const NO_NEEDS = 'h1:has-text("Nothing Needs You")';
 const refusedAs = (detail: string) => order(`held_because = 'contact.${detail}', held_at = now()`);
 
 export const HOMEPAGE_STATES = [
@@ -108,7 +110,7 @@ export const HOMEPAGE_STATES = [
   state("name with an unnamed refusal", "/setup/owner", { [byTestId("setup-owner-refused-email")]: 0, [byTestId("setup-owner-refused")]: 1 }, refusedAs("unknown")),
   state("name being registered", "/setup/owner", { [byTestId("setup-progress")]: 1 }, order("held_because = null, held_at = null")),
   state("name not bought", "/app", { [byTestId("overview-site-lost")]: 1, [byTestId("overview-site-another")]: 1, [byTestId("shell-onboarding")]: 0, [byTestId("shell-top-publishing")]: 0, [byTestId("shell-publishing")]: 0 }, order("state = 'failed', failed_at = now(), failed_because = 'taken'")),
-  state("other names to choose", "/app", { [`${CARD} input[type=radio]`]: 3, [byTestId("overview-site-another")]: 0 }, { press: listed }),
+  state("other names to choose", "/app", { [`${CARD} input[type=radio]`]: 3, [`${CARD} p:has-text("can’t be undone")`]: 1, [byTestId("overview-site-another")]: 0 }, { press: listed }),
   state("another name saved", "/app", { [SAVED]: 1, [`${CARD} button`]: 2 }, { press: took("saved", SAVED) }),
   state("another name gone", "/app", { [FAILED]: 1, [`${CARD} input[type=radio]`]: 3 }, { press: took("failed", FAILED) }),
   state("too many names asked", "/app", { [FAILED]: 1, [byTestId("overview-site-another")]: 1 }, { press: took("limit", FAILED) }),
@@ -117,10 +119,14 @@ export const HOMEPAGE_STATES = [
   state("everything back not asked", "/app", { [FAILED]: 1, [`${CARD} dialog[open]`]: 0 }, { press: back(false, FAILED) }),
   state("name paid back", "/app", { [byTestId("overview-site-back")]: 1 }, order("all_back_at = now()")),
   state("name registered", "/app", { [byTestId("overview-site-waiting")]: 1 }, order("state = 'registered', registered_at = now(), registrant = null, all_back_at = null")),
+  state("name to confirm", "/app", { [byTestId("overview-name-open")]: 1, ['p:has-text("Two things will need you")']: 0 }, order(`confirm_email = '${OWNER.email}', ${TO_CONFIRM}`)),
+  state("name switched off", "/app", { [byTestId("overview-name-offline")]: 1 }, order(SWITCHED_OFF)),
   state("homepage before its name", "/app/business", { [byTestId("business-homepage")]: 1, [byTestId("business-home-name")]: 0 }),
   state("homepage preview", "/setup/preview", { h1: 1, "#offers": 1, "#asks": 1, "#reach-heading": 1 }, { before: () => void named() }),
   state("homepage named", "/app/settings/pages", { [byTestId("setting-destinations-change")]: 0 }),
   state("homepage live", "/", { h1: 1, "#offers": 1, "#asks": 1, "#reach-heading": 1 }, { before: () => void live(), host: domain }),
   state("homepage live", "/app/business", { [byTestId("business-homepage")]: 1, [byTestId("business-home-name")]: 1 }),
   state("setup once the homepage is live", "/setup", { [byTestId("setup-progress")]: 0, [byTestId("overview")]: 1, [byTestId("overview-site-waiting")]: 0 }, { press: setupAgain }),
+  state("name to confirm with the homepage live", "/app", { [byTestId("overview-name-open")]: 1, [byTestId("overview-site-waiting")]: 0, [NO_NEEDS]: 0 }, order(TO_CONFIRM)),
+  state("name switched off with the homepage live", "/app", { [byTestId("overview-name-offline")]: 1, [byTestId("overview-site-waiting")]: 0, [NO_NEEDS]: 0 }, order(SWITCHED_OFF)),
 ];

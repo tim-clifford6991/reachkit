@@ -36,7 +36,8 @@ import { HEAD, OVERVIEW, REGION } from "../../_overview/frame";
 import { TilesSkeleton } from "../../_overview/skeletons";
 import { requireSetUpAccount } from "../../_session/account";
 import { spare } from "../../_session/demo";
-import { nameStands } from "@/lib/account/billing";
+import { nameStands, nameToConfirm } from "@/lib/account/billing";
+import { ConfirmName } from "../../../_site/ConfirmName";
 import { SiteProgress } from "../../../_site/SiteProgress";
 import { hostedHostFor } from "@/lib/publish/destinations/store";
 
@@ -90,9 +91,13 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
 
   // Until its homepage is live the screen says how far it is, and asks for what only the customer can give.
   const { userId, siteId, homepage } = await requireSetUpAccount();
-  if (homepage !== undefined && (await hostedHostFor(siteId))?.state !== "live") {
+  const toConfirm = homepage === undefined ? null : await nameToConfirm(userId).catch(spare(null));
+  const live = homepage === undefined || (await hostedHostFor(siteId))?.state === "live";
+  const confirmName = toConfirm === null ? null : <ConfirmName ask={toConfirm} live={live} />;
+  if (!live) {
     return (
       <div className={OVERVIEW} data-testid="overview">
+        {confirmName}
         <SiteProgress stand={await nameStands(userId)} />
         {overview.waitingPage === null ? null : <WaitingPageCard page={overview.waitingPage} timeZone={timeZone} now={overview.today} />}
       </div>
@@ -109,13 +114,13 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
       : null;
   // The side panel's choice is the one request; the supply line below asks only where the panel is collapsed and the choice is not on screen.
   const panelAsks = onboarding.kind === "notice" && onboarding.key === MARKET_TOO_SMALL;
-  const asks = panelAsks || notice === MARKET_TOO_SMALL;
+  const asks = panelAsks || notice === MARKET_TOO_SMALL || (toConfirm !== null && toConfirm.email !== null);
 
   const facts = await factsRead;
   const week = thisWeek?.week ?? null;
   const weekPages = week?.pages ?? 0;
 
-  // The head. A page that cannot go out without the customer outranks "nothing needs you"; while a notice asks for a market the day alone is the heading.
+  // The head. A page that cannot go out without the customer outranks "nothing needs you"; while a notice asks for something the day alone is the heading.
   const today = formatDay(overview.today, timeZone);
   const eyebrow = weeks.kind === "counted" ? copy("overview.head.eyebrow", { n: String(weeks.week), day: today }) : today;
   const needs = overview.needsYou;
@@ -162,6 +167,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
 
   return (
     <div className={OVERVIEW} data-testid="overview">
+      {confirmName}
       <div className={HEAD}>
         {steps}
         <ReleaseNoticeLine noticeKey={notice} saved={notice === MARKET_TOO_SMALL ? await readSavedChange().catch(spare(null)) : null} due={formatDate(nextDueOn, timeZone)} />

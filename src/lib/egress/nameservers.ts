@@ -6,16 +6,18 @@
 // this lookup must never be the reason that record is slow or missing:
 // bounded by `DNS_TIMEOUT_MS`, the same bound `resolvesInDns` holds, and
 // every failure — no such zone, no NS records, a resolver error, a hang —
-// is the one `null` a caller reads as "could not look it up".
+// is the one `null` a caller reads as "could not look it up". `nameInDns`
+// asks the same question where "no such name" must be told from a failure.
 //
 // Never throws; never opens a socket to the domain itself.
 import dns from "node:dns";
 import { DNS_TIMEOUT_MS } from "@/lib/config/constants";
 
-/** The nameservers `domain` is delegated to, lowercased and without the
- *  trailing dot, in the resolver's order — or `null` where there is no
- *  answer to give. `domain` is a bare zone name, never a URL. */
-export async function nameserversOf(domain: string): Promise<readonly string[] | null> {
+/** The NS answer as the resolver gave it: the servers, none for a name that
+ *  exists without any, its own "no such name", or `null` where it could not say. */
+type NsAnswer = readonly string[] | "no such name" | null;
+
+async function askNs(domain: string): Promise<NsAnswer> {
   const name = domain.trim().toLowerCase().replace(/\.+$/, "");
   if (name === "") return null;
 
@@ -27,15 +29,26 @@ export async function nameserversOf(domain: string): Promise<readonly string[] |
   // one is a failed lookup like any other.
   const lookup = Promise.resolve()
     .then(() => dns.promises.resolveNs(name))
-    .then((records): readonly string[] | null => {
-      const servers = records.map((r) => r.trim().toLowerCase().replace(/\.+$/, "")).filter((r) => r !== "");
-      return servers.length === 0 ? null : servers;
-    })
-    .catch((): null => null);
+    .then((records): NsAnswer => records.map((r) => r.trim().toLowerCase().replace(/\.+$/, "")).filter((r) => r !== ""))
+    .catch((error: { code?: unknown } | null): NsAnswer => (error?.code === "ENOTFOUND" ? "no such name" : error?.code === "ENODATA" ? [] : null));
 
   try {
     return await Promise.race([lookup, timeout]);
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** The nameservers `domain` is delegated to, lowercased and without the
+ *  trailing dot, in the resolver's order — or `null` where there is no
+ *  answer to give. `domain` is a bare zone name, never a URL. */
+export async function nameserversOf(domain: string): Promise<readonly string[] | null> {
+  const servers = await askNs(domain);
+  return servers === null || servers === "no such name" || servers.length === 0 ? null : servers;
+}
+
+/** Whether public DNS knows `domain` at all, with or without an address; `null` where it could not be asked. */
+export async function nameInDns(domain: string): Promise<boolean | null> {
+  const servers = await askNs(domain);
+  return servers === null ? null : servers !== "no such name";
 }

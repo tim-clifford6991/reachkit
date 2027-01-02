@@ -129,6 +129,17 @@ export async function purchaseStands(orderId: string): Promise<"completed" | "pe
   return error?.code === "invalid-contact" ? contact(error.details?.invalidField) : notBought(error?.code, "order_failed");
 }
 
+/** Whether whoever holds the registrant's email address confirmed it to the registrar: `soon` in the first half hour, when Vercel
+ *  cannot tell yet; else the address it wrote to and the last day. Vercel's interface can neither send that mail again nor change the address. */
+export async function contactVerification(name: string): Promise<"confirmed" | "soon" | { readonly email: string; readonly by: Date }> {
+  const answer = await vercelAnswer("GET", nameUrl(name, "contact-verification")), body = answer?.body as { code?: unknown; verified?: unknown; email?: unknown; verifyBy?: unknown } | null | undefined;
+  if (answer?.status === 400 && body?.code === "bought_too_recently") return "soon";
+  if (answer?.status === 200 && body?.verified === true) return "confirmed";
+  const by = new Date(typeof body?.verifyBy === "string" ? body.verifyBy : NaN);
+  if (answer?.status !== 200 || body?.verified !== false || typeof body.email !== "string" || Number.isNaN(by.getTime())) throw new Error(`vercel registrar: confirmation answered ${answer?.status ?? "nothing"}`);
+  return { email: body.email, by };
+}
+
 /** One more year's price in US dollars, or `null` where Vercel sells none by the single year. Buys nothing. */
 export async function renewalQuote(name: string): Promise<number | null> {
   const price = await read(`${nameUrl(name, "price")}?years=1`);

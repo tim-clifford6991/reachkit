@@ -16,7 +16,7 @@ const LIGHT = "text-sm text-base-content/70 wrap-anywhere";
 
 const lostWords = () =>
   wordsOf([
-    "chrome.footer.contact.address", "overview.site.lost.another", "overview.site.lost.another.line", "overview.site.lost.another.none", "overview.site.lost.another.action", "overview.site.lost.another.saved",
+    "chrome.footer.contact.address", "overview.site.lost.another", "overview.site.lost.another.line", "overview.site.lost.another.none", "overview.site.lost.another.check", "overview.site.lost.another.action", "overview.site.lost.another.saved",
     "overview.site.lost.refund", "overview.site.lost.refund.ask", "overview.site.lost.refund.action", "overview.site.lost.refund.keep", "overview.site.lost.refund.asked", "overview.site.lost.failed",
     "site.name.price", "site.name.price.two", "site.name.limit", "site.name.unread",
   ]);
@@ -102,7 +102,8 @@ export function SiteProgress({ stand }: { stand: NameStand | null }): React.JSX.
             <Row icon={House} state={named === null ? "next" : "now"} title={copy("overview.site.home")} line={copy("overview.site.home.line")} />
             <Row icon={FileText} state="next" title={copy("overview.site.pages")} line={copy("overview.site.pages.line")} />
           </ol>
-          <p className="text-sm">{copy("overview.site.turn")}</p>
+          {/* Once registered, the notice above asks for the mail, and only while it is not confirmed. */}
+          {named === null ? <p className="text-sm">{copy("overview.site.turn")}</p> : null}
         </>
       )}
       {help}

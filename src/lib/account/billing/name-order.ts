@@ -18,17 +18,15 @@ import { buyYear, endingAsksMore, nameOffer, purchaseStands, renewalQuote, teamN
 import { stripe, type Stripe } from "../stripe/client";
 import { accountMode } from "../stripe/mode";
 import { endSubscriptionNow } from "./end-now";
+import { readConfirmation, TEST_ORDER } from "./name-confirm";
 import { allBackOn, askAgain } from "./name-owner";
 import { nameYearEuros } from "./name-year";
 import { billingStore, type BillingRow } from "./store";
 
 const HELD = "id, user_id, name, state, quote_usd, paid_eur, invoice_id, registrant, order_id, refund_eur, held_because, held_at, failed_because, lost_mails, details_at, terms_accepted_at, ordered_at, registered_at, placed_at, failed_at, all_back_at, refunded_at" as const;
-type Order = Omit<Tables<"name_orders">, "email" | "next_usd" | "chosen_at" | "paid_at">;
+type Order = Omit<Tables<"name_orders">, "email" | "next_usd" | "chosen_at" | "paid_at" | "confirm_email" | "confirm_by" | "confirmed_at" | "offline_at">;
 type Settled = { readonly done: true } | { readonly degraded: string };
 const DONE: Settled = { done: true };
-
-/** The order id of a name paid for in Stripe's test mode, which is never bought. */
-const TEST_ORDER = "test";
 
 /** Held once on an answer that may only mean Vercel could not tell. */
 const NOT_CONFIRMED = "not-confirmed";
@@ -231,14 +229,26 @@ async function place(order: Order, account: BillingRow): Promise<Settled> {
   }
   const event = `name-registered/${order.id}`, waits = await mailWaits(event);
   if (waits === null) {
+    const confirm = order.order_id === TEST_ORDER ? "confirmed" : await readConfirmation(order).catch((error: unknown) => (console.error(JSON.stringify({ event: "name_confirmation_unread", order: order.id, detail: String(error) })), null));
+    // The mail says what is left to confirm, so it waits until Vercel can tell.
+    if (confirm === "soon") return difference(order, account);
+    if (confirm === null) {
+      // Money owed never waits for what only a mail needs.
+      await difference(order, account);
+      return { degraded: "name-confirmation-unread" };
+    }
     const held = order.order_id === TEST_ORDER ? undefined : (await teamNames()).find(({ name }) => name === order.name);
     const aYearOn = new Date(order.registered_at!);
     aYearOn.setUTCFullYear(aYearOn.getUTCFullYear() + 1);
     const until = held?.expiresAt ?? aYearOn;
-    const sent = await sendEmail({ kind: "account", to: account.email, event, ...buildNameRegistered({ name: order.name, until: formatDate(until, "UTC") }) });
+    const sent = await sendEmail({ kind: "account", to: account.email, event, ...buildNameRegistered({ name: order.name, until: formatDate(until, "UTC"), confirm: confirm === "confirmed" ? null : { email: confirm.email, date: formatDate(confirm.by, "UTC") } }) });
     if (!sent.sent && !(await noteUnsent(event, sent.reason))) return { degraded: "name-mail-unsent" };
   }
-  if (waits !== "rests") await move(order, { placed_at: stamp() });
+  if (waits !== "rests") {
+    // Not `move`: the difference may have gone back on an earlier run, and the mail is still told once.
+    const { error } = await dbAdmin().from("name_orders").update({ placed_at: stamp() }).eq("id", order.id).eq("state", "registered");
+    if (error !== null) throw new Error(`name order: ${error.message}`);
+  }
   return difference(order, account);
 }
 
