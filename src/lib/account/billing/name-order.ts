@@ -93,7 +93,7 @@ export async function namesOwed(): Promise<readonly string[]> {
   return data.map(({ id }) => id);
 }
 
-async function one(column: "id" | "user_id", value: string): Promise<Order | null> {
+async function one(column: "id" | "user_id" | "invoice_id", value: string): Promise<Order | null> {
   const { data, error } = await dbAdmin().from("name_orders").select(HELD).eq(column, value).order("chosen_at", { ascending: false }).limit(1);
   if (error !== null) throw new Error(`name order: ${error.message}`);
   return data[0] ?? null;
@@ -300,13 +300,26 @@ async function difference(order: Order, account: BillingRow): Promise<Settled> {
   return giveBack(order, account, await payment(order, account), order.refund_eur * 100);
 }
 
+/** The refund this app made for an order, which carries the order's id; one made by hand carries none. */
+async function ownRefund(order: Order, account: BillingRow): Promise<Stripe.CreditNote | undefined> {
+  const notes = await stripe(accountMode(account)).creditNotes.list({ invoice: order.invoice_id!, limit: 100 });
+  return notes.data.find((note) => note.metadata?.name_order === order.id);
+}
+
+/** Whether all a payment held besides its name has gone back. Read from Stripe as it stands now, and a cheaper name's
+ *  difference is counted as the name's, so neither the order of two refunds nor a repeat changes the answer. */
+export async function allButNameBack(invoiceId: string, account: BillingRow): Promise<boolean> {
+  const order = await one("invoice_id", invoiceId);
+  if (order === null) return false;
+  const [paid, own] = await Promise.all([payment(order, account), ownRefund(order, account)]);
+  return paid.stands !== "unpaid" && paid.left + (own?.amount ?? 0) <= order.paid_eur! * 100;
+}
+
 /** Once an order: Stripe is asked for an earlier run's note first, and the key covers two runs at the same moment. */
 async function giveBack(order: Order, account: BillingRow, paid: Payment, amount: number): Promise<Settled> {
-  const vendor = stripe(accountMode(account)), invoice = order.invoice_id!;
-  const notes = await vendor.creditNotes.list({ invoice, limit: 100 });
-  if (!notes.data.some((note) => note.metadata?.name_order === order.id)) {
+  if ((await ownRefund(order, account)) === undefined) {
     if (paid.stands === "gone" || paid.left < amount || amount <= 0) return close(order);
-    await vendor.creditNotes.create({ invoice, amount, refund_amount: amount, metadata: { name_order: order.id } }, { idempotencyKey: `name-order/${order.id}` });
+    await stripe(accountMode(account)).creditNotes.create({ invoice: order.invoice_id!, amount, refund_amount: amount, metadata: { name_order: order.id } }, { idempotencyKey: `name-order/${order.id}` });
   }
   await move(order, { refunded_at: stamp(), registrant: null });
   return DONE;

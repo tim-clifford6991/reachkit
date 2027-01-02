@@ -90,12 +90,11 @@ async function liveOn(customer: string, mode: StripeMode): Promise<string[]> {
   return live;
 }
 
-/** SPEC §3: a full refund of the last paid month or an opened dispute ends access and paid generation at once; a partial refund, or an earlier month's, changes nothing. */
+/** SPEC §3: a refund of the last paid month, whole or all but its name's price, or an opened dispute ends access and paid generation at once; any other refund changes nothing. */
 export async function onRefundOrDispute(event: Stripe.Event, mode: StripeMode = "main"): Promise<{ ended: boolean }> {
   let charge: Stripe.Charge;
   if (event.type === "charge.refunded") {
     charge = event.data.object as Stripe.Charge;
-    if (!charge.refunded) return { ended: false };
   } else {
     const dispute = event.data.object as Stripe.Dispute, named = dispute.charge;
     // Before anything that can fail: the deadline runs whether or not the account is found.
@@ -128,6 +127,11 @@ export async function onRefundOrDispute(event: Stripe.Event, mode: StripeMode = 
   const paidFor = paid?.subscription ?? null;
   // The daily check gives a name's year back itself and tells us there, so nothing is left to do by hand.
   if (event.type === "charge.refunded" && paid !== null && isNameYear(paid.invoice)) return { ended: false };
+  if (event.type === "charge.refunded" && !charge.refunded) {
+    // Imported lazily: `name-order.ts` ends plans through this file.
+    const { allButNameBack } = await import("./name-order");
+    if (paid === null || !(await allButNameBack(paid.invoice.id, account))) return { ended: false };
+  }
   if (paid === null || paidFor === null || paidFor !== account.stripe_subscription_id) {
     // Unresolved is never taken for the held subscription: a person decides, and access stays on meanwhile.
     console.warn(JSON.stringify({ event: "billing_refund_not_held", resolved: paidFor !== null, needsPerson: paidFor === null }));

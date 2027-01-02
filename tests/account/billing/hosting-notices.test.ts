@@ -20,7 +20,7 @@ vi.mock("@/lib/vendors/vercel/registrar", () => registrar);
 const vercel = vi.fn();
 vi.mock(import("@/lib/vendors/vercel/domains"), async (original) => ({ ...(await original()), vercelAnswer: vercel }));
 
-const { anotherName, keepName, nameAllBack, namesDue, namesOwed, nameYearEuros, onSubscriptionEvent, settleName, sendHostingEndNotice, sitesDueHostingEndNotice } = await import(
+const { anotherName, keepName, nameAllBack, namesDue, namesOwed, nameYearEuros, onRefundOrDispute, onSubscriptionEvent, settleName, sendHostingEndNotice, sitesDueHostingEndNotice } = await import(
   "@/lib/account/billing"
 );
 const { MAIL_KINDS } = await import("@/lib/mail/kinds");
@@ -375,15 +375,15 @@ describe("SPEC §3 — a customer's own name, one year at a time", () => {
 // Bought once whatever reruns, only for money still with us, and given back once. The claim's own lock is proven on the live schema.
 describe("SPEC §3 — a chosen name is bought once, or its customer gets everything back", () => {
   const NAME = "cafe-anna.com", AT = new Date("2027-01-10T09:00:00.000Z"), DAY_MS = 24 * 60 * 60 * 1000;
-  let did: string[], invoice: Record<string, unknown>, charge: Record<string, unknown>, notes: { metadata: { name_order: string } }[], creditError: Error | null;
+  let did: string[], invoice: Record<string, unknown>, charge: Record<string, unknown>, notes: { amount: number; metadata: { name_order: string } }[], creditError: Error | null;
   const order = () => db.rows("name_orders")[0]!;
   const stripe = {
-    invoices: { retrieve: async () => invoice },
-    invoicePayments: { list: async () => ({ data: [{ payment: { payment_intent: { latest_charge: charge } } }] }) },
+    invoices: { retrieve: async () => invoice, list: async () => ({ data: [invoice] }) },
+    invoicePayments: { list: async () => ({ data: [{ invoice, payment: { payment_intent: { latest_charge: charge } } }] }) },
     subscriptions: { cancel: async (id: string) => void did.push(`end ${id}`) },
     creditNotes: {
       list: async () => ({ data: notes }),
-      create: async (note: { refund_amount: number; metadata: { name_order: string } }) => {
+      create: async (note: { amount: number; refund_amount: number; metadata: { name_order: string } }) => {
         if (creditError !== null) throw creditError;
         did.push(`refund ${note.refund_amount}`);
         notes.push(note);
@@ -394,7 +394,7 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
   beforeEach(() => {
     vi.setSystemTime(AT);
     [did, notes, creditError] = [[], [], null];
-    invoice = { id: "in_1", status: "paid", livemode: true, parent: { subscription_details: { subscription: "sub_1" } } };
+    invoice = { id: "in_1", status: "paid", livemode: true, parent: { type: "subscription_details", subscription_details: { subscription: "sub_1" } }, lines: { data: [{ period: { end: AT.getTime() / 1000 } }] } };
     charge = { amount: 10100, amount_refunded: 0, refunded: false, disputed: false };
     db.seed("name_orders", [{ id: "n1", user_id: "u1", name: NAME, state: "details", quote_usd: 11.9, paid_eur: 23, invoice_id: "in_1", registrant: { phone: "+49401234567" }, order_id: null, refund_eur: null, lost_mails: 0, held_because: null, held_at: null, details_at: AT.toISOString(), terms_accepted_at: AT.toISOString(), placed_at: null, all_back_at: null, refunded_at: null }]);
     db.rpcs.set("name_order_claim", ({ p_id, p_at }) => {
@@ -517,5 +517,23 @@ describe("SPEC §3 — a chosen name is bought once, or its customer gets everyt
     await tick();
     await tick();
     expect(did).toEqual(["buy anna.shop 2.99", "refund 1700"]);
+  });
+
+  // €78 for the month and an €80 name, whose €79 difference is more than the month: only what each refund was for tells them apart.
+  it.each([
+    ["the month by hand", ["month"], [1]],
+    ["the difference, then the month", ["difference", "month"], [0, 1]],
+    ["the month, then the difference", ["month", "difference"], [1, 1]],
+  ])("refunding %s, each told twice, ends access with the month alone, and the name stays theirs", async (_what, refunds, ended) => {
+    Object.assign(order(), { state: "registered", registrant: null, placed_at: AT.toISOString(), paid_eur: 80, refund_eur: refunds.includes("difference") ? 79 : null });
+    charge.amount = 15800;
+    const seen: number[] = [];
+    for (const each of refunds) {
+      if (each === "difference") await tick();
+      charge.amount_refunded = Number(charge.amount_refunded) + (each === "month" ? 7800 : 7900);
+      for (let told = 0; told < 2; told++) await onRefundOrDispute({ type: "charge.refunded", livemode: true, data: { object: { ...charge, id: "ch_1", customer: "cus_1", payment_intent: "pi_1" } } } as never);
+      seen.push(did.filter((act) => act === "end sub_1").length);
+    }
+    expect([seen, did.filter((act) => act === "refund 7900").length, order().state, order().name]).toEqual([ended, refunds.length - 1, "registered", NAME]);
   });
 });
