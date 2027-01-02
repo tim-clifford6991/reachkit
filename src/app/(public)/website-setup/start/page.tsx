@@ -27,7 +27,7 @@ export type StartWords = ReturnType<typeof startWords>;
 export default async function StartPage(): Promise<React.JSX.Element> {
   if (!(await startsOpen())) redirect(PUBLIC_ROUTE_SEO.websiteSetup.route);
   return (
-    <StartFrame>
+    <StartFrame at={0}>
       <StartForm words={startWords()} />
     </StartFrame>
   );

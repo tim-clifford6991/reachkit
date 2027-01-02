@@ -170,6 +170,11 @@ export interface HomepageAnswers {
   locale: Locale;
   /** Empty is nationwide or online; `null` is no answer. */
   place: string | null;
+  /** The first things it sells, in its own words. */
+  offers: readonly string[];
+  phone: string;
+  address: string;
+  hours: string;
   timezone: string | null;
 }
 
@@ -180,8 +185,10 @@ export async function commitHomepage(siteId: string, a: HomepageAnswers): Promis
   await writeSiteLocale(siteId, a.locale);
   const area = await writePlace(siteId, a.place ?? undefined);
   await saveKind({ siteId, kind: a.kind });
-  const edits = await readBusinessEdits(siteId);
-  await writeBusinessEdits({ siteId, edits: { ...edits, own: { ...edits.own, name: a.name, ...(area?.place == null ? {} : { place: shownPlace(area.place) }) } } });
+  const { offersSaved } = await import("@/lib/site-profile/business/change");
+  const edits = offersSaved(await readBusinessEdits(siteId), a.offers.map((to) => ({ from: null, to })));
+  const { name, phone, address, hours } = a;
+  await writeBusinessEdits({ siteId, edits: { ...edits, own: { ...edits.own, name, phone, address, hours, ...(area?.place == null ? {} : { place: shownPlace(area.place) }) } } });
   await writeTimezone(siteId, a.timezone);
   await updateSite(siteId, { setup_completed_at: new Date().toISOString(), setup_step: null });
 }

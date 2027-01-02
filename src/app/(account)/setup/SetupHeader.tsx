@@ -16,11 +16,11 @@ const LABEL = {
   publishing: "setup.step.publishing",
 } as const;
 
-/** `step` is `null` while the step is not known yet: every bar is drawn, none is current. Left out, setup has one screen and no bar. */
+/** `step` is `null` while the step is not known yet: every bar is drawn, none is current. */
 export type HeaderWords = Words<"chrome.wordmark" | "draft.live.new-tab" | typeof SETTINGS_TAB_COPY_KEY.account | (typeof LABEL)[SetupStepId]>;
 
-export function SetupHeader(p: { step?: SetupStepId | null; words: HeaderWords; children?: React.ReactNode }): React.JSX.Element {
-  const at = p.step == null ? -1 : SETUP_STEPS.indexOf(p.step);
+export function SetupHeader(p: { step: SetupStepId | null; words: HeaderWords; children?: React.ReactNode }): React.JSX.Element {
+  const at = p.step === null ? -1 : SETUP_STEPS.indexOf(p.step);
   return (
     <header className={HEADER}>
       <div className={HEADER_INNER}>
@@ -31,7 +31,7 @@ export function SetupHeader(p: { step?: SetupStepId | null; words: HeaderWords; 
             {p.words[SETTINGS_TAB_COPY_KEY.account]} <span className="sr-only">{p.words["draft.live.new-tab"]}</span>
           </a>
         </div>
-        {p.step === undefined ? null : <ol className={STEPS} data-testid="setup-steps" data-current={p.step ?? undefined}>
+        <ol className={STEPS} data-testid="setup-steps" data-current={p.step ?? undefined}>
           {SETUP_STEPS.map((id, index) => {
             const done = index < at;
             const current = index === at;
@@ -54,7 +54,7 @@ export function SetupHeader(p: { step?: SetupStepId | null; words: HeaderWords; 
               </li>
             );
           })}
-        </ol>}
+        </ol>
         {p.children}
       </div>
     </header>

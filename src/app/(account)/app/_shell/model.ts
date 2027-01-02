@@ -83,6 +83,8 @@ export interface ShellModel {
    * visit and the shortcut is therefore not drawn. */
   blog: string | null;
   publishing: PublishingState;
+  /** No website is on its way, as its name was not bought: the frame then says nothing of publishing. */
+  unsaid?: true;
   /** Whether ReachKit stopped its own work, stated on every app screen by `StoppedNotice` alone. */
   stopped: boolean;
 }

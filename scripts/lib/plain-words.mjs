@@ -110,7 +110,7 @@ export const PRESS_KEY = /(?:\.(?:action|submit|cta|button)|\.(?:action|cta)\.(?
 // The verbs a press may open with. A button with a new verb adds it here, so a reviewer sees it.
 export const PRESS_VERBS = new Set([
   "add", "check", "choose", "confirm", "connect", "continue", "do", "edit", "email", "finish", "get", "look", "open", "pause", "preview", "put", "read",
-  "reconnect", "resume", "save", "scan", "see", "send", "show", "sign", "start", "stop", "tell", "turn", "update", "view", "write",
+  "reconnect", "resume", "save", "scan", "see", "send", "show", "sign", "start", "stop", "tell", "turn", "update", "use", "view", "write",
 ]);
 
 // A press the owner named themself, counted by no verb rule (owner 2026-11-14, issue 2685).

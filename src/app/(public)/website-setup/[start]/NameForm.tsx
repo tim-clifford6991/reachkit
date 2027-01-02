@@ -11,14 +11,13 @@ import type { NameChoice } from "@/lib/site-start";
 import type { NameState } from "@/lib/site-start/example";
 import { Surface } from "@/ui/layout";
 import { checkName, continueToPayment } from "../actions";
+import { CLEAR, NameRows } from "../NameRows";
 import { WriteTo } from "../WriteTo";
 import type { NameWords } from "./page";
 
 const CARD = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";
 const CARD_BODY = "card-body gap-4 p-5";
 const TITLE = "text-(length:--t-h3) font-semibold";
-/** What holds the focus stops clear of the bar at the foot. */
-const CLEAR = "scroll-mb-56";
 const OWN = { type: "text", inputMode: "url", autoComplete: "off", autoCapitalize: "none", spellCheck: false } as const;
 
 const money = (cents: number): string => `€${cents / 100}`;
@@ -49,8 +48,6 @@ export function NameForm(p: { id: string; state: NameState; pagesCents: number; 
     window.addEventListener("pageshow", shown);
     return () => window.removeEventListener("pageshow", shown);
   }, []);
-
-  const price = ({ first, later }: NameChoice): string => (first === later ? fill(w["site.name.price"], { price: whole(first) }) : fill(w["site.name.price.two"], { first: whole(first), later: whole(later) }));
 
   function check(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -104,29 +101,11 @@ export function NameForm(p: { id: string; state: NameState; pagesCents: number; 
     });
   }
 
-  const rows = (list: readonly NameChoice[], label: string): React.JSX.Element => (
-    <div className="flex min-w-0 flex-col gap-2" role="radiogroup" aria-label={label}>
-      {list.map((each) => (
-          <label key={each.name} className={`flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-field border px-4 py-3 ${CLEAR} ${chosen === each.name ? "border-primary bg-primary/5" : "border-base-300"}`}>
-            <input
-              type="radio"
-              name={`${id}-name`}
-              value={each.name}
-              checked={chosen === each.name}
-              onChange={() => {
-                setChosen(each.name);
-                setRefusal(null);
-              }}
-              className={`radio radio-primary radio-sm shrink-0 ${CLEAR}`}
-            />
-            <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
-              <span className="min-w-0 font-semibold wrap-anywhere">{each.name}</span>
-              <span className="text-sm">{price(each)}</span>
-            </span>
-          </label>
-      ))}
-    </div>
-  );
+  const choose = (name: string): void => {
+    setChosen(name);
+    setRefusal(null);
+  };
+  const rows = (list: readonly NameChoice[], label: string): React.JSX.Element => <NameRows names={list} label={label} chosen={chosen} onChoose={choose} words={w} />;
 
   const said = p.state.said === null ? (names.length === 0 ? w["site.name.none"] : null) : w[`site.name.${p.state.said}`];
   const back = p.state.back === null || p.state.chosen === null ? null : fill(w[p.state.back === "free" ? "site.back.unpaid" : "site.back.taken"], { name: p.state.chosen });

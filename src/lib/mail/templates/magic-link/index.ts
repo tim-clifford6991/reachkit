@@ -129,12 +129,12 @@ export function buildPaidMagicLink(a: { href: string; address: string; place: nu
   const name = a.name ?? null, site = name !== null || a.plan?.siteCents !== undefined;
   return {
     subject: PAID_SUBJECT,
-    preheader: site ? PAID_SITE_PREHEADER : PAID_PREHEADER,
+    ...(name === null ? { preheader: PAID_PREHEADER } : { preheader: PAID_SITE_PREHEADER, preheaderVars: { name: name.name } }),
     reason: PAID_REASON,
     blocks: [
       ...paidOpening(a.place),
       { block: "paragraph", text: PAID_RECEIVED },
-      { block: "paragraph", text: site ? PAID_SITE_LINE : PAID_LINE },
+      ...(name !== null ? [{ block: "paragraph", text: PAID_SITE_LINE, vars: { name: name.name } } as const] : site ? [] : [{ block: "paragraph", text: PAID_LINE } as const]),
       ...(a.pageFirst ? [{ block: "paragraph", text: PAID_PAGE_FIRST } as const] : []),
       { block: "facts", items: planRows(a.plan, name), face: "body" },
       { block: "paragraph", text: PAID_BODY },

@@ -83,6 +83,12 @@ async function sendOwnerDigest(day: string): Promise<EngineResult> {
 const mails = (morning: Date): readonly Obligation[] => [
   // SPEC §8: the win-back 30 days after access ended, re-decided at send time.
   { name: "win-back", after: morning, due: accountsDueWinback, handOff: orRetry(winBack) },
+  // SPEC §3: a paid name whose owner is still unknown is asked about once, then told to us.
+  {
+    name: "name-owners",
+    due: () => import("@/lib/account/billing").then((b) => b.ownersMissing(new Date())),
+    handOff: orRetry(async (id) => (await import("@/lib/account/billing")).askForOwner(id, new Date())),
+  },
   // The owner's one operations mail a day: what was stored since the last, and the week's section.
   { name: "owner-digest", due: ownerDigestDue, handOff: orRetry(sendOwnerDigest) },
 ];

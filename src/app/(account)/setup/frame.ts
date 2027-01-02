@@ -47,8 +47,11 @@ export const QUESTION = "grid min-w-0 grid-cols-1 content-start gap-6";
 /** The question's heading and the line under it. */
 export const QUESTION_HEAD = "grid gap-2";
 
-/** The bar at the foot, edge to edge, pinned to the bottom of the viewport. */
-export const BAR = "sticky bottom-0 z-10 border-t border-base-300 bg-base-100";
+/** The foot, edge to edge, under what a press agrees to. */
+export const FOOT = "border-t border-base-300 bg-base-100";
+
+/** The same, pinned to the bottom of the viewport. */
+export const BAR = `sticky bottom-0 z-10 ${FOOT}`;
 
 /** Back on the left, the step's action on the right, on the header's measure. */
 export const BAR_INNER = "mx-auto flex w-full max-w-[calc(var(--w-read)+2rem)] min-w-0 items-center justify-between gap-3 px-4 py-3";
