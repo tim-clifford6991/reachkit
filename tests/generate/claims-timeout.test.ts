@@ -156,10 +156,11 @@ it.each([["lost", false, { lost: true }], ["read, and hold nothing", true, { uns
 });
 
 it.each([
-  ["a paper and its copy", [["owns", null, true], ["owns", 1, false]], 2, ["site2.example", "site3.example"]],
-  ["two studies on one subject", [["owns", null, false], ["owns", null, false]], 1, ["site1.example", "site2.example"]],
-  ["two studies one roundup retells", [["repeats", null, true], ["owns", 1, false], ["owns", 1, false]], 1, ["site2.example", "site3.example"]],
-] as const)("%s: the search goes on until two works answer (production, 1 Jan: one paper counted twice)", async (_, first, rounds, kept) => {
+  ["a paper and its copy", [["owns", null, true], ["owns", 1, false]], 2, ["site2.example", "site3.example"], []],
+  ["two studies on one subject", [["owns", null, false], ["owns", null, false]], 1, ["site1.example", "site2.example"], []],
+  ["two studies one roundup retells", [["repeats", null, true], ["owns", 1, false], ["owns", 1, false]], 1, ["site2.example", "site3.example"], []],
+  ["the fact's owner and a checker, both at the week's limit", [["owns", null, false], ["checked", null, false]], 2, ["site1.example", "site3.example"], ["site1.example", "site2.example"]],
+] as const)("%s: the search goes on until two works answer (production, 1 Jan: one paper counted twice)", async (_, first, rounds, kept, capped) => {
   const { findSources } = await vi.importActual<typeof import("../../src/lib/generate/pipeline/find")>("../../src/lib/generate/pipeline/find");
   vi.spyOn(console, "log").mockImplementation(() => {});
   let judged = 0;
@@ -167,6 +168,6 @@ it.each([
   createMock.mockReset().mockImplementation(async (request: { tools: { name: string }[] }) => toolUseMessage(/search/.test(request.tools[0]!.name) ? { searches: [] } : { pages: judged++ === 0 ? first.map((each, at) => verdict(at + 1, each)) : [verdict(first.length + 1, ["owns", null, false])] }));
   const organic = () => (judged === 0 ? first.map((_, at) => `site${at + 1}.example`) : [`site${first.length + 1}.example`]).map((domain, at) => ({ url: `https://${domain}/a`, title: "", position: at + 1, domain }));
   const ledger = { ...cost, recordFetch: async (call: { source: string; cacheKey: string; run: () => Promise<unknown> }) => ({ payload: call.source === "generate.research.read" ? { ...pages[0]!, url: call.cacheKey, links: [] } : /serp/.test(call.source) ? [{ organic: organic(), aiOverview: { present: false }, peopleAlsoAsk: [], relatedSearches: [] }] : await call.run(), fresh: true, costCents: 0, storedAt: null }) } as unknown as CostContext;
-  const sources = await findSources(ledger, { siteId: SITE_ID, topic: "t", question: "how to descale a boiler", locale: { country: "GB", language: "en" }, market: { category: "plumbing", market: null }, industry: [], own: "example.com", rivals: [], capped: new Set(), need: 2, free: async () => false, taken: async () => [], waitMs: 0 });
+  const sources = await findSources(ledger, { siteId: SITE_ID, topic: "t", question: "how to descale a boiler", locale: { country: "GB", language: "en" }, market: { category: "plumbing", market: null }, industry: [], own: "example.com", rivals: [], capped: new Set<string>(capped), need: 2, free: async () => false, taken: async () => [], waitMs: 0 });
   expect([judged, "sources" in sources && sources.sources.map((source) => new URL(source.url).hostname)]).toEqual([rounds, kept]);
 });

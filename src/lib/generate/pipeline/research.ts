@@ -100,7 +100,7 @@ export interface MarketFact extends ClaimDates {
   /** Another party's finding, with no figure in it, cited where it was repeated: never a counted source. */
   secondHand?: true;
   tier?: SourceTier;
-  /** Ranked last: `capped` where its site is already cited on the week's limit of the site's pages, `offSubject` where the claims call judged its page off the page's subject. `judged` is the claims call's label of its page (`source`, `onSubject`) and of the claim (`ownFinding`), recorded for ranking; absent is not judged. */
+  /** Ranked last: `capped` where its site is already cited on the week's limit of the site's pages and does not own the fact, `offSubject` where the claims call judged its page off the page's subject. `judged` is the claims call's label of its page (`source`, `onSubject`) and of the claim (`ownFinding`), recorded for ranking; absent is not judged. */
   capped?: true; offSubject?: true; judged?: { source?: SourceLabel; onSubject?: boolean; ownFinding?: boolean };
 }
 
@@ -370,7 +370,7 @@ export async function researchMarket(
   // On a page that compares, a product the search names is read from its own site, listed or not: the result spelling its name.
   const sites = topTen.map(registrableDomain).filter((domain): domain is string => domain !== null && !isPlatformDomain(domain));
   const first = [...new Set([...rivalsInScope(inForce, a), ...(compares({ target, options: a.options }) ? namedIn(target, sites.filter((domain) => !inForce.some((rival) => same(domain, rival))).map((domain) => ({ domain }))) : [])])].slice(0, bound);
-  // The week's other pages, read at 0¢: a site cited on enough of them ranks last here (`a.page` ends in its date).
+  // The week's other pages, read at 0¢: a site cited on enough of them ranks last here on a fact it does not own (`a.page` ends in its date).
   const capped = a.page === undefined ? new Set<string>() : await cappedSites(a.siteId, own, /\d{4}-\d{2}-\d{2}$/.exec(a.page)?.[0] ?? a.today.toISOString().slice(0, 10));
   const [topReads, firstReads] = await Promise.all([Promise.all(topTen.map((url) => readPage(c, url))), Promise.all(first.map(readRival))]);
   const readable = topReads.filter((read) => read !== null);
@@ -444,7 +444,7 @@ export async function researchMarket(
   const facts = await readClaims(c, [...lead.flatMap((domain) => pages.filter((page) => page.product === domain)), ...pages.filter((page) => page.product === undefined || !lead.includes(page.product))], { locale: a.locale, search: target, rivals: [...new Set([...rivalDomains, ...inForce, ...named.map((product) => product.domain)])], today: a.today, howTo: a.howTo, onLost: (all) => { pending ||= all; unread = true; } });
 
   // A repeated figure goes to its original at 0¢ or goes. Then best tier first, newest credible first and one claim a page in turn inside each, own pages leaving room.
-  const tiers = { rivals: inForce, products: [...inForce, ...named.map((product) => product.domain)], pages, capped };
+  const tiers = { rivals: inForce, products: [...inForce, ...named.map((product) => product.domain)], pages, capped, owned: new Set([...sourceOf].flatMap(([url, source]) => (source.standing === "owns" && source.copy !== true ? [url] : []))) };
   const sourced = await toOriginals(ownPagesFirst(facts), pages, languagePack(a.locale.language).reported, async (url) => (namesake({ domain: registrableDomain(url) ?? hostOf(url) }) ? null : readPage(c, url)));
   const ordered = withRoom(byTier(newestCredible(tiered(sourced, tiers), a.today), (tier) => inTurn(tier, pages)), RESEARCH.briefFacts, RESEARCH.outsideRoom);
   const minimum = ownersNeeded({ target, options: a.options, ofOwn: a.ofOwn });
