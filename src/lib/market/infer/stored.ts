@@ -259,14 +259,15 @@ export async function writeSiteMarket(
     if (error !== null) throw new Error(`writeSiteMarket: ${error.message}`);
     return true;
   }
-  const { data, error } = await dbAdmin().from("sites").select("domain, category, country, language, competitors, market").eq("id", siteId).limit(1);
-  if (error !== null) throw new Error(`writeSiteMarket: ${error.message}`);
-  const row = data[0];
-  const now = row === undefined ? null : siteMarketOf(row);
-  if (row === undefined || now === null) return false;
-  const rivalsMoved = !same(now.competitors, read.competitors) || now.stored.rivalsOverridden !== read.stored.rivalsOverridden;
-  let written = false;
-  if (measuredAlike(now, read) && !(a.competitors !== undefined && rivalsMoved)) {
+  // A save that leaves what was read as it was is kept, and the conclusion is written beside it on a second read.
+  for (let tries = 0; tries < 2; tries += 1) {
+    const { data, error } = await dbAdmin().from("sites").select("domain, category, country, language, competitors, market").eq("id", siteId).limit(1);
+    if (error !== null) throw new Error(`writeSiteMarket: ${error.message}`);
+    const row = data[0];
+    const now = row === undefined ? null : siteMarketOf(row);
+    if (row === undefined || now === null) return false;
+    const rivalsMoved = !same(now.competitors, read.competitors) || now.stored.rivalsOverridden !== read.stored.rivalsOverridden;
+    if (!measuredAlike(now, read) || (a.competitors !== undefined && rivalsMoved)) break;
     const { categoryOverridden, rivalsOverridden, homepage } = now.stored;
     const area = same(now.stored.area, read.stored.area) ? a.stored.area : now.stored.area;
     // The customer's answer stands for the market it was given for, and for no other.
@@ -279,14 +280,16 @@ export async function writeSiteMarket(
       const held = row[column];
       update = held === null ? update.is(column, null) : update.eq(column, held);
     }
-    const heldArea = (row.market as Record<string, Json> | null)?.area;
-    update = heldArea === undefined ? update.is("market->area", null) : update.eq("market->area", JSON.stringify(heldArea));
+    for (const key of ["area", "homepage"] as const) {
+      const held = (row.market as Record<string, Json> | null)?.[key];
+      update = held === undefined ? update.is(`market->${key}`, null) : update.eq(`market->${key}`, JSON.stringify(held));
+    }
     const done = await update.select("id");
     if (done.error !== null) throw new Error(`writeSiteMarket: ${done.error.message}`);
-    written = done.data.length > 0;
+    if (done.data.length > 0) return true;
   }
-  if (!written) console.log(JSON.stringify({ event: "site_market_changed_since_read", siteId }));
-  return written;
+  console.log(JSON.stringify({ event: "site_market_changed_since_read", siteId }));
+  return false;
 }
 
 /** The founder set the rivals themselves: from now on no conclusion replaces them. Never throws:
@@ -309,26 +312,38 @@ export async function markRivalsOverridden(siteId: string): Promise<void> {
   }
 }
 
-/** The customer's answer that we read their business right, or the correction of a part of it that no pass follows. `adoptedAt`
- * is the market they were shown; false, with nothing written, where another stands by now. */
-export async function confirmMarket(siteId: string, adoptedAt?: string): Promise<boolean> {
-  // Added to the row as it stands: a check that stored its own part between the two calls is read once more, never undone.
+/** Adds to the record as it stands: a check that stored its own part between the two calls is read once more, never undone.
+ *  False, with nothing written, where `add` gives nothing or the record moved twice. */
+export async function addToMarket(siteId: string, add: (row: { category: string | null; market: Json | null }) => Record<string, Json> | null): Promise<boolean> {
   for (let tries = 0; tries < 2; tries += 1) {
     const { data, error } = await dbAdmin().from("sites").select("category, market").eq("id", siteId).limit(1);
-    if (error !== null) throw new Error(`confirmMarket: ${error.message}`);
-    const row = data[0];
-    const held = parseStoredMarket(row?.market, row?.category);
-    if (row === undefined || held.current === null || (adoptedAt !== undefined && adoptedAt !== held.adoptedAt)) return false;
-    let update = dbAdmin().from("sites").update({ market: { ...(row.market as Record<string, Json>), confirmedAt: new Date().toISOString() } }).eq("id", siteId);
-    for (const key of ["adoptedAt", "rivalsCheckedAt"] as const) {
-      const at = held[key] ?? null;
-      update = at === null ? update.is(`market->>${key}`, null) : update.eq(`market->>${key}`, at);
+    if (error !== null) throw new Error(`addToMarket: ${error.message}`);
+    const row = data[0], added = row === undefined ? null : add(row);
+    if (row === undefined || added === null) return false;
+    const market = row.market as Record<string, Json> | null, brief = market?.brief as Record<string, Json> | null | undefined;
+    let update = dbAdmin().from("sites").update({ market: { ...market, ...added } }).eq("id", siteId);
+    // The whole record is too long to match on: one of these moves with each conclusion a check stores.
+    for (const [path, at] of [["market->>adoptedAt", market?.adoptedAt], ["market->>rivalsCheckedAt", market?.rivalsCheckedAt], ["market->brief->>readAt", brief?.readAt]] as const) {
+      update = typeof at === "string" ? update.eq(path, at) : update.is(path, null);
+    }
+    for (const key of ["area", "homepage"] as const) {
+      const part = market?.[key];
+      update = part === undefined ? update.is(`market->${key}`, null) : update.eq(`market->${key}`, JSON.stringify(part));
     }
     const done = await update.select("id");
-    if (done.error !== null) throw new Error(`confirmMarket: ${done.error.message}`);
+    if (done.error !== null) throw new Error(`addToMarket: ${done.error.message}`);
     if (done.data.length > 0) return true;
   }
   return false;
+}
+
+/** The customer's answer that we read their business right, or the correction of a part of it that no pass follows. `adoptedAt`
+ * is the market they were shown; false, with nothing written, where another stands by now. */
+export async function confirmMarket(siteId: string, adoptedAt?: string): Promise<boolean> {
+  return addToMarket(siteId, (row) => {
+    const held = parseStoredMarket(row.market, row.category);
+    return held.current === null || (adoptedAt !== undefined && adoptedAt !== held.adoptedAt) ? null : { confirmedAt: new Date().toISOString() };
+  });
 }
 
 /** Where the founder says they serve; empty is nationally or online. A town on the search vendor's list is kept under its name there, so no

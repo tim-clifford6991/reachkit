@@ -34,6 +34,7 @@ vi.mock("@/lib/site-profile", () => ({ readSiteProfile: async () => null, writeS
 const { declaredAnswers, saveCategory, saveDomain, saveLocale, savePlace, saveRivals } = await import("@/lib/market/changes/declared");
 const { concludeMarketForPass, recheckRivals } = await import("@/lib/scan/market-conclusion");
 const { confirmMarket, readSiteMarket, writePlace, writeSiteMarket } = await import("@/lib/market/infer/stored");
+const { approveHomepage } = await import("@/lib/market/homepage-store");
 
 beforeEach(() => {
   db.reset();
@@ -156,6 +157,27 @@ it("the customer's answer stands for the market it was given for, overrides noth
   await check("2026-09-15T06:00:00.000Z");
   expect(await site1()).toMatchObject({ adoptedAt: "2026-09-15T06:00:00.000Z", current: { category: "bookkeeping software" } });
   expect((await site1()).confirmedAt).toBeUndefined();
+});
+
+it("a homepage put live while a check stores its market loses nothing, and neither does the check", async () => {
+  const market = { current: { category: "project management software" }, homepage: { kind: "shop" } }, rivalsCheckedAt = "2026-09-14T06:00:00.000Z";
+  db.seed("sites", [site({ market })]);
+  const read = (await readSiteMarket("site-1"))!;
+  /** One write, with the other's stored between its read and its write. */
+  const around = async (write: () => Promise<unknown>, other: object) => {
+    db.seed("sites", [site({ market })]);
+    const client = db.client as { from(table: string): unknown }, from = client.from;
+    let calls = 0;
+    const spy = vi.spyOn(client, "from").mockImplementation((table) => {
+      if ((calls += 1) === 2) db.rows("sites")[0]!.market = { ...market, ...other };
+      return from(table);
+    });
+    await write().finally(() => spy.mockRestore());
+    return db.rows("sites")[0]!.market;
+  };
+  const both = { rivalsCheckedAt, homepage: { kind: "shop", approved: true } };
+  expect(await around(() => approveHomepage("site-1"), { rivalsCheckedAt })).toMatchObject(both);
+  expect(await around(() => writeSiteMarket("site-1", { stored: { ...read.stored, rivalsCheckedAt } }, read), { homepage: both.homepage })).toMatchObject(both);
 });
 
 it("an answer keeps what a check stores while it lands, and answers no market it was not shown", async () => {

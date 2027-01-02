@@ -170,7 +170,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
     <div className={OVERVIEW} data-testid="overview">
       {confirmName}
       {/* News until its first page is live as well, and never beside a name that is switched off. */}
-      {home === null || overview.lastLive !== null || toConfirm?.at === "offline" ? null : <HomeLive siteId={siteId} host={home.name} timeZone={timeZone} now={overview.today} />}
+      {home === null || overview.lastLive !== null || toConfirm?.at === "offline" ? null : <HomeLive siteId={siteId} host={home.name} writing={first !== null} timeZone={timeZone} now={overview.today} />}
       <div className={HEAD}>
         {steps}
         <ReleaseNoticeLine noticeKey={notice} saved={notice === MARKET_TOO_SMALL ? await readSavedChange().catch(spare(null)) : null} due={formatDate(nextDueOn, timeZone)} />

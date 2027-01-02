@@ -29,7 +29,8 @@ export default async function HomepagePreview(): Promise<React.JSX.Element> {
   readIn(locale.language, localeTag(locale));
   return (
     <div className="grid min-h-svh grid-cols-1 grid-rows-[1fr_auto]">
-      <div lang={localeTag(locale)} className="min-w-0 bg-base-100">
+      {/* What holds the focus stops clear of the bar at the foot. */}
+      <div lang={localeTag(locale)} className="min-w-0 bg-base-100 [&_:is(a,summary)]:scroll-mb-56">
         <HostedHome business={{ ...identity, domain }} pages={[]} preview={{ logo: siteLogoSrc(domain) }} />
       </div>
       <section aria-labelledby="preview-bar" className={BAR} data-testid="preview-bar">

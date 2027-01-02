@@ -47,7 +47,7 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.site.have.second": "Is this for a second business? Start again with another email address.",
   "mail.reason.siteBack": "Sent because this address was typed to start a website. If it wasn’t you, ignore it.",
   "mail.site.named.subject": "{name} is yours",
-  "mail.site.named.preheader": "One thing is left: confirm your email by {date}.",
+  "mail.site.named.preheader": "Confirm your email by {date}.",
   "mail.site.named.preheader.confirmed": "It’s registered to you until {until}.",
   "mail.site.named.heading": "Your Name Is Registered",
   "mail.site.named.body": "{name} is registered to you and paid until {until}.",

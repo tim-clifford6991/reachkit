@@ -2,7 +2,7 @@
 // money that left a bank. Every one names a way to reach a person, appended by the builders here so
 // no mail can drop it. The chase never asks for payment again: no checkout URL, price key or
 // `src/lib/account/checkout/**` import.
-import { HOME_WAITS, WEEK_PLAN } from "@/lib/config/constants";
+import { WEEK_PLAN } from "@/lib/config/constants";
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { appHref } from "../../retention/mail";
@@ -13,7 +13,6 @@ import { paidOpening, signInAction, type AccountMail } from "../magic-link";
 interface SiteMail extends AccountMail {
   preheaderVars: CopyVars;
   reason: CopyKey;
-  reasonVars?: CopyVars;
 }
 
 /** Which of the two notices this is: two subjects, one body. */
@@ -433,7 +432,7 @@ const HOME_REASON = "mail.reason.homeReady" satisfies CopyKey;
 /** A homepage waits for its customer: ready to read, still waiting after some days, or short of what it cannot stand without. */
 export function buildHomepageWaits(a: { mail: "ready" | "needs" | "waits"; name: string; needs: readonly ("offers" | "reach")[] }): SiteMail {
   const { mail, name, needs } = a, two = needs.length > 1;
-  const shared: Pick<SiteMail, "preheaderVars" | "reason" | "reasonVars"> = { preheaderVars: {}, reason: HOME_REASON, reasonVars: { days: HOME_WAITS.mailDays } };
+  const shared: Pick<SiteMail, "preheaderVars" | "reason"> = { preheaderVars: {}, reason: HOME_REASON };
   if (mail === "needs") {
     return {
       ...shared,

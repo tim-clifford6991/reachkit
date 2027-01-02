@@ -79,9 +79,9 @@ export const HOMEPAGE_COPY = Object.freeze({
   "mail.home.waits.action": "Read Your Homepage",
   "mail.home.needs.subject": "Your homepage needs one more thing",
   "mail.home.needs.subject.two": "Your homepage needs two more things",
-  "mail.home.needs.preheader": "Add it, and your homepage is ready to read.",
+  "mail.home.needs.preheader": "After that, your homepage is ready to read.",
   "mail.home.needs.action": "Open Your Business",
-  "mail.reason.homeReady": "Sent when your homepage is ready, with one reminder after {days} days.",
+  "mail.reason.homeReady": "Sent because your homepage waits for you. We remind you once.",
 
   "mail.homepage.subject": "Your homepage is live",
   "mail.homepage.preheader": "See it at {host}.",

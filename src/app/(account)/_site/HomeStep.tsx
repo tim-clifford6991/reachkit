@@ -34,8 +34,8 @@ export function HomeStep({ stand }: { stand: Exclude<HomeStand, { at: "unnamed" 
   );
 }
 
-/** Its address, as a link now that it answers, and the day of the first page on it. */
-export async function HomeLive(p: { siteId: string; host: string; timeZone: string; now: Date }): Promise<React.JSX.Element> {
+/** Its address, as a link now that it answers, and the day of the first page on it. `writing`: the card below says that page is being written. */
+export async function HomeLive(p: { siteId: string; host: string; writing: boolean; timeZone: string; now: Date }): Promise<React.JSX.Element> {
   const { firstWaiting } = await import("@/lib/publish/publishable/first");
   const first = await firstWaiting(p.siteId, p.now).catch(() => null);
   const [before, after] = wordsOf(["overview.home.live.line"])["overview.home.live.line"].split("{host}");
@@ -46,7 +46,7 @@ export async function HomeLive(p: { siteId: string; host: string; timeZone: stri
         <a className="link link-primary wrap-anywhere" href={`https://${p.host}/`} target="_blank" rel="noreferrer">{p.host}</a>
         {after}
       </p>
-      <p>{first === null ? copy("overview.home.live.next.no_day") : copy("overview.home.live.next", { day: formatShortDay(first.at, p.timeZone) })}</p>
+      {first !== null ? <p>{copy("overview.home.live.next", { day: formatShortDay(first.at, p.timeZone) })}</p> : p.writing ? null : <p>{copy("overview.home.live.next.no_day")}</p>}
     </Card>
   );
 }
