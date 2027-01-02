@@ -248,14 +248,14 @@ const SITE_HAVE_BODY = "mail.site.have.body" satisfies CopyKey;
 const SITE_HAVE_SECOND = "mail.site.have.second" satisfies CopyKey;
 
 /** A website was started: the one mail that brings them back to it. */
-export function buildSiteBack(a: { business: string; path: string }): AccountMail {
+export function buildSiteBack(a: { path: string }): AccountMail {
   return {
     subject: SITE_BACK_SUBJECT,
     preheader: SITE_BACK_PREHEADER,
     reason: SITE_BACK_REASON,
     blocks: [
       { block: "heading", text: SITE_BACK_HEADING },
-      { block: "paragraph", text: SITE_BACK_BODY, vars: { business: a.business } },
+      { block: "paragraph", text: SITE_BACK_BODY },
       { block: "action", label: SITE_BACK_ACTION, href: appHref(a.path), variant: "primary" },
       { block: "notice", text: SITE_BACK_HELP },
     ],

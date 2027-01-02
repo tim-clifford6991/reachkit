@@ -81,10 +81,10 @@ export async function openStart(a: { email: string; business: string; locale: Lo
 }
 
 /** The one mail of a start: its link, or, for an address that has an account, the way to sign in. The screen says nothing of which. */
-export async function mailStart(a: { id: string; email: string; business: string }): Promise<void> {
+export async function mailStart(a: { id: string; email: string }): Promise<void> {
   if (!(await takeLimits("site_start_mail", { email: a.email }))) return;
   const why = await siteRefusal(a.email), event = `site-start/${a.id}`;
-  const mail = why === "already_paying" || why === "has_website" || why === "has_name" ? buildSiteHave() : buildSiteBack({ business: a.business, path: startPath(a.id) });
+  const mail = why === "already_paying" || why === "has_website" || why === "has_name" ? buildSiteHave() : buildSiteBack({ path: startPath(a.id) });
   const sent = await sendEmail({ kind: "account", to: a.email, event, ...mail });
   if (!sent.sent) await noteUnsent(event, sent.reason);
 }

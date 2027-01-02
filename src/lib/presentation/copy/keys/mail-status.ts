@@ -37,7 +37,7 @@ export const MAIL_STATUS_COPY = Object.freeze({
   "mail.site.back.subject": "Your link to choose your name",
   "mail.site.back.preheader": "Open it on any device and go on where you stopped.",
   "mail.site.back.heading": "Your Place Is Kept",
-  "mail.site.back.body": "Use this link to choose a web address for {business}. You pay nothing until the payment page.",
+  "mail.site.back.body": "Use this link to choose a web address for your website. You pay nothing until the payment page.",
   "mail.site.back.action": "Choose Your Name",
   "mail.site.back.help": "Want to do it together? Reply to this mail, and we arrange a call.",
   "mail.site.have.subject": "You already have a ReachKit account",

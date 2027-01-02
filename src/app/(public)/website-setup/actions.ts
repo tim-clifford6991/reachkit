@@ -37,7 +37,7 @@ export async function startWebsite(form: FormData): Promise<StartRefusal> {
     return "saved";
   }
   // After the answer, so how long the mail takes says nothing of whether the address has an account.
-  after(() => mailStart({ id, email, business }).catch((error: unknown) => warn("site_start_mail_failed", error)));
+  after(() => mailStart({ id, email }).catch((error: unknown) => warn("site_start_mail_failed", error)));
   redirect(startPath(id));
 }
 

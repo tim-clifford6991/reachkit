@@ -88,7 +88,7 @@ it("opens none for a dearer or taken name, a paid checkout, a running plan, or a
   billing.users.push(account({ id: accounts.users[0]!.id, email: "hart@example.com" }));
   expect(await payFor({ id, shown }, NOW)).toEqual({ no: "account" });
   // Said in the mailbox alone.
-  await mailStart({ id, email: "hart@example.com", business: "Hart" });
+  await mailStart({ id, email: "hart@example.com" });
   expect(sendCalls.map((mail) => mail.subject)).toEqual(["mail.site.have.subject"]);
   expect(vendor.created).toEqual([]);
   expect(await readStart(id, new Date(NOW.getTime() + 31 * 86_400_000))).toBeNull();
