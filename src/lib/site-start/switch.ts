@@ -1,5 +1,5 @@
 // SPEC §1 — whether a visitor may start a website alone. One stored row, set through the box's trigger, so it turns with no
-// deploy; none is closed. A start already made goes on either way, and so does one we open on a call.
+// deploy; none is closed. Closed, no visitor's start goes on to payment; one we open on a call does.
 import { revalidatePath } from "next/cache";
 
 // Loaded at the call: the database client checks its environment when it loads, and a page is built without one.

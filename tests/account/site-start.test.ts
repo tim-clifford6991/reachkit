@@ -100,17 +100,25 @@ it("opens none for a dearer or taken name, a paid checkout, a running plan, or a
   expect(await readStart(id, new Date(NOW.getTime() + 31 * 86_400_000))).toBeNull();
 });
 
-it("two starts of one address leave one checkout that can be paid, and a paid one ends the other", async () => {
-  const second = "7c1d3a10-2f4b-4a6e-8d55-91b0e4c2a7f6";
+it("a payment closes the checkout of its address's other start, and stands where that fails", async () => {
+  const second = "7c1d3a10-2f4b-4a6e-8d55-91b0e4c2a7f6", lost = "0f6b1c9e-3d27-4b58-a1c4-6e2d9f7a8b35";
+  await openStart(HART);
   await openStart(HART);
   Object.assign(db.rows("site_starts")[1]!, { id: second, user_id: null, checkout_id: null, created_at: NOW.toISOString() });
-  expect([await pay(id), await pay(second, { name: SHOP, first: 6, later: 72 })]).toEqual([{ url: expect.any(String) }, { url: expect.any(String) }]);
-  const states = () => [1, 2, 3].map((n) => vendor.sessions.get(`cs_created_${n}`)?.status);
-  expect(states()).toEqual(["expired", "open", undefined]);
-  // Paid, and not recorded yet: the first start sells nothing beside it.
-  vendor.sessions.set("cs_created_2", { ...vendor.sessions.get("cs_created_2"), status: "complete" });
-  expect(await pay(id)).toEqual({ no: "account" });
-  expect(states()).toEqual(["expired", "complete", "expired"]);
+  // Stripe holds no such checkout, so closing it fails.
+  Object.assign(db.rows("site_starts")[2]!, { id: lost, user_id: null, checkout_id: "cs_gone", created_at: NOW.toISOString() });
+  const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  await pay(id);
+  await pay(second, { name: SHOP, first: 6, later: 72 });
+  const states = () => [1, 2].map((n) => vendor.sessions.get(`cs_created_${n}`)?.status);
+  // Before a payment neither start touches the other's.
+  expect(states()).toEqual(["open", "open"]);
+  vendor.sessions.set("cs_created_1", { ...vendor.sessions.get("cs_created_1"), status: "complete", livemode: true, customer: "cus_1", subscription: "sub_1", customer_details: { email: "hart@example.com" }, invoice: "in_1" });
+  vendor.subscriptions.set("sub_1", subscriptionDouble({ id: "sub_1", customer: "cus_1", periodEnd: new Date("2099-01-01") }));
+  expect(await provisionFromPayment("cs_created_1")).toMatchObject({ created: true });
+  expect(states()).toEqual(["complete", "expired"]);
+  expect(db.rows("name_orders").find((row) => row.id === id)).toMatchObject({ state: "paid", invoice_id: "in_1" });
+  expect(logged.mock.calls.flat().join()).toContain("site_checkout_not_closed");
 });
 
 it("the pages' price that rose since the screen was opened is said before Stripe", async () => {

@@ -146,7 +146,7 @@ export async function checkTyped(typed: string): Promise<Checked> {
 /** `price` and `pages`, in cents: the name or the pages cost more than the screen said, so they see the new price before they go on. */
 export type Went = { readonly url: string } | { readonly price: NameChoice } | { readonly pages: number } | { readonly no: "ended" | "paid" | "closed" | "account" | "checkout" | "unread" | "none" | "taken" | "dear" };
 
-/** Asks the prices again, then opens the one checkout of this address: any before it, of this start or another, is closed. */
+/** Asks the prices again, then opens the one checkout of this start; any before it is closed first. */
 export async function payFor(a: { id: string; shown: NameChoice; pagesCents: number }, now: Date): Promise<Went> {
   const start = await readStart(a.id, now);
   if (start === null) return { no: "ended" };
@@ -170,21 +170,9 @@ export async function payFor(a: { id: string; shown: NameChoice; pagesCents: num
   // Two tabs at once each open one: the one stored is the one that can be paid.
   const mine = dbAdmin().from("site_starts").update({ checkout_id: opened.sessionId }).eq("id", start.id);
   const stored = await (start.checkoutId === null ? mine.is("checkout_id", null) : mine.eq("checkout_id", start.checkoutId)).select("id");
-  if (stored.error !== null || stored.data.length === 0) {
-    await closeCheckout(opened.sessionId);
-    return { no: "checkout" };
-  }
-  // After ours is stored, so of two starts pressed at once each sees the other's.
-  if (!(await closeOthers(start))) return { url: opened.url };
+  if (stored.error === null && stored.data.length > 0) return { url: opened.url };
   await closeCheckout(opened.sessionId);
-  return { no: "account" };
-}
-
-/** Closes what this address's other unpaid starts have open; true where one of them is paid. */
-async function closeOthers(start: SiteStart): Promise<boolean> {
-  const rows = held("others", await dbAdmin().from("site_starts").select("id, checkout_id").is("user_id", null).eq("email", start.email));
-  const ended = await Promise.all(rows.flatMap((row) => (row.id === start.id || row.checkout_id === null ? [] : [closeCheckout(row.checkout_id)])));
-  return ended.includes("paid");
+  return { no: "checkout" };
 }
 
 /** After this nobody can pay on it; `paid` where somebody already has. Throws where Stripe cannot say. */
@@ -194,12 +182,25 @@ async function closeCheckout(id: string): Promise<"closed" | "paid"> {
   return status === "complete" ? "paid" : "closed";
 }
 
+/** One address pays for one website, so what its other unpaid starts have open is closed. A failure is logged alone: the payment stands. */
+async function closeOthers(paid: { start: string; email: string }): Promise<void> {
+  const failed = (error: unknown): void => console.error(JSON.stringify({ event: "site_checkout_not_closed", startId: paid.start, detail: String(error) }));
+  try {
+    const rows = held("others", await dbAdmin().from("site_starts").select("id, checkout_id").is("user_id", null).eq("email", normaliseAddress(paid.email)));
+    await Promise.all(rows.flatMap((row) => (row.id === paid.start || row.checkout_id === null ? [] : [closeCheckout(row.checkout_id).catch(failed)])));
+  } catch (error) {
+    failed(error);
+  }
+}
+
 /** The payment of a start: it belongs to the account now, and its name is paid. False only where a redelivery should try again. */
 export async function startPaid(a: { userId: string; email: string; name: SoldName; invoiceId: string | null }): Promise<boolean> {
   try {
     const { error } = await dbAdmin().from("site_starts").update({ user_id: a.userId }).eq("id", a.name.start).is("user_id", null);
     if (error !== null) throw new Error(error.message);
-    return await (await import("@/lib/account/billing")).namePaid(a);
+    const recorded = await (await import("@/lib/account/billing")).namePaid(a);
+    await closeOthers({ start: a.name.start, email: a.email });
+    return recorded;
   } catch (error) {
     console.error(JSON.stringify({ event: "site_start_not_paid", startId: a.name.start, detail: String(error) }));
     return false;
