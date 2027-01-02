@@ -1,6 +1,6 @@
 ---
 name: weekly-review
-description: ReachKit's one scheduled weekly review (PROCESS.md rule 3, C7). Reports the six ideas as measured outcomes, reads code, CI and production read-only through five lenses (bloat, production health, SEO, dependencies, flaky tests), classifies each finding under Coherence in its report to the owner, files no issues, plans at most three upkeep drafts, and republishes the pinned "ReachKit this week" page. Use when the rk-weekly timer starts a run, or when asked for the weekly review or its dry run.
+description: ReachKit's one scheduled weekly review (owner, C7). Reports the six ideas as measured outcomes, reads code, CI and production read-only through five lenses (bloat, production health, SEO, dependencies, flaky tests), classifies each finding under Coherence in its report to the owner, files no issues, plans at most three upkeep drafts, and republishes the pinned "ReachKit this week" page. Use when the rk-weekly timer starts a run, or when asked for the weekly review or its dry run.
 ---
 
 # Weekly review
@@ -44,13 +44,13 @@ Read every lens yourself; no subagent is started. Run the commands in the table,
 
 ## 2. Classify under Coherence first
 
-`docs/PROCESS.md` › Coherence decides where each finding would go, in this order; the report says which, and the owner decides:
+Place each finding in this order; the report says which, and the owner decides:
 
 1. **Already filed?** `gh issue list --state open --search "<key words>"`. If an open issue covers it, the report names that issue.
 2. **An example of a registry parent** (#1454 scan, #1127 content, #1457 app, #1458 public): the report names that parent.
 3. **A word, a label or a screen** against the strategy in `docs/DESIGN.md`: a proposed issue that extends the copy check in `audit` or the layout gate.
 4. **A new condition**: a proposed issue with root cause, change, Deletes, Conditions and Overlaps.
-5. **A production failure on the paying path**: a proposed issue labelled `P0`.
+5. **A production failure on the paying path**: a proposed issue labelled `urgent`.
 
 Rank the findings by harm to a paying customer, then by lines removed. Each carries its root cause, Conditions, Overlaps and evidence.
 
