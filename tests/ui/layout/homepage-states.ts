@@ -7,6 +7,7 @@ import { sql } from "./seed";
 import { HOMEPAGE_ACCOUNT } from "./seed-homepage";
 
 const byTestId = (id: string): string => `[data-testid="${id}"]`;
+const TO_CONFIRM = "confirm_by = now() + interval '12 days', offline_at = null", SWITCHED_OFF = "confirm_by = now() - interval '1 day', offline_at = now()";
 const { siteId, domain } = HOMEPAGE_ACCOUNT;
 
 /** A phone narrower than the sweep's own: a picture of its own, and nothing wider than the window. */
@@ -96,6 +97,7 @@ const setupAgain = async (page: Page): Promise<void> => {
   await settleForMeasurement(page);
 };
 const SAVED = `${SAID}:has-text("Saved.")`, ASKED = `${SAID}:has-text("refunding")`, FAILED = `${CARD} [role=alert]`;
+const NO_NEEDS = 'h1:has-text("Nothing Needs You")';
 const refusedAs = (detail: string) => order(`held_because = 'contact.${detail}', held_at = now()`);
 
 export const HOMEPAGE_STATES = [
@@ -117,12 +119,14 @@ export const HOMEPAGE_STATES = [
   state("everything back not asked", "/app", { [FAILED]: 1, [`${CARD} dialog[open]`]: 0 }, { press: back(false, FAILED) }),
   state("name paid back", "/app", { [byTestId("overview-site-back")]: 1 }, order("all_back_at = now()")),
   state("name registered", "/app", { [byTestId("overview-site-waiting")]: 1 }, order("state = 'registered', registered_at = now(), registrant = null, all_back_at = null")),
-  state("name to confirm", "/app", { [byTestId("overview-name-open")]: 1 }, order(`confirm_email = '${OWNER.email}', confirm_by = now() + interval '12 days'`)),
-  state("name switched off", "/app", { [byTestId("overview-name-offline")]: 1 }, order("confirm_by = now() - interval '1 day', offline_at = now()")),
+  state("name to confirm", "/app", { [byTestId("overview-name-open")]: 1, ['p:has-text("Two things will need you")']: 0 }, order(`confirm_email = '${OWNER.email}', ${TO_CONFIRM}`)),
+  state("name switched off", "/app", { [byTestId("overview-name-offline")]: 1 }, order(SWITCHED_OFF)),
   state("homepage before its name", "/app/business", { [byTestId("business-homepage")]: 1, [byTestId("business-home-name")]: 0 }),
   state("homepage preview", "/setup/preview", { h1: 1, "#offers": 1, "#asks": 1, "#reach-heading": 1 }, { before: () => void named() }),
   state("homepage named", "/app/settings/pages", { [byTestId("setting-destinations-change")]: 0 }),
   state("homepage live", "/", { h1: 1, "#offers": 1, "#asks": 1, "#reach-heading": 1 }, { before: () => void live(), host: domain }),
   state("homepage live", "/app/business", { [byTestId("business-homepage")]: 1, [byTestId("business-home-name")]: 1 }),
   state("setup once the homepage is live", "/setup", { [byTestId("setup-progress")]: 0, [byTestId("overview")]: 1, [byTestId("overview-site-waiting")]: 0 }, { press: setupAgain }),
+  state("name to confirm with the homepage live", "/app", { [byTestId("overview-name-open")]: 1, [byTestId("overview-site-waiting")]: 0, [NO_NEEDS]: 0 }, order(TO_CONFIRM)),
+  state("name switched off with the homepage live", "/app", { [byTestId("overview-name-offline")]: 1, [byTestId("overview-site-waiting")]: 0, [NO_NEEDS]: 0 }, order(SWITCHED_OFF)),
 ];

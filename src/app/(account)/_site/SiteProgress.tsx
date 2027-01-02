@@ -102,7 +102,8 @@ export function SiteProgress({ stand }: { stand: NameStand | null }): React.JSX.
             <Row icon={House} state={named === null ? "next" : "now"} title={copy("overview.site.home")} line={copy("overview.site.home.line")} />
             <Row icon={FileText} state="next" title={copy("overview.site.pages")} line={copy("overview.site.pages.line")} />
           </ol>
-          <p className="text-sm">{copy("overview.site.turn")}</p>
+          {/* Once registered, the notice above asks for the mail, and only while it is not confirmed. */}
+          {named === null ? <p className="text-sm">{copy("overview.site.turn")}</p> : null}
         </>
       )}
       {help}

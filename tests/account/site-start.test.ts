@@ -18,7 +18,7 @@ const verification = vi.fn();
 vi.mock(import("@/lib/vendors/vercel/registrar"), async (original) => ({ ...(await original()), nameOffers: asked as never, contactVerification: verification }));
 
 const { checkTyped, forgetStarts, mailStart, namesOf, openStart, payFor, readStart, takeInstead } = await import("@/lib/site-start");
-const { checkConfirmation, confirmationsOpen, nameChosen } = await import("@/lib/account/billing");
+const { checkConfirmation, confirmationsOpen, nameChosen, nameToConfirm } = await import("@/lib/account/billing");
 const { turnStarts } = await import("@/lib/site-start/switch");
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
 const { issuingLinks, resetLinks } = await import("./identity/issuing");
@@ -193,6 +193,8 @@ it("an unconfirmed email is mailed about once on each of its days and once when 
     answers(code);
     expect([await day(15), order()!.offline_at, order()!.confirmed_at]).toEqual([[first, first, last], null, null]);
   }
+  // Past its last day and still not confirmed, Overview goes on asking.
+  expect(await nameToConfirm("u1")).toMatchObject({ at: "open", email: "anna@example.com" });
   answers("ENOTFOUND");
   for (const days of [15, 15, 16]) await day(days);
   answers("ETIMEOUT");

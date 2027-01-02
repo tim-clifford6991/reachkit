@@ -92,8 +92,9 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   // Until its homepage is live the screen says how far it is, and asks for what only the customer can give.
   const { userId, siteId, homepage } = await requireSetUpAccount();
   const toConfirm = homepage === undefined ? null : await nameToConfirm(userId).catch(spare(null));
-  const confirmName = toConfirm === null ? null : <ConfirmName ask={toConfirm} />;
-  if (homepage !== undefined && (await hostedHostFor(siteId))?.state !== "live") {
+  const live = homepage === undefined || (await hostedHostFor(siteId))?.state === "live";
+  const confirmName = toConfirm === null ? null : <ConfirmName ask={toConfirm} live={live} />;
+  if (!live) {
     return (
       <div className={OVERVIEW} data-testid="overview">
         {confirmName}
@@ -113,13 +114,13 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
       : null;
   // The side panel's choice is the one request; the supply line below asks only where the panel is collapsed and the choice is not on screen.
   const panelAsks = onboarding.kind === "notice" && onboarding.key === MARKET_TOO_SMALL;
-  const asks = panelAsks || notice === MARKET_TOO_SMALL;
+  const asks = panelAsks || notice === MARKET_TOO_SMALL || (toConfirm !== null && toConfirm.email !== null);
 
   const facts = await factsRead;
   const week = thisWeek?.week ?? null;
   const weekPages = week?.pages ?? 0;
 
-  // The head. A page that cannot go out without the customer outranks "nothing needs you"; while a notice asks for a market the day alone is the heading.
+  // The head. A page that cannot go out without the customer outranks "nothing needs you"; while a notice asks for something the day alone is the heading.
   const today = formatDay(overview.today, timeZone);
   const eyebrow = weeks.kind === "counted" ? copy("overview.head.eyebrow", { n: String(weeks.week), day: today }) : today;
   const needs = overview.needsYou;

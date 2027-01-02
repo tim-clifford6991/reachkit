@@ -107,10 +107,11 @@ const SITE_CONFIRM_BODY = "mail.site.confirm.body" satisfies CopyKey;
 const SITE_CONFIRM_HOW = "mail.site.confirm.how" satisfies CopyKey;
 const SITE_CONFIRM_WHY = "overview.confirm.why" satisfies CopyKey;
 const SITE_CONFIRM_MISSING = "mail.site.confirm.missing" satisfies CopyKey;
+const SITE_CONFIRM_ACTION = "overview.site.action" satisfies CopyKey;
 const SITE_CONFIRM_REASON = "mail.reason.siteConfirm" satisfies CopyKey;
 const SITE_HOLD_SUBJECT = "mail.site.hold.subject" satisfies CopyKey;
 const SITE_HOLD_PREHEADER = "mail.site.hold.preheader" satisfies CopyKey;
-const SITE_HOLD_HEADING = "overview.hold.title" satisfies CopyKey;
+const SITE_HOLD_HEADING = "overview.hold.title.name" satisfies CopyKey;
 const SITE_HOLD_LINE = "overview.hold.line" satisfies CopyKey;
 const SITE_HOLD_HOW = "overview.hold.how" satisfies CopyKey;
 const SITE_HOLD_REASON = "mail.reason.siteHold" satisfies CopyKey;
@@ -356,7 +357,7 @@ export function buildNameConfirm(a: ToConfirm & { name: string; last: boolean })
       { block: "paragraph", text: SITE_CONFIRM_BODY, vars: { name } },
       { block: "paragraph", text: SITE_CONFIRM_HOW, vars: { email, date } },
       { block: "paragraph", text: SITE_CONFIRM_WHY },
-      { block: "action", label: SITE_NAMED_ACTION, href: appHref("/app"), variant: "primary" },
+      { block: "action", label: SITE_CONFIRM_ACTION, href: appHref("/app"), variant: "primary" },
       { block: "notice", text: SITE_CONFIRM_MISSING },
     ],
   };
@@ -368,14 +369,14 @@ export function buildNameHold(a: { name: string; email: string }): SiteMail {
     subject: SITE_HOLD_SUBJECT,
     subjectVars: { name: a.name },
     preheader: SITE_HOLD_PREHEADER,
-    preheaderVars: {},
+    preheaderVars: { name: a.name },
     reason: SITE_HOLD_REASON,
     blocks: [
       { block: "pill", text: NEEDS_YOU },
-      { block: "heading", text: SITE_HOLD_HEADING },
+      { block: "heading", text: SITE_HOLD_HEADING, vars: { name: a.name } },
       { block: "paragraph", text: SITE_HOLD_LINE, vars: { name: a.name } },
-      { block: "paragraph", text: SITE_HOLD_HOW, vars: { email: a.email } },
-      { block: "action", label: SITE_NAMED_ACTION, href: appHref("/app"), variant: "primary" },
+      { block: "paragraph", text: SITE_HOLD_HOW, vars: { name: a.name, email: a.email } },
+      { block: "action", label: SITE_CONFIRM_ACTION, href: appHref("/app"), variant: "primary" },
       { block: "notice", text: SITE_NAMED_MISSING },
     ],
   };

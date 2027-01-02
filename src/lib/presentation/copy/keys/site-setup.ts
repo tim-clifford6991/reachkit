@@ -70,8 +70,8 @@ export const SITE_SETUP_COPY = Object.freeze({
   "overview.confirm.missing": "Can’t find it, or wrong address? Write to {address}, and we have it sent again.",
   "overview.confirm.pressed": "Already pressed it? We check once a day, and this goes away by itself.",
   "overview.hold.missing": "Can’t find it? Write to {address}, and we have it sent again.",
-  "overview.hold.confirmed": "Your email is confirmed now. Your website comes back by itself.",
-  "overview.hold.pages": "New pages wait until your website is back.",
+  "overview.hold.confirmed": "Your email is confirmed now. {name} comes back by itself.",
+  "overview.hold.pages": "New pages wait until {name} is back.",
 
   "overview.site.unfinished.title": "Finish Setting Up Your Website",
   "overview.site.unfinished.line": "We can’t register {name} until you tell us who should own it.",

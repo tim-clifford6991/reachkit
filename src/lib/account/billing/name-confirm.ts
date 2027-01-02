@@ -30,9 +30,8 @@ export async function nameToConfirm(userId: string): Promise<NameToConfirm | nul
   if (order === undefined) return null;
   const { name, confirm_email: email } = order;
   if (order.offline_at !== null) return { name, at: "offline", email };
-  const by = new Date(order.confirm_by ?? NaN);
-  // Past its last day, only the next check can say whether it is switched off.
-  return email !== null && by.getTime() > Date.now() ? { name, at: "open", email, by } : null;
+  // Also past its last day: going away would read as confirmed.
+  return email !== null && order.confirm_by !== null ? { name, at: "open", email, by: new Date(order.confirm_by) } : null;
 }
 
 /** The registered names whose mail is not confirmed yet, or that are still switched off. */
