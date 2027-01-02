@@ -48,7 +48,7 @@ const Said = (p: { title: string; line?: string }): React.JSX.Element => (
   </div>
 );
 
-const Change = (): React.JSX.Element => <Link href={BUSINESS_PATH} className="btn btn-outline min-h-11 max-sm:w-full">{copy("setup.preview.change")}</Link>;
+const Change = (): React.JSX.Element => <Link href={BUSINESS_PATH} className="btn btn-outline min-h-11 max-sm:grow">{copy("setup.preview.change")}</Link>;
 
 async function Bar({ stand, userId }: { stand: HomeStand; userId: string }): Promise<React.JSX.Element> {
   switch (stand.at) {
@@ -56,8 +56,10 @@ async function Bar({ stand, userId }: { stand: HomeStand; userId: string }): Pro
       return (
         <>
           <Said title={copy("setup.preview.only-you")} line={copy("setup.preview.after")} />
-          <PutLive action={copy("setup.preview.action")} refused={copy("setup.preview.refused")} />
-          <Change />
+          <div className="flex min-w-0 flex-wrap items-start gap-2">
+            <PutLive action={copy("setup.preview.action")} refused={copy("setup.preview.refused")} />
+            <Change />
+          </div>
         </>
       );
     case "needs":

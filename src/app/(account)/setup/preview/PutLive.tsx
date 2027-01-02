@@ -12,7 +12,7 @@ export function PutLive({ action, refused }: { action: string; refused: string }
     return false;
   }), null);
   return (
-    <form action={press} className="flex min-w-0 flex-col gap-2 max-sm:w-full">
+    <form action={press} className="flex min-w-0 flex-col gap-2 max-sm:grow">
       <button type="submit" className="btn btn-primary min-h-11 max-sm:w-full" disabled={busy} aria-busy={busy} data-testid="preview-put-live">
         {busy ? <span className="loading loading-spinner loading-sm" aria-hidden /> : null}
         {action}
