@@ -7,6 +7,7 @@ import { everyRow } from "@/lib/db/rows";
 import { EVER, reportIncident, tellOnce } from "@/lib/mail/ops/incident";
 import { sendEmail } from "@/lib/mail/send";
 import { buildNameOwner, type LostBecause } from "@/lib/mail/templates/account";
+import type { AccountMail } from "@/lib/mail/templates/magic-link";
 import { mailWaits, noteUnsent } from "@/lib/mail/unsent";
 import { formatDate } from "@/lib/presentation/format";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -116,7 +117,7 @@ export async function askAgain(order: { id: string; name: string; details_at: st
 }
 
 /** One mail for each `event`, whatever reruns; one that fails is tried again until it stops (SPEC §8). */
-export async function mailOnce(event: string, to: string, mail: ReturnType<typeof buildNameOwner>): Promise<Settled> {
+export async function mailOnce(event: string, to: string, mail: AccountMail): Promise<Settled> {
   if ((await mailWaits(event)) !== null) return { done: true };
   const failed: string[] = [];
   await tellOnce("name-owner", event, async () => {

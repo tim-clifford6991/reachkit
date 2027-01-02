@@ -140,6 +140,12 @@ const NAME_YEAR_HEADING = "mail.account.name_year.heading" satisfies CopyKey;
 const NAME_YEAR_BODY = "mail.account.name_year.body" satisfies CopyKey;
 const NAME_YEAR_NEXT = "mail.account.name_year.next" satisfies CopyKey;
 const NAME_YEAR_ACTION = "mail.account.name_year.action" satisfies CopyKey;
+const NAME_PRICE_SUBJECT = "mail.account.name_price.subject" satisfies CopyKey;
+const NAME_PRICE_PREHEADER = "mail.account.name_price.preheader" satisfies CopyKey;
+const NAME_PRICE_HEADING = "mail.account.name_price.heading" satisfies CopyKey;
+const NAME_PRICE_BODY = "mail.account.name_price.body" satisfies CopyKey;
+const NAME_PRICE_ANSWER = "mail.account.name_price.answer" satisfies CopyKey;
+const NAME_PRICE_NEXT = "mail.account.name_price.next" satisfies CopyKey;
 const BROKEN_SUBJECT = "mail.account.destinationBroken.subject" satisfies CopyKey;
 const BROKEN_PREHEADER = "mail.account.destinationBroken.preheader" satisfies CopyKey;
 const BROKEN_LINE = "publish.destination.line.broken" satisfies CopyKey;
@@ -244,6 +250,24 @@ export function buildNameYear(a: { name: string; price: string; by: string; href
       { block: "paragraph", text: NAME_YEAR_BODY, vars: { name: a.name, price: a.price } },
       { block: "paragraph", text: NAME_YEAR_NEXT, vars: { date: a.by, name: a.name } },
       { block: "action", label: NAME_YEAR_ACTION, href: a.href, variant: "primary" },
+      { block: "notice", text: REACH_A_PERSON },
+    ],
+  };
+}
+
+/** The name's next year costs more than we charge unasked. `date`, the day its paid year ends. */
+export function buildNamePrice(a: { name: string; price: string; date: string }): AccountMail {
+  return {
+    subject: NAME_PRICE_SUBJECT,
+    subjectVars: { name: a.name },
+    preheader: NAME_PRICE_PREHEADER,
+    preheaderVars: { price: a.price },
+    blocks: [
+      { block: "pill", text: NEEDS_YOU },
+      { block: "heading", text: NAME_PRICE_HEADING },
+      { block: "paragraph", text: NAME_PRICE_BODY, vars: { name: a.name, date: a.date, price: a.price } },
+      { block: "paragraph", text: NAME_PRICE_ANSWER, vars: { date: a.date } },
+      { block: "paragraph", text: NAME_PRICE_NEXT, vars: { name: a.name } },
       { block: "notice", text: REACH_A_PERSON },
     ],
   };

@@ -8,7 +8,7 @@ import { everyRow } from "@/lib/db/rows";
 import { formatDate } from "@/lib/presentation/format";
 import { reportIncident, tellOnce } from "@/lib/mail/ops/incident";
 import { sendEmail } from "@/lib/mail/send";
-import { buildNameYear } from "@/lib/mail/templates/account";
+import { buildNamePrice, buildNameYear } from "@/lib/mail/templates/account";
 import type { OpsIncident } from "@/lib/mail/templates/ops";
 import { mailWaits, noteUnsent } from "@/lib/mail/unsent";
 import { copy } from "@/lib/presentation/copy";
@@ -17,6 +17,7 @@ import { autoRenewOff, renewalOrder, renewalQuote, renewYear, teamNames } from "
 import { stripe, type Stripe } from "../stripe/client";
 import { accountMode } from "../stripe/mode";
 import { isTransient, unlessMissing } from "../stripe/transient";
+import { mailOnce } from "./name-owner";
 import { endsAt } from "./period";
 import { billingStore, type BillingRow } from "./store";
 
@@ -39,10 +40,12 @@ export function isNameYear(object: unknown): boolean {
   return typeof (object as { metadata?: { name_year?: unknown } | null }).metadata?.name_year === "string";
 }
 
-/** What the customer pays for a year: double the registry's price, in whole euros rounded up. `null` over the registry cap. */
+/** Double the registry's price, in whole euros rounded up. */
+const doubled = (usd: number): number => Math.ceil(Number(((2 * usd) / USD_PER_EUR.rate).toFixed(6)));
+
+/** What the customer pays for a year. `null` over the registry cap. */
 export function nameYearEuros(usd: number): number | null {
-  const registry = usd / USD_PER_EUR.rate;
-  return registry > NAME_YEAR.registryCapEur ? null : Math.ceil(Number((2 * registry).toFixed(6)));
+  return usd / USD_PER_EUR.rate > NAME_YEAR.registryCapEur ? null : doubled(usd);
 }
 
 /** The customers' names to look at today, each as JSON. Only a site whose homepage we keep has one: our own names, and any other
@@ -110,7 +113,7 @@ async function takeYear(n: HeldName, account: BillingRow, customer: string, now:
     }
     if (invoice === undefined || invoice.status === "draft") {
       if (daysLeft(n.expires, now) <= 0) return "waits";
-      const opened = await openInvoice(n, customer, paying.card, invoice, tries.length);
+      const opened = await openInvoice(n, account.email, customer, paying.card, invoice, tries.length);
       if (opened === null) return "waits";
       invoice = opened;
     }
@@ -136,11 +139,12 @@ async function payingWith(account: BillingRow): Promise<{ card: string | undefin
 }
 
 /** The year's invoice, open and not yet charged; `null` where there is no price we may ask. A draft an earlier run left is finished. */
-async function openInvoice(n: HeldName, customer: string, card: string | undefined, draft: Stripe.Invoice | undefined, earlier: number): Promise<Stripe.Invoice | null> {
+async function openInvoice(n: HeldName, email: string, customer: string, card: string | undefined, draft: Stripe.Invoice | undefined, earlier: number): Promise<Stripe.Invoice | null> {
   const usd = draft === undefined ? await renewalQuote(n.name) : Number(draft.metadata?.registry_usd);
   const euros = usd === null ? null : nameYearEuros(usd);
   if (euros === null) {
     await tell(n, "price");
+    if (usd !== null) await mailOnce(`name-price/${n.name}/${n.expires}`, email, buildNamePrice({ name: n.name, price: `€${doubled(usd)}`, date: formatDate(new Date(n.expires), "UTC") }));
     return null;
   }
   const invoice =
