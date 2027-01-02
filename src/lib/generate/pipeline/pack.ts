@@ -156,7 +156,7 @@ export function packStatements(pack: ContextPack): string[] {
     ...(pack.first?.pages.map((page) => page.text) ?? []), ...(pack.ownData === undefined ? [] : [pack.ownData.passage]),
     // Another's sum is backed by its claim alone, beside its page's link.
     ...(pack.sums ?? []).flatMap((sum) => sum.steps.map((step) => `${step.times}${sum.of === pack.business.domain ? ` ${step.is}` : ""}`)),
-    ...(pack.worked ?? []),
+    ...(pack.worked ?? []), ...(pack.ownPrice == null ? [] : [pack.ownPrice.text]),
   ].filter((text) => text !== "");
 }
 
@@ -473,6 +473,16 @@ export function offPage(pack: { target: Pick<ContextPack["target"], "question" |
   return compared !== undefined && ![pack.target.question, ...pack.target.searches, ...pack.products.map((product) => product.domain)].join(" ").toLowerCase().includes(compared);
 }
 
+/** The business's own price beside the page's one competitor, as `given` states it now; `null` where none can be told or it is
+ *  about to end. Chosen before a price about to end is left out, so no other price of the business stands in its place; for its
+ *  search alone, since a title's words may name another offer. */
+export function ownPriceFor(page: Pick<ContextPack, "business" | "target" | "products" | "pair">, given: Pick<PackInputs, "facts" | "profile" | "opportunity" | "lasting">): Exclude<ContextPack["ownPrice"], undefined> {
+  const { searches, question } = page.target, buyers = pageBuyers({ site: page.business, opportunity: given.opportunity, market: page.business.market as PackInputs["market"], profile: given.profile });
+  const offers = forItsBuyers({ facts: given.facts, profile: given.profile }, buyers).profile?.knowledge?.offerings.filter((offering) => !offPage(page, offering.from)) ?? [];
+  const charged = ownPriceOf({ ...page, target: { question: searches[0] ?? question, searches } }, offers);
+  return charged !== null && given.lasting?.(charged.text) === false ? null : charged;
+}
+
 export function buildPack(given: PackInputs): ContextPack {
   const a = forItsBuyers(given, pageBuyers(given)), searches = [...new Set([...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries])];
   const angle = a.opportunity.evidence !== undefined && "angle" in a.opportunity.evidence ? a.opportunity.evidence.angle : null, question = (angle == null ? null : a.opportunity.title) ?? searches[0] ?? a.opportunity.title ?? a.opportunity.targetRef; // a kept angle is the page's question
@@ -523,15 +533,9 @@ export function buildPack(given: PackInputs): ContextPack {
   const aboutOwn = a.type === "qa" && asksOfOwn(searches[0] ?? question, a.report), ofOwn = aboutOwn ? { ofOwn: true as const } : {};
   const ideas = a.type === "qa" && !aboutOwn && explainsTopic({ targetQuery: searches[0] ?? null, source: a.opportunity.source ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {};
   const rival = a.type === "listicle" ? pairedRival(searches[0] ?? question, { domain: a.site.domain, name: a.site.businessName }, [...namedRivals(a.site.rivals, a.market), ...a.research.products]) : null, pair = rival !== null && products.some((product) => product.domain === rival) ? { pair: rival } : {};
-  // Chosen before a price about to end is left out, so no other price of the business stands in its place; for its search alone, since a title's words may name another offer.
-  const ownPriceNow = (): { ownPrice: ContextPack["ownPrice"] } => {
-    const offers = forItsBuyers({ facts: given.facts, profile: given.offered ?? given.profile }, pageBuyers(given)).profile?.knowledge?.offerings.filter((offering) => !offPage(subject, offering.from)) ?? [];
-    const charged = ownPriceOf({ business, target: { question: searches[0] ?? question, searches }, products, ...pair }, offers);
-    return { ownPrice: charged !== null && a.lasting?.(charged.text) === false ? null : charged };
-  };
   const pack: Omit<ContextPack, "missing"> = {
     version: 1,
-    type: a.type, ...ofOwn, ...ideas, ...pair, ...("pair" in pair ? ownPriceNow() : {}), ...(a.own === undefined ? {} : { own: a.own }),
+    type: a.type, ...ofOwn, ...ideas, ...pair, ...("pair" in pair ? { ownPrice: ownPriceFor({ business, target: subject.target, products, ...pair }, { ...given, profile: given.offered ?? given.profile }) } : {}), ...(a.own === undefined ? {} : { own: a.own }),
     builtAt: a.now.toISOString(),
     ...(a.locale === undefined || modelInstruction({ country: a.locale.country, language: a.locale.language }) === null ? {} : { locale: { country: a.locale.country, language: a.locale.language } }),
     target: { question, searches, ...(angle == null ? {} : { promise: angle.promise }), ...(a.opportunity.title?.trim() ? { title: a.opportunity.title } : {}) },

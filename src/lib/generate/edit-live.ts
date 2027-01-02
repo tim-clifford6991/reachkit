@@ -169,7 +169,7 @@ async function refreshesAt(siteId: string, address: string): Promise<{ id: strin
   return ids.map((id) => ({ id, drafts: (written.data ?? []).filter((draft) => draft.opportunity_id === id) as { id: string; state: State }[] }));
 }
 
-/** A live page with its links changed, already judged at 0¢, as a new undated version entered for review. One that does
+/** A live page with its links changed or our price added, already judged at 0¢, as a new undated version entered for review. One that does
  *  not enter ends `skipped` with why, so it never holds its page. */
 export async function enterVersion(a: {
   siteId: string;
@@ -179,8 +179,8 @@ export async function enterVersion(a: {
   body: string;
   links: unknown;
   checked: { patch: DraftPatch };
-  correction: { link: string } | { unlinked: string[] };
-  step: "link" | "unlink";
+  correction: { link: string } | { unlinked: string[] } | { price: string };
+  step: "link" | "unlink" | "price";
   by: Actor;
   now: Date;
 }): Promise<{ draftId: string } | { why: string }> {

@@ -77,9 +77,11 @@ export function dayEvent(site: Site, day: { publishDate: string; hour: Date; aga
   };
 }
 
-/** SPEC §7: live pages short of links in are linked from their neighbours; a failure here never costs the site its day. */
+/** SPEC §7: a live comparison without our price gets it, and live pages short of links in are linked from their neighbours; a failure here never costs the site its day. */
 async function addLinks(a: { siteId: string; now: Date }): Promise<void> {
   try {
+    const { addOwnPrices } = await import("@/lib/generate/own-price");
+    for (const draftId of await addOwnPrices(a)) await schedulePublish({ draftId });
     const { addLinkBacks } = await import("@/lib/generate/link-back");
     for (const draftId of await addLinkBacks(a)) await schedulePublish({ draftId });
   } catch (error) {
