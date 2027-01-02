@@ -88,6 +88,14 @@ it("who buys and what for are told to the title call only where the site or the 
   expect(await sent({ ...market, assumed: [] })).toEqual(["Homeowners", "Stop a leak"]);
 });
 
+it.each([["ReachKit", "Reachkit vs Omnius: What Sets Them Apart", "ReachKit vs Omnius: What Sets Them Apart"], ["Harbour Bakery", "harbour BAKERY vs Omnius", "Harbour Bakery vs Omnius"], ["MOVE", "How to Move House", "How to Move House"]])("a stored title spells %s as the business does, though its sources do not", async (name, title, spelt) => {
+  const { state } = stand();
+  state.report = JSON.parse(JSON.stringify(state.report).replace(/"brandTokens":\[[^\]]*\]/, `"brandTokens":["${name}"]`));
+  state.rows = [row("held", title.toLowerCase(), { title })];
+  createMock.mockResolvedValue(toolUseMessage({ order: [0], pages: [], repeats: [], not_ours: [], missing: [] }, 900, 10, "topic-judge"));
+  expect((await askTopics({ siteId: SITE_ID, scanId: SCAN_ID, now: AT }))?.rows[0]?.title).toBe(spelt);
+});
+
 it("a call cut off stores nothing and is not asked twice: the week is last week's topics, never one nobody judged", async () => {
   const { of } = stand();
   createMock.mockResolvedValue({ ...toolUseMessage({}, 900, 7000, "topic-judge"), stop_reason: "max_tokens" });

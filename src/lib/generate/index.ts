@@ -49,6 +49,7 @@ import { generateDraft, targetSearches } from "./pipeline";
 import { pageAdds } from "./pipeline/adds";
 import { readPage } from "./pipeline/read-page";
 import { buildPack, readPack, type ContextPack, type PackMeasurements } from "./pipeline/pack";
+import { ownSpelled } from "./rules/brand";
 import { researchedAs } from "./standard";
 import type { MarketResearch } from "./pipeline/research";
 import { localDay, siteZone } from "@/lib/scan/weekly/week";
@@ -341,7 +342,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
     const topic = market.wider === undefined ? o : { ...o, targetQuery: market.wider.question, absorbedQueries: targetSearches(o), title: market.wider.title, evidence };
     const unready = (["pending", "lost", "unsupported"] as const).find((why) => market[why] === true);
     // Only a topic that is written takes the wider title.
-    if (market.wider !== undefined && unready === undefined && !inTest()) await opportunityStore().setEvidence(o.id, evidence, market.wider.title);
+    if (market.wider !== undefined && unready === undefined && !inTest()) await opportunityStore().setEvidence(o.id, evidence, ownSpelled(market.wider.title, ruleInputs.businessName));
     return { topic, pack: packOf(topic, market), links, adds, ...(unready === undefined ? {} : { unready }) };
   };
 

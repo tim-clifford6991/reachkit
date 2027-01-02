@@ -110,7 +110,7 @@ async function gather(siteId: string, now: Date) {
   const standing = new Set([...taken.map((page) => page.ref), ...ours.map((page) => page.url), ...inventory.map((page) => page.url), ...stopped.map((row) => row.id), ...held.map((row) => row.id)]);
   const topics = open.map(readOpportunity).filter((o) => o.targetQuery !== null && !isResting(o, now) && !settled(o, sited.adoptedAt, (ref) => standing.has(ref))).sort(byNeed).slice(0, TOPIC_JUDGE.shown);
   const topTens = await store.topTenRows([...new Set(topics.map((o) => o.scanId))]).catch(() => new Map<string, { rows: { title?: string }[] }>());
-  return { report, market: sited.market, knowledge: sited.knowledge ?? null, locale, taken, topics, ranks: new Map([...topTens, ...topTenRowsOf(report)].map(([search, read]) => [search, read.rows.slice(0, 5).flatMap((row) => (row.title ? [row.title] : []))] as const)) };
+  return { report, market: sited.market, name: sited.name ?? null, knowledge: sited.knowledge ?? null, locale, taken, topics, ranks: new Map([...topTens, ...topTenRowsOf(report)].map(([search, read]) => [search, read.rows.slice(0, 5).flatMap((row) => (row.title ? [row.title] : []))] as const)) };
 }
 type Gathered = NonNullable<Awaited<ReturnType<typeof gather>>>;
 
@@ -160,10 +160,12 @@ function contextsOf(g: Gathered): (o: Opportunity) => AngleContext {
   const { market, report, knowledge, locale } = g, profile = report.market.kind === "unmeasured" ? null : report.market.value.profile, texts = (knowledge ?? []).map((passage) => passage.text);
   const rivals = market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [];
   const says = [profile?.offeringType ?? "", ...(profile?.offerings ?? []).map((line) => line.name), ...(market?.differentiators ?? []), ...(knowledge ?? []).filter((passage) => passage.about === "offering" || passage.about === "differentiator").map((passage) => passage.text)];
+  // The name the page's own text uses (`siteRulesOf`): the customer's, else the one read off its site.
+  const name = g.name ?? profile?.brandTokens[0] ?? null;
   const offering = { brand: brandOf(report.domain), says, common: [job], audience: [buyer, ...texts] };
   return (o) => {
     const news = newsOf(o), event = news?.reason?.event ? { event: news.reason.names ?? news.reason.event, claims: news.claims.map((claim) => claim.quote) } : undefined;
-    return { search: o.targetQuery ?? "", sources: [...texts, report.domain, ...rivals, ...(event === undefined ? [] : [event.event, ...event.claims])], ranks: g.ranks.get(queryKey(o.targetQuery ?? "")) ?? [], rivals, offering, language: locale.language, ...(event === undefined ? {} : { hot: event }), ...(knowledge === null ? {} : { passages: knowledge.length }) };
+    return { search: o.targetQuery ?? "", sources: [...texts, report.domain, ...rivals, ...(event === undefined ? [] : [event.event, ...event.claims])], ranks: g.ranks.get(queryKey(o.targetQuery ?? "")) ?? [], name, rivals, offering, language: locale.language, ...(event === undefined ? {} : { hot: event }), ...(knowledge === null ? {} : { passages: knowledge.length }) };
   };
 }
 
