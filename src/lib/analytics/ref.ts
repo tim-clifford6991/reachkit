@@ -2,7 +2,7 @@
 // allow-list, so no name, address or free text ever reaches `scans.ref`.
 
 /** Each free tool by its address under `/tools/`, and the tag its closing and its count carry; `scans.ref` holds 1 to 16 lowercase letters and nothing else. */
-export const TOOL_TAGS = { "on-page-check": "onpagecheck", "meta-preview": "metapreview", "website-not-showing-on-google": "notongoogle", "can-chatgpt-read-my-website": "chatgptreads", "faq-generator": "faqgenerator" } as const;
+export const TOOL_TAGS = { "on-page-check": "onpagecheck", "meta-preview": "metapreview", "website-not-showing-on-google": "notongoogle", "can-chatgpt-read-my-website": "chatgptreads", "faq-generator": "faqgenerator", "what-chatgpt-says-about-my-business": "chatgptsays" } as const;
 
 export type ToolSlug = keyof typeof TOOL_TAGS;
 export type ToolTag = (typeof TOOL_TAGS)[ToolSlug];

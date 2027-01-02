@@ -71,6 +71,8 @@ export const META_COPY = Object.freeze({
   "meta.tools.onpage.description": "Free, no account: check one page’s title, meta description, main heading, canonical, indexing, structured data, share tags, phone layout and image text.",
   "meta.tools.faq.title": "FAQ Generator for Your Website · ReachKit",
   "meta.tools.faq.description": "Get the questions your buyers ask, answered in your website’s own words. Free, with no account: see which ones your pages leave open.",
+  "meta.tools.says.title": "What ChatGPT Says About Your Business · ReachKit",
+  "meta.tools.says.description": "Enter your business and town, and read what ChatGPT tells a buyer about you. Free, with no account and no email.",
   "meta.tools.listed.title": "Website Not Showing on Google? · ReachKit",
   "meta.tools.listed.description": "Enter your website and see if something stops Google from reading or listing it. Steps for WordPress, Wix, Squarespace and Shopify.",
   "meta.tools.readable.title": "Can ChatGPT Read My Website? · ReachKit",

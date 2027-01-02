@@ -216,6 +216,8 @@ export const ABUSE_LIMITS = Object.freeze({
   /** The FAQ tool's paid uses: the network's, then everyone's (`CAPS.TOOL_FAQ_C`). The same website the same day is no new use. */
   tool_faq: [{ key: "network", windowS: 86_400, max: 3 }],
   tool_faq_day: [{ key: "product", windowS: 86_400, max: 10 }],
+  /** Everyone's questions to ChatGPT through its tool (`CAPS.TOOL_CHATGPT_C`); a network's are `tool_check`. */
+  tool_chatgpt_day: [{ key: "product", windowS: 86_400, max: 200 }],
   checkout: [{ key: "network", windowS: 3600, max: 10 }],
   /** Websites started, each of which mails the address it was given; past everyone's number, or the address's own (`SITE_START.mails`), the start stands and no mail goes. */
   site_start: [{ key: "network", windowS: 86_400, max: 10 }],
@@ -238,7 +240,7 @@ export const FREE_PAGE = Object.freeze({
   /** Pages kept for a later day start only while the day's free spend is under this share, so the rest stays for that day's visitors. */
   keptShare: 0.5,
   /** Kept pages that surely fit one day's share: only these are told a day. */
-  keptDated: 5,
+  keptDated: 4,
   /** A request older than this is written no more. */
   keptDays: 7,
   /** What a visitor gave is deleted this long after the request, and a website without an address after these days. */

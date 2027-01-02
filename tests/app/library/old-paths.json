@@ -360,6 +360,9 @@
     "/tools/website-not-showing-on-google": {
       "status": 200
     },
+    "/tools/what-chatgpt-says-about-my-business": {
+      "status": 200
+    },
     "/tools/faq-generator": {
       "status": 200
     },

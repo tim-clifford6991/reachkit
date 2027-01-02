@@ -55,9 +55,11 @@ export const CAPS = Object.freeze({
    *  ~4¢, ChatGPT 0.12¢, a write ~15¢ and each check ~5¢; billed, about 20¢, and 4¢ more with a last look. */
   FIRST_PAGE_C: 45,
   /** One use of the FAQ tool, reserved whole before its one call: about 1.9¢ at the most for 18 000 characters, 0.7 to 0.9¢ billed in its first try.
-   *  `ABUSE_LIMITS.tool_faq_day` of them are 25¢ of `FREE_DAY_C`, what the free pages kept for the day leave of their share
-   *  (`FREE_PAGE`: 5 × 45¢ of 250¢), so the tool takes none of theirs. */
+   *  `ABUSE_LIMITS.tool_faq_day` of them are 25¢ of `FREE_DAY_C`. With the ChatGPT tool's 24¢ they fit beside the free pages kept for the
+   *  day in those pages' share (`FREE_PAGE`: 4 × 45¢ of 250¢), so the tools take none of theirs. */
   TOOL_FAQ_C: 2.5,
+  /** One use of the tool that shows ChatGPT's answer: its one call. A full day of both paid tools is 49¢, under the 100¢ free tools may take of `FREE_DAY_C`. */
+  TOOL_CHATGPT_C: PRICE_BOOK.CHATGPT_SCRAPE_STD_C,
   DAILY_SITE_C: 150,
   /** The test sites' one shared day, summed across them, while the owner proves sources on them. */
   TEST_DAY_C: 1000,

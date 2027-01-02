@@ -108,6 +108,8 @@ export const QUERY_FIXTURES: Readonly<Record<string, readonly string[]>> = {
   /** The free page's two questions, and what each says instead. */
   "/first-page": ["?example=1", "?example=1&said=none"],
   "/first-page/email": ["?example=1", "?example=full", "?example=1&said=mailbox"],
+  /** The ChatGPT tool before a press, and each way one ends. */
+  "/tools/what-chatgpt-says-about-my-business": ["", "?example=answered", "?example=full", "?example=failed", "?example=wrong"],
   /** Start on the report of a website that has a customer. */
   "/scan/cold-start.example.com": ["", "?checkout=sold"],
 };

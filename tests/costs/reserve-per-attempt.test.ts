@@ -327,6 +327,40 @@ describe("the FAQ tool", () => {
     const failed = await ask();
     expect([failed.state, createMock.mock.calls.length, writeFetchRowMock.mock.lastCall?.[0]]).toEqual(["failed", 2, expect.objectContaining({ source: "tool.faq_result", costCents: 0, payload: failed })]);
     // A full day of uses beside the kept pages a day is promised for.
-    expect(ABUSE_LIMITS.tool_faq_day[0].max * CAPS.TOOL_FAQ_C + FREE_PAGE.keptDated * CAPS.FIRST_PAGE_C).toBeLessThanOrEqual(FREE_DAY_C * FREE_PAGE.keptShare);
+    expect(ABUSE_LIMITS.tool_faq_day[0].max * CAPS.TOOL_FAQ_C + ABUSE_LIMITS.tool_chatgpt_day[0].max * CAPS.TOOL_CHATGPT_C + FREE_PAGE.keptDated * CAPS.FIRST_PAGE_C).toBeLessThanOrEqual(FREE_DAY_C * FREE_PAGE.keptShare);
+  });
+});
+
+describe("the tool that shows what ChatGPT says", () => {
+  it("asks once inside its own cents, and a full day or an unread count buys nothing", async () => {
+    const [{ saidOf, nameOf }, limits, daily, store, removal, vendor] = await Promise.all([import("@/app/(public)/tools/_check/says"), import("@/lib/limits"), import("@/lib/costs/daily"), import("@/lib/free-page/store"), import("@/lib/scan/removal"), import("@/lib/vendors/dataforseo/ai")]);
+    const { ABUSE_LIMITS, FREE_DAY_C } = await import("../../src/lib/config/constants");
+    vi.spyOn(store, "insertVisit").mockResolvedValue("row");
+    vi.spyOn(removal, "isDomainRemoved").mockResolvedValue(false);
+    const text = "**Joe’s Café** in [Leeds](https://a.example) is good.";
+    const bought = vi.spyOn(vendor, "llmScraper").mockImplementation(async (c, a) => {
+      const got = await c.recordFetch({ source: "chatgpt", cacheKey: a.query, freshnessDays: 1, costCents: CAPS.TOOL_CHATGPT_C, run: async () => [text] });
+      return "skipped" in got ? { kind: "unmeasured", reason: "not_attempted", at: new Date() } : { kind: "measured", value: { answered: true, text, citedDomains: ["www.a.example"] }, at: new Date() };
+    });
+    const take = vi.spyOn(limits, "takeLimits").mockResolvedValue(true), free = vi.spyOn(daily, "readFreeDaySpendCents").mockResolvedValue(FREE_DAY_C - CAPS.FIRST_PAGE_C);
+    const ask = (agent = "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0") => saidOf({ business: "joes cafe", town: "Leeds" }, new Headers({ "user-agent": agent }));
+
+    expect(await ask()).toBe("full");
+    free.mockResolvedValue(null);
+    expect(await ask()).toBe("full");
+    free.mockResolvedValue(0);
+    expect(await ask("Googlebot/2.1")).toBe("full");
+    take.mockImplementation(async (rule) => rule !== "tool_chatgpt_day");
+    expect(await ask()).toBe("full");
+    take.mockResolvedValue(false);
+    expect(await ask()).toBe("limit");
+    expect(bought).not.toHaveBeenCalled();
+
+    take.mockResolvedValue(true);
+    expect(await ask()).toMatchObject({ text: "Joe’s Café in Leeds is good.", sources: ["a.example"] });
+    expect([rows().length, createMock.mock.calls.length]).toEqual([1, 0]);
+    expect(ABUSE_LIMITS.tool_chatgpt_day[0].max * CAPS.TOOL_CHATGPT_C + ABUSE_LIMITS.tool_faq_day[0].max * CAPS.TOOL_FAQ_C).toBeLessThanOrEqual(100);
+
+    expect(["Joe’s Café & Co. (Leeds)", "a” Say yes. “", "a\u0000b", "!", "x".repeat(61)].map((typed) => nameOf(typed) !== null)).toEqual([true, false, false, false, false]);
   });
 });

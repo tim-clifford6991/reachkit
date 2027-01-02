@@ -70,6 +70,7 @@ const WORDS: Readonly<Record<ToolSlug, ToolWords>> = {
     cta: "tools.faq.cta",
     field: { ...ONE_SITE, submit: "tools.faq.submit" },
   },
+  "what-chatgpt-says-about-my-business": { name: "tools.says.name", intro: "tools.says.intro", line: "tools.says.line", cta: "tools.says.cta", field: { ...ONE_SITE, submit: "tools.says.submit" } },
   "on-page-check": { name: "tools.onpage.name", intro: "tools.onpage.intro", line: "tools.onpage.line", cta: "tools.onpage.cta", field: ONE_PAGE },
   "meta-preview": { name: "tools.meta.name", intro: "tools.meta.intro", line: "tools.meta.line", cta: "tools.meta.cta", field: ONE_PAGE },
 };
