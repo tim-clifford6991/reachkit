@@ -53,8 +53,10 @@ export async function readBilling(userId: string): Promise<BillingFacts> {
   const { planOfUser } = await import("@/lib/account/billing");
   const plan = await planOfUser(userId);
   const founder = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(userId, plan?.launch === true ? plan.startedAt : null)).catch(() => null);
+  const name = await import("@/lib/account/billing").then(({ nameShown }) => nameShown(userId)).catch(() => null);
   return {
     readable: true,
+    name,
     state: summary.value.summary.state,
     paidThrough: summary.value.summary.paidThrough,
     pagesOfflineOn: summary.value.summary.pagesOfflineOn,

@@ -1514,6 +1514,53 @@ export type Database = {
         }
         Relationships: []
       }
+      site_starts: {
+        Row: {
+          business: string
+          checkout_id: string | null
+          country: string
+          created_at: string
+          email: string
+          id: string
+          language: string
+          ours: boolean
+          place: string | null
+          user_id: string | null
+        }
+        Insert: {
+          business: string
+          checkout_id?: string | null
+          country: string
+          created_at?: string
+          email: string
+          id?: string
+          language: string
+          ours?: boolean
+          place?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          business?: string
+          checkout_id?: string | null
+          country?: string
+          created_at?: string
+          email?: string
+          id?: string
+          language?: string
+          ours?: boolean
+          place?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_starts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sites: {
         Row: {
           category: string | null

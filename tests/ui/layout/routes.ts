@@ -79,6 +79,8 @@ export const SEGMENT_FIXTURES: Readonly<Record<string, string>> = {
   "[question]": "free-seo-competitor-analysis-tool",
   /** A lead's free page, written: the article, the searches and the price card. */
   "[leadId]": "example-written",
+  /** A website's name screen with names to choose from, one as long as a name may be. */
+  "[start]": "example-names",
 };
 
 /**
@@ -92,7 +94,9 @@ export const EXTRA_SEGMENT_VALUES: Readonly<Record<string, readonly string[]>> =
   /** A page that waits for its customer's press. */
   "[draftId]": [UNSEEN_DRAFT_ID],
   /** An unspent link's line in place of the lead, and a known payment's heading and line. */
-  "[arrival]": ["open", "paid"],
+  "[arrival]": ["open", "paid", "paid-site"],
+  /** Back with a choice kept or lost, no name to offer, no registry, and the two ends of the link. */
+  "[start]": ["example-back", "example-taken", "example-none", "example-unread", "example-ended", "example-paid"],
   /** The report that measured nothing, one whose site ranks nowhere, an address with no report, one a visitor cannot ask for, and a removed one. */
   "[domain]": ["unread.example.com", "cold-start.example.com", "none.example.com", "refused.example.com", "removed.example.com"],
   /** The free page with its notes, being written, not written, taken down (a redirect to its report's removed answer), and both paid states. */

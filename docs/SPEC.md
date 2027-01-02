@@ -82,12 +82,12 @@ Pinned numbers live in `src/lib/config/constants/`. A row states the current out
 
 ## §3 Pay and sign-in
 
-**User gets** Stripe Checkout at the day's price. Card, invoices, cancel in Stripe’s portal from Settings; Start Again there once access ends.
+**User gets** Stripe Checkout at the day's price. Card, invoices, cancel in Stripe's portal from Settings; Start Again there.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
-| One price, and €29 for the site | warn | The plan is €79 a month (`STRIPE_LIST_PRICE_ID`); €49 (`STRIPE_PRICE_ID`) is kept for its subscribers; both tax-inclusive. While `phaseAt` reads `launch`, checkout adds coupon `launch-offer` (€30 off forever, "Launch Offer, Locked While You Stay"). No promotion code. €79 may change with notice (Terms §4). A wrong Price or coupon fails the build. With no website, a checkout only we open adds €29 a month for the site: Account shows both lines; cancel, refund and restart take both. | owner, 2026-12-24; 2026-12-31 |
-| Checkout asks for card and email | warn | Nothing else: no tax ID, terms, business, phone or custom field. The free first page fills in its giver's email. | owner, 2026-11-07 |
+| One price, and €29 for the site | warn | The plan is €79 a month (`STRIPE_LIST_PRICE_ID`); €49 (`STRIPE_PRICE_ID`) stays for its subscribers; tax-inclusive. In phase `launch`, checkout adds coupon `launch-offer` (€30 off forever, "Launch Offer, Locked While You Stay"), no promotion code. €79 may change with notice (Terms §4). A wrong Price or coupon fails the build. With no website: €29 a month for the site, the name's first year once, priced anew at the press. Account shows all; a restart takes the monthly two. | owner, 2026-12-24; 2027-01-02 |
+| Checkout asks for card and email | warn | No tax ID, terms, phone or custom field. The free page fills in its giver's email. With no website, email, business and place come first, kept 30 days. | owner, 2026-11-07; 2027-01-02 |
 | Account from the payment | warn | The webhook creates it, the payer signed in on `/setup`. Paying again revives an ended or unpaid one; running or deleted, it buys nothing, told so. One customer a website: setup, on arrival if known, and Settings refuse a second, the owner mailed if it paid. Stripe test mode serves only the test customer, live mode never. Only Settings changes the email; Stripe follows. | owner, 2026-12-22; 2026-12-28 |
 | Businesses only, month to month | warn | Cancel any time: payments made are not refunded, except the money back (§1) and the law's, by hand. A launch subscription stays €49 a month while it runs, and Terms §10 cannot remove that; a restart pays the price current then. No consumer withdrawal section. | owner R22, 2026-12-08 |
 | Magic link only | warn | No password or social sign-in. A link is single use and lasts 24 h; one asked for within 15 min is the same. A valid link, or a dead sign-in link opened signed in, opens the app with no confirm page; sign-out ends every session. A mail to a customer opens its screen on any device or asks for a fresh link once spent. | owner O2, C5, 2026-11-08 |
@@ -99,7 +99,7 @@ Pinned numbers live in `src/lib/config/constants/`. A row states the current out
 | A name's year is paid first | warn | The app buys or renews it once charged: double Vercel's quote, rounded up. One an account, 10 a day, in their name. Not bought: another as cheap, or the first payment back and the plan ended, after 7 days. Renewed in its last 30 days, on a paid plan not ending; over €40, a person decides. No auto-renew. | owner, 2027-01-02 |
 | Delete | warn | Delete ends every subscription, then takes pages down and tombstones the account, purged within 30 days. It unlocks once the words shown are typed; a dialog says what happens. One Goodbye mail goes; `churned_contacts` keeps name and email for good. | owner, 2026-11-15 |
 
-**Done when** A Stripe test-mode payment lands the payer on `/setup`, signed in, no form before pay.
+**Done when** A Stripe test payment lands the payer on `/setup`, signed in.
 
 ## §4 Dashboard
 

@@ -554,7 +554,7 @@ it("what a visitor gave goes when its time is over, with its account or on reque
   expect(one("select count(*) from email_suppressions where email = 't-old@example.com';")).toBe("1");
 
   const ask = async (email: string, confirm?: boolean) => (await boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "forget_person", email, confirm }), now: new Date(), send: async () => {} })).body;
-  expect([await ask("T-Young@example.com"), left(kept)]).toEqual([{ kind: "forget_person", deleted: false, leads: 1, visits: 1, held: 0, checkoutUntil: null }, Object.keys(kept)]);
+  expect([await ask("T-Young@example.com"), left(kept)]).toEqual([{ kind: "forget_person", deleted: false, leads: 1, visits: 1, starts: 0, held: 0, checkoutUntil: null }, Object.keys(kept)]);
   expect([whole(), await ask("t-guest@example.com", true), left({ guest }), whole()]).toMatchObject(["t", { deleted: true, leads: 1, visits: 1 }, [], "t"]);
   expect(await ask("t-owner@example.com", true)).toMatchObject({ deleted: false, leads: 0, visits: 0 });
   expect(await ask("t-bought@example.com", true)).toMatchObject({ leads: 0, visits: 0, held: 1 });

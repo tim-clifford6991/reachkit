@@ -340,6 +340,10 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.billing.status": "Status",
   "settings.billing.plan": "Plan",
   "settings.billing.site": "Website",
+  "settings.billing.name": "Your name",
+  "settings.billing.name.first": "{name}, {first} for the first year",
+  "settings.billing.name.until": "{name}, paid until {date}",
+  "settings.billing.name.next": "Then {later} a year at today’s price, charged up to {days} days early.",
   "settings.billing.billed": "Billed in euros. Cancel any time, and it all runs until the period ends.",
   // One control, because there is one destination. The control says where it goes, and the line
   // under it says what is there: §4.7's own three, `Update card`, `invoices`, `Cancel plan`.

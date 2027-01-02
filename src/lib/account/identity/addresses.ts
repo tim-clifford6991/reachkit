@@ -115,11 +115,11 @@ export const CHECKOUT_MARKER = "checkout";
 export const PAID_MARKER = "paid";
 
 /** The sign-in pages a redirect lands on, one fixed address per arrival, so each is prerendered saying its own line. */
-export const SIGNIN_ARRIVALS = ["checkout", "paid", "expired", "open"] as const;
+export const SIGNIN_ARRIVALS = ["checkout", "paid", "paid-site", "expired", "open"] as const;
 export type SignInArrival = (typeof SIGNIN_ARRIVALS)[number];
 
-export function checkoutSignInPath(paid = false): string {
-  return `${SIGNIN_PATH}/${paid ? "paid" : "checkout"}`;
+export function checkoutSignInPath(arrival: Extract<SignInArrival, "checkout" | "paid" | "paid-site"> = "checkout"): string {
+  return `${SIGNIN_PATH}/${arrival}`;
 }
 
 /** Where a link that no longer works lands its holder. */

@@ -234,6 +234,50 @@ export function buildDestinationBroken(a: { held: number; href: string; at: Date
   };
 }
 
+const SITE_BACK_REASON = "mail.reason.siteBack" satisfies CopyKey;
+const SITE_BACK_SUBJECT = "mail.site.back.subject" satisfies CopyKey;
+const SITE_BACK_PREHEADER = "mail.site.back.preheader" satisfies CopyKey;
+const SITE_BACK_HEADING = "mail.site.back.heading" satisfies CopyKey;
+const SITE_BACK_BODY = "mail.site.back.body" satisfies CopyKey;
+const SITE_BACK_ACTION = "mail.site.back.action" satisfies CopyKey;
+const SITE_BACK_HELP = "mail.site.back.help" satisfies CopyKey;
+const SITE_HAVE_SUBJECT = "mail.site.have.subject" satisfies CopyKey;
+const SITE_HAVE_PREHEADER = "mail.site.have.preheader" satisfies CopyKey;
+const SITE_HAVE_HEADING = "mail.site.have.heading" satisfies CopyKey;
+const SITE_HAVE_BODY = "mail.site.have.body" satisfies CopyKey;
+const SITE_HAVE_SECOND = "mail.site.have.second" satisfies CopyKey;
+
+/** A website was started: the one mail that brings them back to it. */
+export function buildSiteBack(a: { path: string }): AccountMail {
+  return {
+    subject: SITE_BACK_SUBJECT,
+    preheader: SITE_BACK_PREHEADER,
+    reason: SITE_BACK_REASON,
+    blocks: [
+      { block: "heading", text: SITE_BACK_HEADING },
+      { block: "paragraph", text: SITE_BACK_BODY },
+      { block: "action", label: SITE_BACK_ACTION, href: appHref(a.path), variant: "primary" },
+      { block: "notice", text: SITE_BACK_HELP },
+    ],
+  };
+}
+
+/** A website was started with an address that has an account: only its mailbox is told so. */
+export function buildSiteHave(): AccountMail {
+  return {
+    subject: SITE_HAVE_SUBJECT,
+    preheader: SITE_HAVE_PREHEADER,
+    reason: SITE_BACK_REASON,
+    blocks: [
+      { block: "heading", text: SITE_HAVE_HEADING },
+      { block: "paragraph", text: SITE_HAVE_BODY },
+      { block: "paragraph", text: SITE_HAVE_SECOND },
+      { block: "action", label: CHASE_ACTION, href: appHref("/signin"), variant: "primary" },
+      { block: "notice", text: REACH_A_PERSON },
+    ],
+  };
+}
+
 /** The name the customer paid for is registered to them and on their site. `until`, the day its year ends. */
 export function buildNameRegistered(a: { name: string; until: string }): SiteMail {
   return {

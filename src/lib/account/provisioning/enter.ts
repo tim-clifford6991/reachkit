@@ -20,7 +20,7 @@ import { provisionFromPayment } from "./provision";
 
 export type EnterAfterPayment =
   | { ok: true }
-  | { ok: false; because: "not_paid" | "no_account" | "no_session" | "spent" };
+  | { ok: false; because: "not_paid" | "no_account" | "no_session" | "spent"; named?: boolean };
 
 export async function enterAfterPayment(
   sessionId: string,
@@ -44,14 +44,14 @@ export async function enterAfterPayment(
     to: read.account.email,
     purpose: "sign_in",
   });
-  if (!issued.issued) return { ok: false, because: "no_session" };
+  if (!issued.issued) return { ok: false, because: "no_session", named: provisioned.named === true };
 
   const redeemed = await redeemLink(io, {
     tokenHash: issued.tokenHash,
     type: "magiclink",
     userId: provisioned.userId,
   });
-  if (!redeemed.ok) return { ok: false, because: "no_session" };
+  if (!redeemed.ok) return { ok: false, because: "no_session", named: provisioned.named === true };
   // Another visit or a mailed link signed in first; its cookie is never written.
   if (!redeemed.firstSignIn) return { ok: false, because: "spent" };
 

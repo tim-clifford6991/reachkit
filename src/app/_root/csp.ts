@@ -81,7 +81,7 @@ export function contentSecurityPolicy(script: ScriptRule, isDev: boolean, siteIc
 /** The pages that echo what a visitor typed, carry a single-use token or insert model-written HTML raw
  *  (the lead's free page): only they keep the nonce. */
 const NONCE_ROUTE = new RegExp(
-  `^/(?:(?:app|setup)(?:/.*)?|(?:veto|opt-out|pause|unsubscribe)/.+|first-page(?:/[^/]+)?|tools/(?:${Object.keys(TOOL_TAGS).join("|")})|scans)$`
+  `^/(?:(?:app|setup)(?:/.*)?|(?:veto|opt-out|pause|unsubscribe)/.+|first-page(?:/[^/]+)?|website-setup/.+|tools/(?:${Object.keys(TOOL_TAGS).join("|")})|scans)$`
 );
 
 export function nonceRoute(pathname: string): boolean {

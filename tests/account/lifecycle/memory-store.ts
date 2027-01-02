@@ -137,7 +137,7 @@ export function memoryLifecycleStore(state: MemoryLifecycle): LifecycleStore {
           hostedHosts: siteIds.length === 0 ? [] : state.hostedHosts,
           ownDomains: siteIds.length === 0 ? [] : ["example.com"],
           freeReadIds: siteIds.length === 0 ? [] : ["free-read-1"],
-          pages: { leads: [], visits: [], siteIds: [] },
+          pages: { leads: [], visits: [], starts: [], siteIds: [] },
         },
       };
     },

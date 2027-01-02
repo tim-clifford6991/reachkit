@@ -17,6 +17,17 @@ import { isDomainRemoved } from "@/lib/scan/removal";
 import { isRunningTest } from "@/lib/test-customer/running";
 import { accountStore, type ScanStatus } from "../store";
 
+/** The name a website's checkout sells, as its customer saw it: whole euros, and the registry's own dollars behind them. */
+export interface SoldName {
+  /** The start it was chosen in (`src/lib/site-start`), and its order's id. */
+  readonly start: string;
+  readonly name: string;
+  readonly first: number;
+  readonly later: number;
+  readonly usd: number;
+  readonly nextUsd: number;
+}
+
 /** Where the buyer came from; `restart` is an ended account starting again on its own Stripe customer. */
 export type CheckoutOrigin =
   | { kind: "report"; scanId: string }
@@ -25,8 +36,8 @@ export type CheckoutOrigin =
   | { kind: "first-page"; scanId: string; email: string | null; title: string }
   /** `site`: the ended subscription had the site's line, so the new one has it too. */
   | { kind: "restart"; userId: string; customerId: string; site?: boolean }
-  /** A business with no website, agreed on a call: the one checkout that sells the site beside the pages, opened only by us. */
-  | { kind: "site"; email: string }
+  /** A business with no website: the one checkout that sells the site and its name beside the pages. `name` is null only on a payment whose checkout sold none. */
+  | { kind: "site"; email: string; name: SoldName | null }
   /** The owner's running test customer (`src/lib/test-customer/checkout.ts`): the one origin in Stripe's test mode. */
   | { kind: "test"; scanId: string; email: string; title: string };
 

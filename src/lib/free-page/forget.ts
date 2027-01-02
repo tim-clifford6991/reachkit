@@ -144,6 +144,8 @@ export interface Forgotten {
   readonly deleted: boolean;
   readonly leads: number;
   readonly visits: number;
+  /** Websites started and never paid for. */
+  readonly starts: number;
   /** The leads an account came from, which go with the account. */
   readonly held: number;
   /** While a checkout may still become an account nothing is deleted: when to ask again. */
@@ -158,16 +160,18 @@ export async function forgetPerson(a: { email: string; confirm: boolean; now: Da
   const ends = [null, ...all].flatMap(checkouts).filter((each) => each.status !== "expired").map((each) => (each.status === "complete" ? each.createdAt + DAY_MS : each.endsAt)).filter((at) => at > a.now.getTime());
   const checkoutUntil = ends.length === 0 ? null : new Date(Math.max(...ends)).toISOString();
   const leads = (await withoutAccount(all)).map(going), visits = await visitsWith(leads, []);
+  const { dropStarts, unpaidStartsOf } = await import("@/lib/site-start"), starts = await unpaidStartsOf(email);
   const goes = a.confirm && checkoutUntil === null;
   let kept = 0;
   if (goes) {
     await emptyVisits(visits);
     await dropLeads(leads);
     await dropVisits(visits);
+    await dropStarts(starts);
     // The address of a deleted account, kept to invite it back.
     kept = read("forgetPerson", await dbAdmin().from("churned_contacts").delete().eq("email", email).select("email")).length;
   }
-  return { deleted: goes && leads.length + visits.go.length + kept > 0, leads: leads.length, visits: visits.go.length, held: all.length - leads.length, checkoutUntil };
+  return { deleted: goes && leads.length + visits.go.length + starts.length + kept > 0, leads: leads.length, visits: visits.go.length, starts: starts.length, held: all.length - leads.length, checkoutUntil };
 }
 
 export interface AccountPages {
@@ -175,6 +179,8 @@ export interface AccountPages {
   readonly leads: readonly GoingLead[];
   /** The visits its sites came from. */
   readonly visits: readonly string[];
+  /** The websites its address started and never paid for. */
+  readonly starts: readonly string[];
 }
 
 /** What an account being purged brought from the flow: read before its site goes, which names it. A lead another account bought from stays. */
@@ -192,7 +198,8 @@ export async function pagesOfAccount(a: { userId: string; siteIds: readonly stri
     const site = bought.get(lead.scan_id);
     return site === undefined || a.siteIds.includes(site);
   });
-  return { leads: [...new Map(own.map((lead) => [lead.id, going(lead)])).values()], visits, siteIds: a.siteIds };
+  const starts = email === undefined ? [] : await (await import("@/lib/site-start")).unpaidStartsOf(normaliseAddress(email));
+  return { starts, leads: [...new Map(own.map((lead) => [lead.id, going(lead)])).values()], visits, siteIds: a.siteIds };
 }
 
 const goingWith = (pages: AccountPages) => visitsWith(pages.leads, pages.visits, pages.siteIds);
@@ -201,4 +208,7 @@ const goingWith = (pages: AccountPages) => visitsWith(pages.leads, pages.visits,
 export const emptyAccountPages = async (pages: AccountPages): Promise<void> => emptyVisits(await goingWith(pages));
 
 /** Once its site is gone. */
-export const forgetAccountPages = async (pages: AccountPages): Promise<void> => dropVisits(await goingWith(pages));
+export async function forgetAccountPages(pages: AccountPages): Promise<void> {
+  await dropVisits(await goingWith(pages));
+  await (await import("@/lib/site-start")).dropStarts(pages.starts);
+}

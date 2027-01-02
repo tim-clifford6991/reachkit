@@ -3,7 +3,7 @@
 // The facts a completed session carries, read from Stripe; nothing is written here.
 import { stripe, type Stripe, type StripeMode } from "../stripe/client";
 import { isTransient } from "../stripe/transient";
-import type { CheckoutOrigin } from "./origin";
+import type { CheckoutOrigin, SoldName } from "./origin";
 import { checkoutEvent } from "./redaction";
 
 export interface CheckoutFacts {
@@ -15,6 +15,8 @@ export interface CheckoutFacts {
    * `customer.subscription.created` to arrive could wait a month. */
   readonly subscriptionId: string | null;
   readonly origin: CheckoutOrigin;
+  /** The first invoice, which a website's name is paid and refunded through. */
+  readonly invoiceId: string | null;
   /** When Stripe opened the session, in its own unit (seconds). */
   readonly openedAt: number;
   /** False for a test-mode payment, which takes no offer spot. */
@@ -32,11 +34,17 @@ export type RecordResult =
 function originFrom(metadata: Stripe.Metadata | null, customerId: string | null, email: string | null): CheckoutOrigin {
   const userId = metadata?.userId;
   if (metadata?.originKind === "restart" && typeof userId === "string" && userId.length > 0 && customerId !== null) return { kind: "restart", userId, customerId };
-  if (metadata?.originKind === "site" && email !== null) return { kind: "site", email };
+  if (metadata?.originKind === "site" && email !== null) return { kind: "site", email, name: soldNameIn(metadata) };
   const scanId = metadata?.scanId;
   return typeof scanId === "string" && scanId.length > 0
     ? { kind: "report", scanId }
     : { kind: "pricing" };
+}
+
+/** The name this session sold; `null` for one that sold the site alone. */
+function soldNameIn({ start, name, first, later, usd, nextUsd }: Stripe.Metadata): SoldName | null {
+  if (!start || !name) return null;
+  return { start, name, first: Number(first), later: Number(later), usd: Number(usd), nextUsd: Number(nextUsd) };
 }
 
 /** The customer id, whether the session carries it expanded or as a
@@ -94,6 +102,7 @@ export async function recordCheckoutFacts(sessionId: string, mode: StripeMode = 
     stripeCustomerId,
     subscriptionId: subscriptionIdOf(session),
     origin,
+    invoiceId: typeof session.invoice === "string" ? session.invoice : (session.invoice?.id ?? null),
     openedAt: session.created,
     livemode: session.livemode === true,
   };

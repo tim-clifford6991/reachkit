@@ -52,7 +52,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const landing = linkLandingOf(query.get(LANDING_QUERY_KEY));
   // Only mail to someone who paid names a landing: a link there that signs nobody in asks for a fresh one, whatever the token
   // is, on the payment's own screen where setup is still to do and on plain sign-in after it.
-  const fresh = purpose !== "sign_in" || landing === null ? null : landing === SETUP_LANDING_PATH ? checkoutSignInPath(true) : SIGNIN_PATH;
+  const fresh = purpose !== "sign_in" || landing === null ? null : landing === SETUP_LANDING_PATH ? checkoutSignInPath("paid") : SIGNIN_PATH;
   if (signal === "none") {
     logLink({ event: "auth_link_opened", userId: undefined, purpose, outcome: "not_person", signal });
     return seeOther(fresh ?? linkOpenPath(), request);

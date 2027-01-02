@@ -36,6 +36,7 @@ const NIGHT: readonly Obligation[] = Object.freeze([
   { name: "page-html", due: async () => ((await (await import("@/lib/costs/ledger")).prunePageHtml()) ? ["more"] : []), handOff: nothingLeft, batches: HTML_BATCHES },
   // What a visitor gave the free page is kept for the time the privacy page says.
   { name: "free-pages", due: async () => ((await (await import("@/lib/free-page/forget")).forgetExpired(new Date())) ? ["more"] : []), handOff: nothingLeft, batches: FREE_PAGE_BATCHES },
+  { name: "site-starts", due: async () => ((await (await import("@/lib/site-start")).forgetStarts(new Date())) ? ["more"] : []), handOff: nothingLeft, batches: FREE_PAGE_BATCHES },
   // SPEC §3: a customer's own name renews only once they have paid for the year, and never by itself.
   {
     name: "name-years",

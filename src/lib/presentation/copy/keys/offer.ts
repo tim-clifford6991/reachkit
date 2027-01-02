@@ -17,7 +17,14 @@ export const OFFER_COPY = Object.freeze({
   "plan.site": "Your website, built and hosted",
   // Beside Subscribe on that business's checkout.
   "offer.site.lines": "{price} a month for your pages and {sitePrice} a month for your website.",
-  "offer.site.name": "Your website’s name is charged to this card yearly, at twice what it costs us. We agree the first price.\nLater years are charged without notice. It is refunded only if we cannot buy the name.",
+  "offer.site.guarantee": "Reply to any email for your first payment back, less a name we’ve already bought.",
+  "offer.site.name": "Your name costs {first} today, then {later} a year at today’s price.",
+  // Alone where they start again, since that checkout sells no name.
+  "offer.site.name.years": "Your name’s later years are charged to this card without notice, at twice our cost.",
+  "offer.site.name.refund": "Once we’ve bought the name, its price isn’t refunded. If we can’t buy it, choose another or get everything back.",
+  // The name's own line on Stripe's page.
+  "offer.site.name.product": "{name}, first year",
+  "offer.site.name.later": "Then {later} a year, at today’s price.",
 
   // What the offer says when the vendor refuses to open checkout.
   "offer.checkout.refused": "We couldn’t start checkout. Try again in a moment.",
@@ -48,7 +55,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.guarantee.line": "Full refund. Keep a copy of every page we wrote.",
   "offer.guarantee.how": "Reply to any email for a full refund. Keep a copy of every page we wrote.",
   "pricing.faq.refund.q": "Can I get my money back?",
-  "pricing.faq.refund.a": "Yes, within {guaranteeDays} days: reply to any email for a full refund. Keep a copy of every page we wrote.",
+  "pricing.faq.refund.a": "Yes, within {guaranteeDays} days: reply to any email for a full refund. Keep a copy of every page we wrote.\nOnly a web address we’ve already bought for you isn’t refunded.",
   "offer.before.own": "See pages ReachKit wrote for its own site",
   // A launch customer's Settings › Billing rows and setup's help line; the line's help half is for every buyer.
   "offer.billing.spot": "Launch customer",

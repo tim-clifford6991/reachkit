@@ -111,10 +111,13 @@ export async function createCheckoutSession(a: {
   // A restart pays on the account's own customer, which locks its email, and comes back to Settings either way.
   const restart = a.origin.kind === "restart" ? a.origin : null;
   const mode = a.origin.kind === "test" ? "test" : "main";
+  const name = a.origin.kind === "site" ? a.origin.name : null;
+  // The payment carries what was sold, so a start deleted or changed since cannot alter it.
+  if (name !== null) for (const [key, value] of Object.entries(name)) metadata[key] = String(value);
 
   try {
     const session = await stripe(mode).checkout.sessions.create({
-      ...toVendorParams(checkoutParams(now(), restart !== null, mode, a.origin.kind === "first-page" || a.origin.kind === "test" ? a.origin.title : null, a.origin.kind === "site" || restart?.site === true)),
+      ...toVendorParams(checkoutParams(now(), restart !== null, mode, a.origin.kind === "first-page" || a.origin.kind === "test" ? a.origin.title : null, name ?? restart?.site === true)),
       ...(restart === null ? returnUrls(returnTo.url) : { success_url: restartedUrl(returnTo.url), cancel_url: returnTo.url.href }),
       ...(restart === null ? { metadata } : { metadata: { ...metadata, userId: restart.userId }, customer: restart.customerId }),
       // Given here, Stripe lets nobody change it, so every mail reaches the owner.

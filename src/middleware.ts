@@ -102,6 +102,8 @@ const GONE_PATH = "/gone";
 export const PUBLIC_PATHS: readonly string[] = [
   "/api/scan",
   "/api/first-page/:leadId",
+  // The towns listed while somebody starts a website; counted per network where there is no session.
+  "/api/places",
   // The outside uptime monitor has no session; the route reads job_runs only.
   "/api/health",
   // RFC 8058 one-click unsubscribe: the request comes from a mail client with no session.

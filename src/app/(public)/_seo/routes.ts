@@ -218,6 +218,19 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     description: "meta.report.description",
     indexable: false,
   },
+  // SPEC §3: the steps to a website's checkout: a form and one person's own link, never a search result.
+  websiteStart: {
+    route: "/website-setup/start",
+    title: "site.start.title",
+    description: "site.start.line",
+    indexable: false,
+  },
+  websiteName: {
+    route: "/website-setup/{start}",
+    title: "site.name.title",
+    description: "site.name.line",
+    indexable: false,
+  },
   // SPEC §7: a lead's free page is read at its own unlisted link, never indexed.
   firstPage: {
     route: "/first-page/{leadId}",

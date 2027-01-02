@@ -3,6 +3,7 @@
 // run, reads where the name stands, and a purchase that got no clear answer is looked up, never asked for again.
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { NAME_ORDER } from "@/lib/config/constants";
+import type { SoldName } from "@/lib/account/checkout/origin";
 import { euros } from "@/lib/account/offer/launch";
 import { dbAdmin, type Tables, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
@@ -13,7 +14,7 @@ import type { OpsIncident } from "@/lib/mail/templates/ops";
 import { mailWaits, noteUnsent } from "@/lib/mail/unsent";
 import { formatDate } from "@/lib/presentation/format";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { buyYear, endingAsksMore, nameOffer, purchaseStands, teamNames, type NotBought, type Registrant } from "@/lib/vendors/vercel/registrar";
+import { buyYear, endingAsksMore, nameOffer, purchaseStands, renewalQuote, teamNames, type NotBought, type Registrant } from "@/lib/vendors/vercel/registrar";
 import { stripe, type Stripe } from "../stripe/client";
 import { accountMode } from "../stripe/mode";
 import { endSubscriptionNow } from "./end-now";
@@ -33,6 +34,54 @@ const NOT_CONFIRMED = "not-confirmed";
 
 const since = (at: string | null, now: Date): number => (at === null ? Infinity : (now.getTime() - Date.parse(at)) / 60_000);
 const stamp = () => new Date().toISOString();
+
+/** A paid name of one customer, newest first; none where they chose none, or all of it went back. */
+async function paidName(userId: string) {
+  const { data, error } = await dbAdmin().from("name_orders").select("name, state, paid_eur, next_usd").eq("user_id", userId).or("state.eq.registered,refunded_at.is.null").order("chosen_at", { ascending: false }).limit(1);
+  if (error !== null) throw new Error(`name order: ${error.message}`);
+  return data[0] ?? null;
+}
+
+export const nameOf = async (userId: string): Promise<string | null> => (await paidName(userId))?.name ?? null;
+
+export interface NameShown {
+  readonly name: string;
+  /** What its first year cost, in whole euros. */
+  readonly paid: number;
+  /** The day its year ends; `null` until it is registered, or where Vercel could not be read. */
+  readonly until: Date | null;
+  /** A later year at today's price; `null` where that could not be read. */
+  readonly later: number | null;
+}
+
+/** A customer's name as Billing states it. One that could not be bought is on Overview, where they answer. */
+export async function nameShown(userId: string): Promise<NameShown | null> {
+  const order = await paidName(userId);
+  if (order === null || order.state === "failed") return null;
+  const shown = { name: order.name, paid: order.paid_eur! };
+  if (order.state !== "registered") return { ...shown, until: null, later: nameYearEuros(Number(order.next_usd)) };
+  const [held, usd] = await Promise.all([teamNames().catch(() => []), renewalQuote(order.name).catch(() => null)]);
+  return { ...shown, until: held.find(({ name }) => name === order.name)?.expiresAt ?? null, later: usd === null ? null : nameYearEuros(usd) };
+}
+
+/** Keeps the name a checkout is about to sell, under its start's id. One already paid is never changed. */
+export async function nameChosen(a: { email: string; name: SoldName }): Promise<void> {
+  const { start: id, name, usd, nextUsd } = a.name, chosen = { email: a.email, name, quote_usd: usd, next_usd: nextUsd, chosen_at: stamp() };
+  const kept = await dbAdmin().from("name_orders").upsert({ id, state: "chosen", ...chosen }, { onConflict: "id", ignoreDuplicates: true });
+  const { error } = kept.error !== null ? kept : await dbAdmin().from("name_orders").update(chosen).eq("id", id).eq("state", "chosen");
+  if (error !== null) throw new Error(`name order: ${error.message}`);
+}
+
+/** A chosen name's checkout was paid. The payment says what was sold, so a redelivery and a row that is gone both end the same. False asks for a redelivery. */
+export async function namePaid(a: { userId: string; email: string; name: SoldName; invoiceId: string | null }): Promise<boolean> {
+  if (a.invoiceId === null) return false;
+  await nameChosen(a);
+  const { error } = await dbAdmin().from("name_orders").update({ state: "paid", user_id: a.userId, invoice_id: a.invoiceId, paid_eur: a.name.first, paid_at: stamp() }).eq("id", a.name.start).eq("state", "chosen");
+  if (error !== null) throw new Error(`name order: ${error.message}`);
+  // The row as it reads now is the answer.
+  const now = await one("id", a.name.start);
+  return now !== null && now.state !== "chosen";
+}
 
 /** The names a step is owed on. Under the kill switch none is bought, and one already ordered is still followed. */
 export async function namesOwed(): Promise<readonly string[]> {

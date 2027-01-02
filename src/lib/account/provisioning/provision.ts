@@ -55,6 +55,8 @@ export interface ProvisionResult {
   /** A temporary failure left this payment unfinished; a redelivery finishes it. */
   readonly retry?: boolean;
   readonly signIn?: SignInMailOutcome;
+  /** A website's name was bought too, so one more step is ahead before we buy it. */
+  readonly named?: boolean;
   /** When Stripe opened the paid session (seconds), wherever it was read. */
   readonly openedAt?: number;
 }
@@ -141,13 +143,13 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   // 3. The site. Its domain is the report's, else that of the free page mailed to the payer's address, or null where there was neither.
   const bought = await boughtBy(facts), { domain } = bought;
   const site = await insertSiteOf(userId, bought, facts, mode);
-  const marked = await markedForHomepage(site.siteId, facts);
+  const marked = await siteSold(userId, site.siteId, facts);
 
   // 4. The lead converted, so the nurture sequence stops at its next touch; the report's own leads too, whatever address paid.
   await convertLead({ email: facts.email, scanId: facts.origin.kind === "report" ? facts.origin.scanId : null }, new Date());
 
   // 5. The sign-in link, inside the minute.
-  const signIn = await sendSignInLink({ userId, email: facts.email, afterPayment: { siteId: site.siteId, place, subscriptionId: facts.subscriptionId, mode } });
+  const signIn = await sendSignInLink({ userId, email: facts.email, afterPayment: { siteId: site.siteId, place, subscriptionId: facts.subscriptionId, mode, name: facts.origin.kind === "site" ? facts.origin.name : null } });
 
   logProvision({ sessionId, outcome: "created" });
   // The second of the three product events. Awaited — this runs inside the webhook's own work and
@@ -160,7 +162,7 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
     await reportPaid({ place, subscriptionId: facts.subscriptionId, domain });
   }
 
-  return { userId, siteId: site.siteId, created: true, signIn, openedAt: facts.openedAt, retry: !opened || site.retry || !marked };
+  return { userId, siteId: site.siteId, created: true, named: namedIn(facts), signIn, openedAt: facts.openedAt, retry: !opened || site.retry || !marked };
 }
 
 function storeFailed(sessionId: string): ProvisionResult {
@@ -203,13 +205,14 @@ async function replayOf(
   // A delivery that stopped or failed before the site was written writes it here.
   const site = account !== null && read?.ok === true && read.siteId === null ? await insertSiteOf(account.id, await boughtBy(facts), facts, mode) : { siteId: read?.ok === true ? read.siteId : null, retry: false };
   // A late replay finds a site that may have its own website by now, which is never turned into a homepage.
-  const marked = (read?.ok === true && read.domain !== null) || (await markedForHomepage(site.siteId, facts));
+  const marked = account === null || (await siteSold(account.id, read?.ok === true && read.domain !== null ? null : site.siteId, facts));
   logProvision({ sessionId, outcome: "replay" });
   return {
     userId: account?.id ?? null,
     siteId: site.siteId,
     created: false,
     duplicate: "replay",
+    named: namedIn(facts),
     openedAt: facts.openedAt,
     retry: !opened || site.retry || !marked,
   };
@@ -238,6 +241,15 @@ async function insertSiteOf(userId: string, bought: Bought, facts: CheckoutFacts
   return { siteId: read.ok ? read.siteId : null, retry: false };
 }
 
+const namedIn = ({ origin }: CheckoutFacts): boolean => origin.kind === "site" && origin.name !== null;
+
+/** What a website's payment bought beside the pages: its name, and a homepage on `siteId`, null where the site has one. False only where a redelivery should try again. */
+async function siteSold(userId: string, siteId: string | null, facts: CheckoutFacts): Promise<boolean> {
+  const name = facts.origin.kind === "site" ? facts.origin.name : null;
+  const paid = name === null || (await (await import("@/lib/site-start")).startPaid({ userId, email: facts.email, name, invoiceId: facts.invoiceId }));
+  return (await markedForHomepage(siteId, facts)) && paid;
+}
+
 /** A business that paid for its site has no website, so its site is marked before setup can ask for one; false only where a redelivery should try again. */
 async function markedForHomepage(siteId: string | null, facts: CheckoutFacts): Promise<boolean> {
   if (facts.origin.kind !== "site" || siteId === null) return true;
@@ -262,7 +274,7 @@ async function comeBack(sessionId: string, facts: CheckoutFacts, userId: string,
   const back = { userId, siteId, created: false, openedAt: facts.openedAt };
   if (outcome !== "applied" || !read.ok) return { ...back, retry: outcome !== "over" };
   // An account that came back without a website is asked about its business too.
-  if (read.domain === null && !(await markedForHomepage(siteId, facts))) return { ...back, retry: true };
+  if (!(await siteSold(userId, read.domain === null ? siteId : null, facts))) return { ...back, retry: true };
   // An ended account blocks no one, so its website may have a new customer by now.
   if (mode === "main" && read.domain !== null) {
     const held = await accountStore().domainHeld(read.domain, userId);
