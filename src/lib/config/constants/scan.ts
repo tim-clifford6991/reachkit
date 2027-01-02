@@ -240,7 +240,7 @@ export const FREE_PAGE = Object.freeze({
   /** Pages kept for a later day start only while the day's free spend is under this share, so the rest stays for that day's visitors. */
   keptShare: 0.5,
   /** Kept pages that surely fit one day's share: only these are told a day. */
-  keptDated: 5,
+  keptDated: 4,
   /** A request older than this is written no more. */
   keptDays: 7,
   /** What a visitor gave is deleted this long after the request, and a website without an address after these days. */

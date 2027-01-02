@@ -58,7 +58,7 @@ export const FREE_TOOLS_COPY = Object.freeze({
   "tools.says.town.wrong": "Enter the town or city you’re in, in up to 60 characters.",
   "tools.says.full": "Today’s free questions to ChatGPT are used up. Try again tomorrow, or get your free page now.",
   "tools.says.failed": "ChatGPT didn’t answer in time. Ask again in a minute, or get your free page now.",
-  "tools.says.question": "What does “{business}” in {town} offer, and is it any good?",
+  "tools.says.question": "What does “{business}” in “{town}” offer, and is it any good?",
   "tools.says.result": "What ChatGPT Said About {business}",
   "tools.says.read": "This is what a buyer could read about you. If it doesn’t know you, or something is wrong, see below what to do.",
   "tools.says.asked": "We asked: {question}",

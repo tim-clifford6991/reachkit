@@ -327,7 +327,7 @@ describe("the FAQ tool", () => {
     const failed = await ask();
     expect([failed.state, createMock.mock.calls.length, writeFetchRowMock.mock.lastCall?.[0]]).toEqual(["failed", 2, expect.objectContaining({ source: "tool.faq_result", costCents: 0, payload: failed })]);
     // A full day of uses beside the kept pages a day is promised for.
-    expect(ABUSE_LIMITS.tool_faq_day[0].max * CAPS.TOOL_FAQ_C + FREE_PAGE.keptDated * CAPS.FIRST_PAGE_C).toBeLessThanOrEqual(FREE_DAY_C * FREE_PAGE.keptShare);
+    expect(ABUSE_LIMITS.tool_faq_day[0].max * CAPS.TOOL_FAQ_C + ABUSE_LIMITS.tool_chatgpt_day[0].max * CAPS.TOOL_CHATGPT_C + FREE_PAGE.keptDated * CAPS.FIRST_PAGE_C).toBeLessThanOrEqual(FREE_DAY_C * FREE_PAGE.keptShare);
   });
 });
 
@@ -343,12 +343,13 @@ describe("the tool that shows what ChatGPT says", () => {
       return "skipped" in got ? { kind: "unmeasured", reason: "not_attempted", at: new Date() } : { kind: "measured", value: { answered: true, text, citedDomains: ["www.a.example"] }, at: new Date() };
     });
     const take = vi.spyOn(limits, "takeLimits").mockResolvedValue(true), free = vi.spyOn(daily, "readFreeDaySpendCents").mockResolvedValue(FREE_DAY_C - CAPS.FIRST_PAGE_C);
-    const ask = () => saidOf({ business: "joes cafe", town: "Leeds" }, new Headers());
+    const ask = (agent = "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0") => saidOf({ business: "joes cafe", town: "Leeds" }, new Headers({ "user-agent": agent }));
 
     expect(await ask()).toBe("full");
     free.mockResolvedValue(null);
     expect(await ask()).toBe("full");
     free.mockResolvedValue(0);
+    expect(await ask("Googlebot/2.1")).toBe("full");
     take.mockImplementation(async (rule) => rule !== "tool_chatgpt_day");
     expect(await ask()).toBe("full");
     take.mockResolvedValue(false);

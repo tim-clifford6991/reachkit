@@ -1,5 +1,6 @@
 // What ChatGPT answers a buyer who asks about one business: the free page's own ChatGPT step, asked once. What the visitor typed goes
-// into one quoted place of a fixed question, after code has kept it to the letters of a name. It is in no link and no log line.
+// into the two quoted places of a fixed question, after code has kept it to the letters of a name. It is in no link and no log line.
+import { isbot } from "isbot";
 import { CAPS, FREE_DAY_C } from "@/lib/config/constants";
 import { now } from "@/lib/config/now";
 import { withCostContext } from "@/lib/costs";
@@ -42,6 +43,8 @@ export const questionOf = (a: { business: string; town: string }): string => cop
 
 /** Counts this use before it is bought, and a count nobody can read lets nothing through; the day must still hold a whole free page after it. */
 async function refused(requestHeaders: Pick<Headers, "get">): Promise<"limit" | "full" | null> {
+  // A reader that follows links spends nothing.
+  if (isbot(requestHeaders.get("user-agent"))) return "full";
   if (!(await takeLimits("tool_check", { network: networkKeyOf(requestHeaders) }, false))) return "limit";
   const spent = await readFreeDaySpendCents(now());
   return spent !== null && spent + CAPS.TOOL_CHATGPT_C + CAPS.FIRST_PAGE_C <= FREE_DAY_C && (await takeLimits("tool_chatgpt_day", {}, false)) ? null : "full";
