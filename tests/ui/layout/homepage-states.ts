@@ -1,6 +1,7 @@
 // The screens of a business whose homepage we keep, from setup to the live page, swept in order by `live-account.test.ts`.
 import type { Page } from "playwright";
 import { getHomepageAccountCookie } from "./browser";
+import { settleForMeasurement } from "./no-overflow";
 import { answerWith } from "./report";
 import { sql } from "./seed";
 import { HOMEPAGE_ACCOUNT } from "./seed-homepage";
@@ -86,6 +87,14 @@ const hoursClear = async (page: Page): Promise<void> => {
   await page.setViewportSize(window);
   if (field! > bar!) throw new Error(`the field in use ends at ${field}px, under the bar at ${bar}px`);
 };
+/** Setup opened again with the session stored, as a browser holds it: Chromium drops an injected one on a redirect. */
+const setupAgain = async (page: Page): Promise<void> => {
+  const { origin } = new URL(page.url());
+  await page.context().addCookies(getHomepageAccountCookie().split("; ").map((each) => ({ name: each.slice(0, each.indexOf("=")), value: each.slice(each.indexOf("=") + 1), url: origin })));
+  await page.goto(`${origin}/setup`);
+  await page.locator(byTestId("overview")).waitFor();
+  await settleForMeasurement(page);
+};
 const SAVED = `${SAID}:has-text("Saved.")`, ASKED = `${SAID}:has-text("refunding")`, FAILED = `${CARD} [role=alert]`;
 const refusedAs = (detail: string) => order(`held_because = 'contact.${detail}', held_at = now()`);
 
@@ -113,5 +122,5 @@ export const HOMEPAGE_STATES = [
   state("homepage named", "/app/settings/pages", { [byTestId("setting-destinations-change")]: 0 }),
   state("homepage live", "/", { h1: 1, "#offers": 1, "#asks": 1, "#reach-heading": 1 }, { before: () => void live(), host: domain }),
   state("homepage live", "/app/business", { [byTestId("business-homepage")]: 1, [byTestId("business-home-name")]: 1 }),
-  state("setup once the homepage is live", "/setup", { [byTestId("setup-progress")]: 0, [byTestId("overview")]: 1, [byTestId("overview-site-waiting")]: 0 }),
+  state("setup once the homepage is live", "/setup", { [byTestId("setup-progress")]: 0, [byTestId("overview")]: 1, [byTestId("overview-site-waiting")]: 0 }, { press: setupAgain }),
 ];
