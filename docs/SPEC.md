@@ -78,7 +78,7 @@ Pinned numbers live in `src/lib/config/constants/`. A row states the current out
 | Channel tag | warn | A free page asked for with an allow-listed `?ref=` stores the tag on its scan row, and a payment counts under it. No cookie, no browser storage, never shown, never sent to PostHog. | owner D7, 2026-11-15 |
 | Who's first names a source | warn | Where a directory or publication comes first in a search, it is named as a source, not a competitor. The title claims only whom buyers see. | owner rulings 103.4, 79, 2026-11-24 |
 
-**Done when** A stranger gets a free page from `/`; an old report still reads the same.
+**Done when** A stranger gets a free page from `/`; an old report reads the same.
 
 ## §3 Pay and sign-in
 
@@ -96,7 +96,7 @@ Pinned numbers live in `src/lib/config/constants/`. A row states the current out
 | Paid means no outstanding invoice | warn | Only a paid invoice moves `paid_through`. A renewal still being collected stays paid 7 days. An unpaid site gets no scan, draft or publishing. Hosted pages stop 30 days after `paid_through`: that date alone decides, set once the first notice is sent; none while Stripe retries. An unreadable account is not paid; the owner's own (`OWNER_EMAILS`) always is. Only Stripe's retries and mails recover it. Every billing number is read from Stripe. | owner C4, 2026-12-17 |
 | Cancel keeps the paid month | warn | Cancel names the date access ends and ends nothing early. Nothing is owed; the export stays for good, pages 30 days. | owner D5, 2026-11-06 |
 | Refund or dispute ends access | warn | The last paid month refunded, with or without its name's price, or any dispute, ends access and paid generation at once, the subscription cancelled first; export and name stay. The app refunds only for a name (next row). Other refunds end nothing. Settings › Billing states no refund date; only its mail promises one. No migration drops `refunds` or `renewal_refunds`. A dispute won later is restored by hand. | owner, 2027-01-02 |
-| A name's year is paid first | warn | The app buys or renews it once charged: double Vercel's quote, rounded up. One an account, 10 a day, in their name. Not bought: another as cheap, or the first payment back and the plan ended, after 7 days. Its owner's email unconfirmed: mailed days 3, 8, 12, and once off. Renewed in its last 30 days, on a paid plan not ending; over €40, a person decides. No auto-renew. | owner, 2027-01-02 |
+| A name's year is paid first | warn | The app buys or renews it once charged: double Vercel's quote, rounded up. One an account, 10 a day, in their name. Not bought: another as cheap, or after 7 days the first payment back, plan ended. Its owner's email unconfirmed: mailed days 3, 8, 12 and off. Renewed in its last 30 days, on a paid plan not ending; over €40, a person decides. No auto-renew. | owner, 2027-01-02 |
 | Delete | warn | Delete ends every subscription, then takes pages down and tombstones the account, purged within 30 days. It unlocks once the words shown are typed; a dialog says what happens. One Goodbye mail goes; `churned_contacts` keeps name and email for good. | owner, 2026-11-15 |
 
 **Done when** A Stripe test payment lands the payer on `/setup`, signed in.

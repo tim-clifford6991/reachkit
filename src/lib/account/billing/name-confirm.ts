@@ -87,7 +87,7 @@ export async function checkConfirmation(id: string, now: Date): Promise<Settled>
   if (offline || day >= last) await tellOnce("name-order", `${name}/unconfirmed`, (event) => reportIncident({ occasion: "name-order", name, because: "unconfirmed" }, undefined, event));
   if (open === null) return DONE;
   if (offline) return mailOnce(`name-hold/${id}`, read.account.email, buildNameHold({ name, email: open.email }));
-  const due = NAME_CONFIRM.mailDays.findLast((each) => day >= each);
+  const due = NAME_CONFIRM.mailDays.filter((each) => day >= each).at(-1);
   if (due === undefined || open.by <= now) return DONE;
   return mailOnce(`name-confirm/${id}/${due}`, read.account.email, buildNameConfirm({ name, email: open.email, date: formatDate(open.by, "UTC"), last: due === last }));
 }

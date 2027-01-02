@@ -24,7 +24,7 @@ import { nameYearEuros } from "./name-year";
 import { billingStore, type BillingRow } from "./store";
 
 const HELD = "id, user_id, name, state, quote_usd, paid_eur, invoice_id, registrant, order_id, refund_eur, held_because, held_at, failed_because, lost_mails, details_at, terms_accepted_at, ordered_at, registered_at, placed_at, failed_at, all_back_at, refunded_at" as const;
-type Order = Omit<Tables<"name_orders">, "email" | "next_usd" | "chosen_at" | "paid_at">;
+type Order = Omit<Tables<"name_orders">, "email" | "next_usd" | "chosen_at" | "paid_at" | "confirm_email" | "confirm_by" | "confirmed_at" | "offline_at">;
 type Settled = { readonly done: true } | { readonly degraded: string };
 const DONE: Settled = { done: true };
 
